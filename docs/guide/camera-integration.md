@@ -17,9 +17,10 @@ frame without any extra setup in entity code.
   it belongs to. Screen layers with a `viewportId` are clipped to that viewport's
   region.
 
-The plugin reads `CameraManager` and `ViewportManager` from the engine after
-`engine:init`. When `@gwenjs/camera-core` is not installed both managers are
-`undefined` and the camera path is silently skipped — no crash, no setup required.
+The plugin reads `cameraManager` and `viewportManager` from the engine, both
+provided by the render host. It applies the transform of every active
+orthographic camera in the `engine:render` hook. With no camera provider the
+managers hold no camera and the camera path is silently skipped.
 
 ## Setup
 
@@ -41,8 +42,11 @@ export default defineConfig({
 **Direct plugin registration:**
 
 ```ts
+import { RenderHostPlugin } from '@gwenjs/renderer-core'
 import { HTMLRendererPlugin } from '@gwenjs/renderer-html'
 
+const container = document.body
+await engine.use(RenderHostPlugin({ container }))
 engine.use(HTMLRendererPlugin({
   layers: {
     world: { order: 10, coordinate: 'world' },

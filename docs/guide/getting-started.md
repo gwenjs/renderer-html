@@ -54,9 +54,12 @@ If you are not using the module system, register the plugin directly:
 
 ```ts
 import { createEngine } from '@gwenjs/core'
+import { RenderHostPlugin } from '@gwenjs/renderer-core'
 import { HTMLRendererPlugin } from '@gwenjs/renderer-html'
 
 const engine = await createEngine()
+const container = document.body
+await engine.use(RenderHostPlugin({ container }))
 await engine.use(HTMLRendererPlugin({
   layers: {
     hud: { order: 100 },

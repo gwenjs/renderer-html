@@ -17,12 +17,12 @@ The plugin drives the lifecycle from the outside:
 
 ```
 HTMLRendererPlugin
-  ├─ setup()         → registers service, wires LayerManager
-  ├─ engine:init     → mounts layers, injects camera managers, bootstraps static viewports
+  ├─ setup()         → reads the camera managers, registers the service on the render host's layerManager
+  ├─ engine:init     → bootstraps static viewports
   ├─ viewport:add    → showViewportLayers() + instantiateTemplates()
   ├─ viewport:resize → applyViewportTransforms() (immediate, no frame wait)
   ├─ viewport:remove → clearViewportLayers() + destroyTemplateLayers()
-  └─ onRender()      → flush() + applyViewportTransforms() for each active viewport
+  └─ engine:render   → flush() + applyViewportTransforms() for each active viewport
 ```
 
 ## Component responsibilities

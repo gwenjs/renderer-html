@@ -13,14 +13,14 @@
  * ]
  * ```
  *
- * IMPORTANT: Never import from './index.js' here — always import from './html-plugin.js'.
+ * IMPORTANT: Never import from './index.js' here — never import the plugin factory either:
+ * the module only declares the plugin, the build imports it.
  */
 
 import { defineGwenModule } from "@gwenjs/kit/module";
-import { definePluginTypes } from "@gwenjs/kit/plugin";
 import type { HTMLRendererPluginOptions } from "./html-plugin.js";
 
-export default defineGwenModule<HTMLRendererPluginOptions>({
+export default defineGwenModule<Omit<HTMLRendererPluginOptions, "renderFn">>({
   meta: {
     name: "@gwenjs/renderer-html",
     configKey: "rendererHtml",
@@ -28,20 +28,16 @@ export default defineGwenModule<HTMLRendererPluginOptions>({
   defaults: {
     layers: { main: { order: 0 } },
   },
-  async setup(options, kit) {
-    const { HTMLRendererPlugin } = await import("./html-plugin.js");
-
-    kit.addPlugin(HTMLRendererPlugin(options));
+  setup(options, kit) {
+    kit.addPlugin({
+      src: "@gwenjs/renderer-html",
+      export: "HTMLRendererPlugin",
+      name: "@gwenjs/renderer-html",
+      requires: { services: ["layerManager"] },
+      provides: ["renderer:html"],
+      options,
+    });
 
     kit.addAutoImports([{ name: "useHTML", from: "@gwenjs/renderer-html" }]);
-
-    kit.addTypeTemplate({
-      filename: "renderer-html.d.ts",
-      getContents: () =>
-        definePluginTypes({
-          imports: ["import type { HTMLRendererService } from '@gwenjs/renderer-html'"],
-          provides: { "renderer:html": "HTMLRendererService" },
-        }),
-    });
   },
 });

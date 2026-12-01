@@ -1,13 +1,14 @@
 /**
  * @file GwenPlugin for the HTML renderer.
  *
- * Registers the HTMLRenderer service with the engine, wires up LayerManager,
- * and calls flush() each frame via onRender().
+ * Registers the HTMLRenderer service with the engine, registers it on the shared
+ * `layerManager` of the render host (`gwen:viewports`), and flushes it each frame in the
+ * `engine:render` hook.
  *
  * Camera integration (optional):
- * When @gwenjs/camera-core is installed, world-coordinate layers automatically
- * follow the active camera. The plugin reads CameraManager and ViewportManager
- * from the engine after init and applies an orthographic CSS transform each frame.
+ * When a camera provider fills `cameraManager`, world-coordinate layers automatically
+ * follow the active camera. The plugin reads `cameraManager` and `viewportManager` in
+ * `setup()` and applies an orthographic CSS transform each `engine:render`.
  * Perspective cameras are not supported for CSS transforms.
  *
  * Multi-viewport:
@@ -15,32 +16,30 @@
  * viewport. Layers without `viewportId` fall back to `opts.viewportId` (plugin-level),
  * then to the first active viewport (global fallback).
  * The plugin iterates all active viewports each frame and calls `applyViewportTransforms`
- * for each. Static viewports declared in `gwen.config.ts` are bootstrapped in `engine:init`.
+ * for each. Static viewports registered by the render host are bootstrapped in `engine:init`.
  * Dynamic viewports added via `useViewportManager()` are handled by the
  * `viewport:add`, `viewport:resize`, and `viewport:remove` hooks.
  */
 
-/// <reference types="vite/client" />
-
 import { definePlugin } from "@gwenjs/kit/plugin";
-import { getOrCreateLayerManager } from "@gwenjs/renderer-core";
+import type { LayerHost, ViewportContext } from "@gwenjs/schema";
 import { HTMLRenderer } from "./html-renderer-service.js";
 import type { HTMLRendererOptions } from "./html-renderer-service.js";
-import type { CameraManager, ViewportManager, ViewportContext } from "./camera-types.js";
 
-export type HTMLRendererPluginOptions = HTMLRendererOptions & {
-  /** DOM container to mount layers into. Defaults to document.body. */
-  container?: HTMLElement;
-};
+/** Options of {@link HTMLRendererPlugin}. The DOM root is the one of the render host. */
+export type HTMLRendererPluginOptions = HTMLRendererOptions;
+
+const DEFAULTS: HTMLRendererPluginOptions = { layers: { main: { order: 0 } } };
 
 export const HTMLRendererPlugin = definePlugin(
-  (opts: HTMLRendererPluginOptions = { layers: { main: { order: 0 } } }) => {
+  { provides: ["renderer:html"], options: { defaults: DEFAULTS } },
+  (opts: HTMLRendererPluginOptions) => {
     let service: ReturnType<typeof HTMLRenderer>;
-    let cameraManager: CameraManager | undefined;
-    let viewportManager: ViewportManager | undefined;
+    let host: LayerHost | undefined;
 
     return {
-      name: "renderer:html",
+      name: "@gwenjs/renderer-html",
+      requires: { services: ["layerManager"] },
 
       setup(engine) {
         const log = engine.logger.child("@gwenjs/renderer-html");
@@ -54,27 +53,23 @@ export const HTMLRendererPlugin = definePlugin(
 
         engine.provide("renderer:html", service);
 
-        const manager = getOrCreateLayerManager(engine, opts.container ?? document.body);
-        if (import.meta.env.DEV || engine.debug) {
-          manager.enableStats();
-        }
-        manager.register(service);
+        host = engine.inject("layerManager");
+        host.register(service);
+
+        // Optional camera integration: undefined when no camera provider is installed.
+        const cameraManager = engine.tryInject("cameraManager");
+        const viewportManager = engine.tryInject("viewportManager");
 
         engine.hooks.hook("engine:init", () => {
-          manager.mount();
-          // Optional camera integration — undefined when camera-core is not installed.
-          cameraManager = engine.tryInject("cameraManager");
-          viewportManager = engine.tryInject("viewportManager");
-
           if (cameraManager && viewportManager) {
             log.debug("camera integration active — world-space layers will track the camera");
           } else {
             log.debug(
-              "camera integration not available — install @gwenjs/camera-core to enable world-space transforms",
+              "camera integration not available — install a camera provider to enable world-space transforms",
             );
           }
 
-          // Bootstrap static viewports declared in gwen.config.ts.
+          // Bootstrap static viewports registered by the render host.
           // These emit viewport:add before engine:init runs, so we enumerate
           // them explicitly here rather than relying on the hook.
           const staticViewports = viewportManager?.getAll() ?? new Map<string, ViewportContext>();
@@ -84,8 +79,8 @@ export const HTMLRendererPlugin = definePlugin(
           }
 
           // Viewport hooks are registered here (inside engine:init) rather than in setup()
-          // to guarantee that cameraManager and viewportManager are resolved before
-          // any viewport hook callback can fire.
+          // to guarantee that the static viewports are bootstrapped before any viewport
+          // hook callback can fire.
           // React to viewports added dynamically at runtime via useViewportManager().
           engine.hooks.hook("viewport:add", ({ id, region }) => {
             log.debug("viewport:add", { id });
@@ -99,7 +94,7 @@ export const HTMLRendererPlugin = definePlugin(
           engine.hooks.hook("viewport:resize", ({ id, region }) => {
             log.debug("viewport:resize", { id });
             // Re-apply transforms immediately so clip regions update without
-            // waiting for the next onRender frame.
+            // waiting for the next engine:render frame.
             const camState = cameraManager?.get(id);
             if (camState?.active && camState.projection.type === "orthographic") {
               service.applyViewportTransforms(
@@ -123,27 +118,30 @@ export const HTMLRendererPlugin = definePlugin(
           });
         });
 
-        engine.hooks.hook("engine:stop", () => manager.unregister("renderer:html"));
+        engine.hooks.hook("engine:render", () => {
+          service.flush();
+
+          if (!cameraManager || !viewportManager) return;
+
+          for (const [vpId, vpCtx] of viewportManager.getAll()) {
+            const camState = cameraManager.get(vpId);
+            if (!camState?.active) continue;
+            // Only orthographic projection can be represented as a CSS transform.
+            if (camState.projection.type !== "orthographic") continue;
+            service.applyViewportTransforms(
+              vpId,
+              camState.worldTransform.position.x,
+              camState.worldTransform.position.y,
+              camState.projection.zoom,
+              vpCtx.region,
+            );
+          }
+        });
       },
 
-      onRender() {
-        service.flush();
-
-        if (!cameraManager || !viewportManager) return;
-
-        for (const [vpId, vpCtx] of viewportManager.getAll()) {
-          const camState = cameraManager.get(vpId);
-          if (!camState?.active) continue;
-          // Only orthographic projection can be represented as a CSS transform.
-          if (camState.projection.type !== "orthographic") continue;
-          service.applyViewportTransforms(
-            vpId,
-            camState.worldTransform.position.x,
-            camState.worldTransform.position.y,
-            camState.projection.zoom,
-            vpCtx.region,
-          );
-        }
+      teardown() {
+        host?.unregister("renderer:html");
+        host = undefined;
       },
     };
   },

@@ -17,9 +17,10 @@ des entités.
   viewport auquel il appartient. Les layers écran avec un `viewportId` sont découpés
   à la région de ce viewport.
 
-Le plugin lit `CameraManager` et `ViewportManager` depuis le moteur après
-`engine:init`. Lorsque `@gwenjs/camera-core` n'est pas installé, les deux managers
-sont `undefined` et le chemin caméra est silencieusement ignoré.
+Le plugin lit `cameraManager` et `viewportManager` depuis le moteur, fournis par
+l'hôte de rendu. Il applique la transformation de chaque caméra orthographique
+active dans le hook `engine:render`. Sans fournisseur de caméra, les managers ne
+contiennent aucune caméra et le chemin caméra est silencieusement ignoré.
 
 ## Configuration
 
@@ -42,8 +43,11 @@ export default defineConfig({
 **Enregistrement direct du plugin :**
 
 ```ts
+import { RenderHostPlugin } from '@gwenjs/renderer-core'
 import { HTMLRendererPlugin } from '@gwenjs/renderer-html'
 
+const container = document.body
+await engine.use(RenderHostPlugin({ container }))
 engine.use(HTMLRendererPlugin({
   layers: {
     world: { order: 10, coordinate: 'world' },

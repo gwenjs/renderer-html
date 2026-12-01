@@ -7,9 +7,8 @@ interface HTMLRendererPluginOptions {
   layers: Record<string, HTMLLayerDef>
   layerTemplates?: Record<string, HTMLLayerTemplate>
   renderFn?: FrameworkRenderFn
-  container?: HTMLElement
   viewportId?: string
-  log?: GwenLogger
+  log?: IGwenLogger
 }
 ```
 
@@ -78,21 +77,9 @@ type FrameworkRenderFn = (content: unknown, container: HTMLElement) => () => voi
 
 Voir [Adaptateurs JSX](/fr/guide/jsx-adapters) pour des exemples spécifiques aux frameworks.
 
----
+## Racine DOM
 
-## container
-
-**Optionnel.** Élément DOM racine dans lequel monter les layers. Par défaut `document.body`.
-
-```ts
-container: document.getElementById('game-root')!
-```
-
-Seul le premier plugin renderer à appeler `getOrCreateLayerManager()` détermine le
-conteneur — les plugins suivants partagent la même instance de `LayerManager` quel
-que soit ce qu'ils passent.
-
----
+La racine DOM est celle de l'hôte de rendu. Passez-la avec `RenderHostPlugin({ container })` depuis `@gwenjs/renderer-core`, installé avant ce plugin. L'application installe cet hôte pour `gwen.config.ts`.
 
 ## viewportId
 
@@ -116,7 +103,11 @@ Lorsqu'il est fourni, le renderer émet des diagnostics structurés.
 
 ```ts
 // Dans une configuration de plugin personnalisée :
+import { RenderHostPlugin } from '@gwenjs/renderer-core'
+
+const container = document.body
 const log = engine.logger.child('@gwenjs/renderer-html')
+await engine.use(RenderHostPlugin({ container }))
 engine.use(HTMLRendererPlugin({ layers, log }))
 ```
 
