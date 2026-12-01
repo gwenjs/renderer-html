@@ -6,9 +6,10 @@
  * `engine:render` hook.
  *
  * Camera integration (optional):
- * When a camera provider fills `cameraManager`, world-coordinate layers automatically
- * follow the active camera. The plugin reads `cameraManager` and `viewportManager` in
- * `setup()` and applies an orthographic CSS transform each `engine:render`.
+ * `cameraManager` is an optional service: the plugin reads it live (`optionalService`) on
+ * every `engine:render` and viewport resize, so a replaced store is followed and an absent
+ * one skips the camera path. World-coordinate layers follow the active camera with an
+ * orthographic CSS transform. `viewportManager` is required and read once in `setup()`.
  * Perspective cameras are not supported for CSS transforms.
  *
  * Multi-viewport:
@@ -21,8 +22,9 @@
  * `viewport:add`, `viewport:resize`, and `viewport:remove` hooks.
  */
 
-import { definePlugin } from "@gwenjs/kit/plugin";
-import type { LayerHost, ViewportContext } from "@gwenjs/schema";
+import { useEngine } from "@gwenjs/core";
+import { definePlugin, optionalService } from "@gwenjs/kit/plugin";
+import type { LayerHost } from "@gwenjs/schema";
 import { HTMLRenderer } from "./html-renderer-service.js";
 import type { HTMLRendererOptions } from "./html-renderer-service.js";
 
@@ -39,7 +41,7 @@ export const HTMLRendererPlugin = definePlugin(
 
     return {
       name: "@gwenjs/renderer-html",
-      requires: { services: ["layerManager"] },
+      requires: { services: ["layerManager", "viewportManager"], optional: ["cameraManager"] },
 
       setup(engine) {
         const log = engine.logger.child("@gwenjs/renderer-html");
@@ -56,12 +58,12 @@ export const HTMLRendererPlugin = definePlugin(
         host = engine.inject("layerManager");
         host.register(service);
 
-        // Optional camera integration: undefined when no camera provider is installed.
-        const cameraManager = engine.tryInject("cameraManager");
-        const viewportManager = engine.tryInject("viewportManager");
+        const viewportManager = engine.inject("viewportManager");
+        // Optional camera integration, read live: `current` is undefined without a camera store.
+        const cameras = optionalService(useEngine(), "cameraManager");
 
         engine.hooks.hook("engine:init", () => {
-          if (cameraManager && viewportManager) {
+          if (cameras.current) {
             log.debug("camera integration active — world-space layers will track the camera");
           } else {
             log.debug(
@@ -72,8 +74,7 @@ export const HTMLRendererPlugin = definePlugin(
           // Bootstrap static viewports registered by the render host.
           // These emit viewport:add before engine:init runs, so we enumerate
           // them explicitly here rather than relying on the hook.
-          const staticViewports = viewportManager?.getAll() ?? new Map<string, ViewportContext>();
-          for (const [id, vpCtx] of staticViewports) {
+          for (const [id, vpCtx] of viewportManager.getAll()) {
             log.debug("bootstrapping static viewport", { id });
             service.instantiateTemplates(id, vpCtx.region);
           }
@@ -95,7 +96,7 @@ export const HTMLRendererPlugin = definePlugin(
             log.debug("viewport:resize", { id });
             // Re-apply transforms immediately so clip regions update without
             // waiting for the next engine:render frame.
-            const camState = cameraManager?.get(id);
+            const camState = cameras.current?.get(id);
             if (camState?.active && camState.projection.type === "orthographic") {
               service.applyViewportTransforms(
                 id,
@@ -121,10 +122,11 @@ export const HTMLRendererPlugin = definePlugin(
         engine.hooks.hook("engine:render", () => {
           service.flush();
 
-          if (!cameraManager || !viewportManager) return;
+          const store = cameras.current;
+          if (!store) return;
 
           for (const [vpId, vpCtx] of viewportManager.getAll()) {
-            const camState = cameraManager.get(vpId);
+            const camState = store.get(vpId);
             if (!camState?.active) continue;
             // Only orthographic projection can be represented as a CSS transform.
             if (camState.projection.type !== "orthographic") continue;

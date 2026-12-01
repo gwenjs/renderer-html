@@ -65,7 +65,11 @@
     ],
     "requires": {
       "services": [
-        "layerManager"
+        "layerManager",
+        "viewportManager"
+      ],
+      "optional": [
+        "cameraManager"
       ]
     }
   }
