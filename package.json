@@ -41,12 +41,13 @@
     "@gwenjs/renderer-core": "^0.2.0"
   },
   "devDependencies": {
+    "@typescript/typescript6": "^6.0.2",
     "happy-dom": "^18.0.1",
     "oxfmt": "latest",
     "oxlint": "latest",
-    "typescript": "^6.0.0",
+    "typescript": "^7.0.2",
     "vite": "^8.0.0",
-    "vite-plugin-dts": "^4.0.0",
+    "vite-plugin-dts": "^5.1.2",
     "vitepress": "latest",
     "vitest": "^4.0.0"
   }
