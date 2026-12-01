@@ -19,7 +19,10 @@ describe("repository shape", () => {
     expect(readJson("package.json").gwen).toEqual({
       type: "plugin",
       provides: ["renderer:html"],
-      requires: { services: ["layerManager", "viewportManager"], optional: ["cameraManager"] },
+      requires: {
+        services: ["layerManager", "viewportManager", "transform:2d"],
+        optional: ["cameraManager"],
+      },
     });
   });
 

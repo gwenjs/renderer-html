@@ -3,7 +3,8 @@ import { createRealEngine } from "@gwenjs/core/testing";
 import type { RealEngineHandle } from "@gwenjs/core/testing";
 import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
-import type { CameraState } from "@gwenjs/schema";
+import { entityIndex } from "@gwenjs/schema";
+import type { CameraState, EntityId } from "@gwenjs/schema";
 import { HTMLRendererPlugin } from "../../src/html-plugin.js";
 import type { HTMLRendererPluginOptions } from "../../src/html-plugin.js";
 
@@ -23,8 +24,14 @@ export const LAYERS: HTMLRendererPluginOptions["layers"] = {
 export async function openSession(
   options: Partial<HTMLRendererPluginOptions> = {},
   host = true,
+  physicsHz?: number,
 ): Promise<Session> {
-  const handle = await createRealEngine({ variant: "light", maxEntities: 64, debug: true });
+  const handle = await createRealEngine({
+    variant: "light",
+    maxEntities: 64,
+    debug: true,
+    ...(physicsHz !== undefined ? { physicsHz } : {}),
+  });
   const container = document.createElement("div");
   document.body.appendChild(container);
   const session: Session = { handle, container };
@@ -72,4 +79,27 @@ export function inner(container: HTMLElement, layer: string): HTMLElement {
   const element = outer?.firstElementChild;
   if (!(element instanceof HTMLElement)) throw new Error(`no layer ${layer}`);
   return element;
+}
+
+/** A live entity with a transform node at `x`, on the real wasm bridge of the engine. */
+export function spawnAt(session: Session, x: number, y = 0): EntityId {
+  const id = session.handle.engine.createEntity();
+  session.handle.bridge.engine().add_entity_transform(entityIndex(id), x, y, 0, 1, 1);
+  return id;
+}
+
+/** Moves the entity by `dx` on every `engine:update` (one fixed step at `physicsHz` 60). */
+export function moveEachUpdate(session: Session, id: EntityId, dx: number): void {
+  const slot = entityIndex(id);
+  session.handle.engine.hooks.hook("engine:update", () => {
+    session.handle.bridge.engine().translate_entity(slot, dx, 0);
+  });
+}
+
+/** The `style.transform` of the slot `key` of `layer`, or `undefined` when the slot is not in the DOM. */
+export function slotTransform(container: HTMLElement, layer: string, key: string): string | undefined {
+  const slot = container.querySelector(
+    `[data-gwen-layer="renderer:html:${layer}"] [data-gwen-slot="${key}"]`,
+  );
+  return slot instanceof HTMLElement ? slot.style.transform : undefined;
 }

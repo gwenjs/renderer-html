@@ -16,9 +16,9 @@ describe("HTMLRendererPlugin shape", () => {
     expect(keys).not.toContain("onRender");
   });
 
-  it("requires layerManager and viewportManager, lists cameraManager as optional and names no plugin", () => {
+  it("requires layerManager, viewportManager and transform:2d, lists cameraManager as optional and names no plugin", () => {
     expect(HTMLRendererPlugin().requires).toEqual({
-      services: ["layerManager", "viewportManager"],
+      services: ["layerManager", "viewportManager", "transform:2d"],
       optional: ["cameraManager"],
     });
   });
