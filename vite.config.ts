@@ -19,6 +19,7 @@ export default defineConfig({
       entry: {
         index: resolve(__dirname, 'src/index.ts'),
         module: resolve(__dirname, 'src/module.ts'),
+        extension: resolve(__dirname, 'src/extension.ts'),
       },
       formats: ['es'],
     },

@@ -4,6 +4,7 @@
  * Built with defineRendererService. The extension adds:
  * - `allocateHandle`          — returns an HTMLRendererHandle for a given layer and slot key
  * - `syncFollowers`           — places the handles that follow an entity (called in engine:render)
+ * - `layerView`, `layerNames` — read-only views of the layers (read by `renderer-html:extension`)
  * - `applyViewportTransforms` — applies the orthographic CSS transform to all layers
  *   whose resolved viewport matches the given id (called by the plugin in the engine:render hook)
  * - `clearViewportLayers`     — clears slots and hides layers bound to a viewport
@@ -19,6 +20,8 @@ import {
   type LayerDef,
   type RendererMountContext,
 } from "@gwenjs/renderer-core";
+import type { ContentAdapterHost } from "./content-adapters.js";
+import type { HtmlLayerView } from "./extension.js";
 import { HTMLLayer } from "./html-layer.js";
 import type { HTMLLayerDef, HTMLLayerTemplate } from "./html-layer.js";
 import {
@@ -73,6 +76,12 @@ export interface HTMLRendererOptions {
    */
   transforms?: TransformReader2D;
   /**
+   * The content adapters of the engine, set by the plugin: handles try them on content that is
+   * neither a string nor an element, before `renderFn`. Optional: a service built without an
+   * engine has none.
+   */
+  contentAdapters?: ContentAdapterHost;
+  /**
    * Child logger from `engine.logger.child('@gwenjs/renderer-html')`.
    * Optional — when omitted, diagnostic output is suppressed (e.g. in unit tests).
    */
@@ -92,6 +101,10 @@ export const HTMLRenderer = defineRendererService<
      * Called by the plugin on every `engine:render`. A no-op while no handle follows.
      */
     syncFollowers(): void;
+    /** The read-only view of the layer `name`, or `undefined` when there is no such layer. */
+    layerView(name: string): HtmlLayerView | undefined;
+    /** The layer names: the static layers in declaration order, then the template layers. */
+    layerNames(): readonly string[];
     /**
      * Apply the orthographic camera transform to all layers whose resolved
      * viewport matches `viewportId`. Called by the plugin in the engine:render hook for each
@@ -140,15 +153,18 @@ export const HTMLRenderer = defineRendererService<
      *
      * @param viewportId - ID of the viewport being added.
      * @param region     - Normalised viewport region [0–1] for initial clipping.
+     * @returns The views of the layers it created: empty when there is no template or the
+     * viewport already has its layers.
      */
-    instantiateTemplates(viewportId: string, region: ViewportRegion): void;
+    instantiateTemplates(viewportId: string, region: ViewportRegion): readonly HtmlLayerView[];
     /**
      * Remove all template-created layers for the given viewport from the DOM
      * and the internal layer map. Called on `viewport:remove`.
      *
      * @param viewportId - ID of the viewport being removed.
+     * @returns The names of the layers it removed.
      */
-    destroyTemplateLayers(viewportId: string): void;
+    destroyTemplateLayers(viewportId: string): readonly string[];
   }
 >((opts) => {
   const htmlLayers = new Map<string, HTMLLayer>();
@@ -245,7 +261,22 @@ export const HTMLRenderer = defineRendererService<
           throw new UnknownLayerError(layerName, "renderer:html");
         }
         opts.log?.debug("handle allocated", { layerName, slotKey });
-        return new HTMLHandleImpl(layer, slotKey, opts.renderFn, opts.log, following);
+        return new HTMLHandleImpl(
+          layer,
+          slotKey,
+          opts.renderFn,
+          opts.log,
+          following,
+          opts.contentAdapters,
+        );
+      },
+
+      layerView(name: string): HtmlLayerView | undefined {
+        return htmlLayers.get(name)?.view;
+      },
+
+      layerNames(): readonly string[] {
+        return Array.from(htmlLayers.keys());
       },
 
       syncFollowers(): void {
@@ -285,10 +316,11 @@ export const HTMLRenderer = defineRendererService<
         }
       },
 
-      instantiateTemplates(viewportId: string, region: ViewportRegion): void {
-        if (!opts.layerTemplates) return;
-        if (_templateLayersByViewport.has(viewportId)) return; // already instantiated for this viewport
+      instantiateTemplates(viewportId: string, region: ViewportRegion): readonly HtmlLayerView[] {
+        if (!opts.layerTemplates) return [];
+        if (_templateLayersByViewport.has(viewportId)) return []; // already instantiated for this viewport
         const names: string[] = [];
+        const views: HtmlLayerView[] = [];
         for (const [pattern, def] of Object.entries(opts.layerTemplates)) {
           const name = pattern.replace("{id}", viewportId);
           const layerDef: HTMLLayerDef = { ...def, viewportId };
@@ -304,16 +336,19 @@ export const HTMLRenderer = defineRendererService<
           layerRegistry[name] = layerDef;
           _templateLayers.set(name, layer);
           names.push(name);
+          views.push(layer.view);
           opts.log?.debug("template layer instantiated", { name, viewportId });
           // Apply an initial clip (camera at origin, zoom 1) so the layer is
           // positioned correctly before the first engine:render frame.
           layer.applyTransform(0, 0, 1, containerW, containerH, region);
         }
         _templateLayersByViewport.set(viewportId, names);
+        return views;
       },
 
-      destroyTemplateLayers(viewportId: string): void {
+      destroyTemplateLayers(viewportId: string): readonly string[] {
         const names = _templateLayersByViewport.get(viewportId) ?? [];
+        const removed: string[] = [];
         for (const name of names) {
           const layer = _templateLayers.get(name);
           if (layer) {
@@ -321,10 +356,12 @@ export const HTMLRenderer = defineRendererService<
             htmlLayers.delete(name);
             delete layerRegistry[name];
             _templateLayers.delete(name);
+            removed.push(name);
             opts.log?.debug("template layer destroyed", { name, viewportId });
           }
         }
         _templateLayersByViewport.delete(viewportId);
+        return removed;
       },
     },
   };

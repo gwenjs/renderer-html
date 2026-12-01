@@ -20,6 +20,7 @@ import type {
   TransformSample2D,
 } from "@gwenjs/schema";
 import type { HTMLHandle } from "@gwenjs/renderer-core";
+import { mountWithAdapters, type ContentAdapterHost } from "./content-adapters.js";
 import type { HTMLLayer } from "./html-layer.js";
 
 /**
@@ -74,6 +75,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
   private readonly _renderFn: FrameworkRenderFn | undefined;
   private readonly _log: IGwenLogger | undefined;
   private readonly _following: HandleFollowing | undefined;
+  private readonly _adapters: ContentAdapterHost | undefined;
   private _cleanup: (() => void) | undefined;
   /** The tracked entity, `undefined` while the handle follows nothing. */
   private _ref: TransformRef2D | undefined;
@@ -88,12 +90,14 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
     renderFn?: FrameworkRenderFn,
     log?: IGwenLogger,
     following?: HandleFollowing,
+    adapters?: ContentAdapterHost,
   ) {
     this._layer = layer;
     this._key = key;
     this._renderFn = renderFn;
     this._log = log;
     this._following = following;
+    this._adapters = adapters;
   }
 
   /**
@@ -104,9 +108,10 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
    *   sanitisation is performed. Do not pass untrusted user input here.
    * - **`HTMLElement`** — appended directly. The element is *moved* into the
    *   slot (not cloned); detach it from any existing parent before mounting.
-   * - **anything else** — forwarded to the `renderFn` adapter (e.g. a JSX
-   *   element). Requires `renderFn` to be configured in `HTMLRendererOptions`.
-   *   If no `renderFn` is set, the value is coerced to a string via `String()`.
+   * - **anything else** — rendered by the first content adapter an extension registered that
+   *   accepts it, else forwarded to the `renderFn` adapter (e.g. a JSX element; requires
+   *   `renderFn` in `HTMLRendererOptions`). With neither, the value is coerced to a string via
+   *   `String()`.
    *
    * Calling `mount()` a second time cleanly unmounts the previous content
    * before mounting the new one.
@@ -126,15 +131,27 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
     } else if (content instanceof HTMLElement) {
       this._log?.debug("mount element", { layer: this._layer.layerName, key: this._key });
       container.appendChild(content);
-    } else if (this._renderFn) {
-      this._log?.debug("mount framework content", { layer: this._layer.layerName, key: this._key });
-      this._cleanup = this._renderFn(content, container);
     } else {
-      this._log?.debug("mount coerced string (no renderFn)", {
-        layer: this._layer.layerName,
-        key: this._key,
-      });
-      container.innerHTML = String(content);
+      const adapted =
+        this._adapters === undefined
+          ? undefined
+          : mountWithAdapters(this._adapters, content, container);
+      if (adapted !== undefined) {
+        this._log?.debug("mount adapted content", { layer: this._layer.layerName, key: this._key });
+        this._cleanup = adapted;
+      } else if (this._renderFn) {
+        this._log?.debug("mount framework content", {
+          layer: this._layer.layerName,
+          key: this._key,
+        });
+        this._cleanup = this._renderFn(content, container);
+      } else {
+        this._log?.debug("mount coerced string (no renderFn)", {
+          layer: this._layer.layerName,
+          key: this._key,
+        });
+        container.innerHTML = String(content);
+      }
     }
   }
 
