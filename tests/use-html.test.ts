@@ -1,67 +1,48 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { afterEach, describe, expect, it } from "vitest";
+import { withCleanup } from "@gwenjs/core";
+import { GwenContextError } from "@gwenjs/kit";
+import { useHTML } from "../src/composables/use-html.js";
+import { closeSessions, openSession } from "./support/host.js";
 
-const { mockUseService, mockOnCleanup } = vi.hoisted(() => ({
-  mockUseService: vi.fn(),
-  mockOnCleanup: vi.fn(),
-}))
+afterEach(closeSessions);
 
-vi.mock('@gwenjs/core', () => ({ onCleanup: mockOnCleanup, useService: mockUseService }))
-vi.mock('@gwenjs/core/system', () => ({ onCleanup: mockOnCleanup, useService: mockUseService }))
+describe("useHTML (real engine)", () => {
+  it("allocates a handle on the named layer", async () => {
+    const { handle, container } = await openSession();
+    await handle.advance(1, 1 / 60);
+    const [html] = handle.engine.run(() => withCleanup(() => useHTML("hud", "slot-1")));
+    html.mount("<b>hp</b>");
+    const slot = container.querySelector(
+      '[data-gwen-layer="renderer:html:hud"] [data-gwen-slot="slot-1"]',
+    );
+    expect(slot?.innerHTML).toBe("<b>hp</b>");
+  });
 
-import { useHTML } from '../src/composables/use-html.js'
+  it("defaults to the first declared layer", async () => {
+    const { handle, container } = await openSession();
+    await handle.advance(1, 1 / 60);
+    const [html] = handle.engine.run(() => withCleanup(() => useHTML(undefined, "slot-2")));
+    html.mount("x");
+    expect(
+      container.querySelector('[data-gwen-layer="renderer:html:world"] [data-gwen-slot="slot-2"]'),
+    ).not.toBeNull();
+  });
 
-describe('useHTML', () => {
-  const mockHandle = {
-    mount: vi.fn(),
-    update: vi.fn(),
-    setVisible: vi.fn(),
-    syncWorldPosition: vi.fn(),
-    unmount: vi.fn(),
-  }
-  const mockService = {
-    allocateHandle: vi.fn(() => mockHandle),
-    layers: { background: { order: 0 }, hud: { order: 100 } },
-  }
+  it("unmounts the handle when the cleanup runs", async () => {
+    const { handle, container } = await openSession();
+    await handle.advance(1, 1 / 60);
+    const [html, dispose] = handle.engine.run(() => withCleanup(() => useHTML("hud", "slot-3")));
+    html.mount("x");
+    dispose();
+    expect(container.querySelector('[data-gwen-slot="slot-3"]')).toBeNull();
+  });
 
-  beforeEach(() => {
-    vi.clearAllMocks()
-    mockUseService.mockReturnValue(mockService)
-    mockService.allocateHandle.mockReturnValue(mockHandle)
-  })
-
-  it('retrieves the renderer:html service', () => {
-    useHTML('hud', 'slot-1')
-    expect(mockUseService).toHaveBeenCalledWith('renderer:html')
-  })
-
-  it('calls allocateHandle with the given layer and slot key', () => {
-    useHTML('hud', 'slot-1')
-    expect(mockService.allocateHandle).toHaveBeenCalledWith('hud', 'slot-1')
-  })
-
-  it('defaults to the first declared layer when no layerName given', () => {
-    useHTML(undefined, 'slot-2')
-    expect(mockService.allocateHandle).toHaveBeenCalledWith('background', 'slot-2')
-  })
-
-  it('returns an HTMLHandle', () => {
-    const handle = useHTML('hud', 'slot-1')
-    expect(typeof handle.mount).toBe('function')
-    expect(typeof handle.update).toBe('function')
-    expect(typeof handle.setVisible).toBe('function')
-    expect(typeof handle.syncWorldPosition).toBe('function')
-    expect(typeof handle.unmount).toBe('function')
-  })
-
-  it('registers onCleanup to auto-unmount the handle', () => {
-    useHTML('hud', 'slot-1')
-    expect(mockOnCleanup).toHaveBeenCalledWith(expect.any(Function))
-  })
-
-  it('onCleanup callback calls handle.unmount()', () => {
-    useHTML('hud', 'slot-1')
-    const cleanupCb = mockOnCleanup.mock.calls[0][0]
-    cleanupCb()
-    expect(mockHandle.unmount).toHaveBeenCalled()
-  })
-})
+  it("outside an engine throws a context error that names useHTML", () => {
+    expect(() => useHTML("hud", "slot-4")).toThrowError(GwenContextError);
+    try {
+      useHTML("hud", "slot-4");
+    } catch (error) {
+      expect(error instanceof GwenContextError ? error.composable : "").toBe("useHTML");
+    }
+  });
+});

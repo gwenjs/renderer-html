@@ -1,0 +1,41 @@
+import { describe, expect, it } from "vitest";
+import { readJson, readText, section } from "./support/repo.js";
+
+const CORE_RANGE = "^1.0.0-alpha.0";
+
+describe("repository shape", () => {
+  it("peers the framework packages on their ranges and holds no @gwenjs dependency", () => {
+    const manifest = readJson("package.json");
+    expect(section(manifest, "dependencies")).toEqual({});
+    expect(section(manifest, "peerDependencies")).toEqual({
+      "@gwenjs/core": CORE_RANGE,
+      "@gwenjs/kit": CORE_RANGE,
+      "@gwenjs/renderer-core": CORE_RANGE,
+      "@gwenjs/schema": "^0.1.1",
+    });
+  });
+
+  it("declares the gwen manifest of a plugin that provides renderer:html", () => {
+    expect(readJson("package.json").gwen).toEqual({
+      type: "plugin",
+      provides: ["renderer:html"],
+      requires: { services: ["layerManager"] },
+    });
+  });
+
+  it("runs CI on a pull request into any branch and calls the conformance workflow", () => {
+    const ci = readText(".github/workflows/ci.yml");
+    expect(ci).toMatch(/^\s*pull_request:\s*$/m);
+    expect(ci).not.toMatch(/pull_request:\s*\n\s*branches:/);
+    expect(ci).toMatch(/branches: \[main, integration\/hooks\]/);
+    expect(ci).toMatch(
+      /uses: gwenjs\/gwen\/\.github\/workflows\/plugin-conformance\.yml@[0-9a-f]{40}/,
+    );
+  });
+
+  it("src names no lifecycle method of a plugin object", () => {
+    for (const file of ["src/html-plugin.ts", "src/html-renderer-service.ts"]) {
+      expect(readText(file), file).not.toMatch(/\bonRender\b|\bonBeforeUpdate\b|\bonAfterUpdate\b/);
+    }
+  });
+});
