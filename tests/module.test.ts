@@ -34,4 +34,25 @@ describe("renderer-html module", () => {
       },
     ]);
   });
+
+  it("validates the section of its config key with the issues of the plugin options", () => {
+    const validate: unknown = Reflect.get(rendererHtml, "validate");
+    expect(typeof validate, "module.validate").toBe("function");
+    if (typeof validate !== "function") return;
+    expect(validate({ layers: {} })).toEqual([
+      {
+        path: "layers",
+        expected: "at least one layer",
+        received: "no layer",
+        owner: "@gwenjs/renderer-html",
+      },
+    ]);
+    expect(validate({ layers: { hud: { order: 100 } } })).toEqual([]);
+    expect(validate({})).toEqual([]);
+  });
+
+  it("declares no layers default: the plugin owns it", () => {
+    const defaults: unknown = Reflect.get(rendererHtml, "defaults");
+    expect(Reflect.get(Object(defaults), "layers")).toBeUndefined();
+  });
 });
