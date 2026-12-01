@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { HTMLLayer } from '../src/html-layer.js'
 import type { HTMLLayerDef } from '../src/html-layer.js'
-import type { ViewportRegion } from '../src/camera-types.js'
+import type { ViewportRegion } from '@gwenjs/schema'
 
 describe('HTMLLayer', () => {
   let layer: HTMLLayer

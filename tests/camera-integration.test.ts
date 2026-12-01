@@ -10,7 +10,7 @@ describe('camera integration — applyViewportTransforms call chain', () => {
     const service = HTMLRenderer({
       layers: { world: { order: 10, coordinate: 'world', viewportId: 'main' } },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
 
     const handle = service.allocateHandle('world', 'player')
     handle.syncWorldPosition(200, 150)
@@ -35,7 +35,7 @@ describe('camera integration — applyViewportTransforms call chain', () => {
     const service = HTMLRenderer({
       layers: { world: { order: 10, coordinate: 'world', viewportId: 'main' } },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     // zoom=2 → 2 world units per pixel → zoomed out, scale=0.5
     service.applyViewportTransforms('main', 0, 0, 2, { x: 0, y: 0, width: 1, height: 1 })
     const inner = (service.getLayerElement('world')).firstElementChild as HTMLElement
@@ -49,7 +49,7 @@ describe('camera integration — applyViewportTransforms call chain', () => {
         hud:   { order: 100, viewportId: 'main' },
       },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     service.applyViewportTransforms('main', 999, 999, 1, { x: 0, y: 0, width: 1, height: 1 })
     expect((service.getLayerElement('hud')).style.transform).toBe('')
   })
@@ -61,7 +61,7 @@ describe('camera integration — applyViewportTransforms call chain', () => {
         world_p2: { order: 11, coordinate: 'world', viewportId: 'p2' },
       },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     service.applyViewportTransforms('p1', 0, 0, 1, { x: 0, y: 0, width: 0.5, height: 1 })
     service.applyViewportTransforms('p2', 50, 25, 1, { x: 0.5, y: 0, width: 0.5, height: 1 })
 

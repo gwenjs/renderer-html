@@ -23,7 +23,7 @@ describe('layer templates — full lifecycle', () => {
       },
     })
     service.mount(container)
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     return { service, container }
   }
 
