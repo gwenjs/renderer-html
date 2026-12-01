@@ -41,6 +41,12 @@
     "@gwenjs/renderer-core": "^0.4.2"
   },
   "devDependencies": {
+    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0",
+    "@gwenjs/kit": "1.0.0-integration.20261201082923.gd69acf0",
+    "@gwenjs/plugin-conformance": "1.0.0-integration.20261201082923.gd69acf0",
+    "@gwenjs/renderer-core": "1.0.0-integration.20261201082923.gd69acf0",
+    "@gwenjs/schema": "1.0.0-integration.20261201082923.gd69acf0",
+    "@types/node": "^25.6.0",
     "@typescript/typescript6": "^6.0.2",
     "happy-dom": "^21.0.4",
     "oxfmt": "latest",
