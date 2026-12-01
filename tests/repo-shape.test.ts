@@ -18,6 +18,7 @@ describe("repository shape", () => {
   it("declares the gwen manifest with the provides and requires of the plugin", () => {
     expect(readJson("package.json").gwen).toEqual({
       type: "plugin",
+      hookNamespace: "renderer-html",
       provides: ["renderer:html"],
       requires: {
         services: ["layerManager", "viewportManager", "transform:2d"],
