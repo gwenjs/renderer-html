@@ -52,6 +52,18 @@ export function widgetAdapter(tag: string): HtmlContentAdapter & {
   };
 }
 
+/** An adapter for the widgets of `tag` whose `mount` APPENDS to the container instead of overwriting it. */
+export function appendingAdapter(tag: string): HtmlContentAdapter {
+  return {
+    accepts: (content) => content instanceof Widget && content.tag === tag,
+    mount(content, container) {
+      const text = content instanceof Widget ? content.text : "";
+      container.append(document.createTextNode(`${tag}:${text}`));
+      return () => container.replaceChildren();
+    },
+  };
+}
+
 /**
  * An extension of the renderer as a community author writes it (ticket C6): the base is named
  * by the object form with literals, the adapters are registered in `setup` and disposed by

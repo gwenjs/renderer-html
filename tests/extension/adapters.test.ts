@@ -2,7 +2,13 @@ import type { GwenErrorPayload } from "@gwenjs/schema";
 import { afterEach, describe, expect, it } from "vitest";
 import { closeSessions, openSession } from "../support/host.js";
 import type { Session } from "../support/host.js";
-import { adapterExtension, extensionOf, Widget, widgetAdapter } from "../support/extension.js";
+import {
+  adapterExtension,
+  appendingAdapter,
+  extensionOf,
+  Widget,
+  widgetAdapter,
+} from "../support/extension.js";
 
 afterEach(closeSessions);
 
@@ -163,6 +169,29 @@ describe("renderer-html content adapters", () => {
     const slot = await slotOf(session, "label");
     slot.mount(new Widget("a", "hp"));
     expect(slot.text()).toBe("render:widget:hp");
+  });
+
+  it("an adapter that writes and then throws leaves nothing next to the output of the next adapter", async () => {
+    const session = await openSession();
+    const service = extensionOf(session.handle.engine);
+    const events: GwenErrorPayload[] = [];
+    session.handle.engine.errors.on((event) => {
+      events.push(event);
+    });
+    const messy = {
+      accepts: () => true,
+      mount: (_content: unknown, container: HTMLElement): (() => void) => {
+        container.textContent = "half";
+        throw new Error("boom");
+      },
+    };
+    await session.handle.engine.use(adapterExtension("fx-messy", [messy]));
+    await session.handle.engine.use(adapterExtension("fx-good", [appendingAdapter("a")]));
+    const slot = await slotOf(session, "label");
+    slot.mount(new Widget("a", "hp"));
+    expect(slot.text()).toBe("a:hp");
+    expect(events.map((event) => [event.code, event.target?.name])).toEqual([[CODE, "fx-messy"]]);
+    expect(service.registrations).toBe(1);
   });
 
   it("registrations counts the live adapters and returns to 0 after each disposer", async () => {

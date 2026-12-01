@@ -16,6 +16,7 @@ describe("renderer-html base surface (RB1)", () => {
       "RendererHtmlHooks",
     ]);
     expect(entry.RENDERER_HTML_EXTENSION_API).toEqual({ major: 1, minor: 0 });
+    expect(Object.isFrozen(entry.RENDERER_HTML_EXTENSION_API)).toBe(true);
     expect(entry.RENDERER_HTML_PLUGIN_NAME).toBe("@gwenjs/renderer-html");
     expect(Object.keys(entry.RendererHtmlHooks).sort()).toEqual([
       "renderer-html:frame",
