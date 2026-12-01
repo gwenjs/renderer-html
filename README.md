@@ -63,6 +63,7 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 - `HTMLRenderer`, `HTMLRendererOptions`, `HTMLRendererService` — the service behind `renderer:html`
 - `HTMLLayerDef`, `HTMLLayerTemplate` — layer declarations
 - `useHTML()` — a handle on a named layer, from an actor, a system or a scene
+- `HTMLRendererHandle` — the handle type: an `HTMLHandle` plus `follow(entity)`, which places the handle at the interpolated pose of an entity read through `transform:2d`
 
 ## License
 

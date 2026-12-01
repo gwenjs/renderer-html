@@ -10,9 +10,54 @@
  * provided, the content is coerced to a string and set as innerHTML.
  */
 
-import type { IGwenLogger } from "@gwenjs/schema";
+import { CoreErrorCodes } from "@gwenjs/core";
+import { GwenError } from "@gwenjs/schema";
+import type {
+  EntityId,
+  IGwenLogger,
+  TransformReader2D,
+  TransformRef2D,
+  TransformSample2D,
+} from "@gwenjs/schema";
 import type { HTMLHandle } from "@gwenjs/renderer-core";
 import type { HTMLLayer } from "./html-layer.js";
+
+/**
+ * Handle returned by `useHTML()`: the renderer-core {@link HTMLHandle} plus `follow`.
+ * `HTMLHandle` itself is unchanged.
+ */
+export interface HTMLRendererHandle extends HTMLHandle {
+  /**
+   * Place this handle at the render pose of `entity` on every `engine:render`, read through the
+   * engine's `transform:2d` service. The pose is interpolated between fixed steps. Only the
+   * translation is applied. The handle is written as `translate(x px, y px)` like
+   * `syncWorldPosition`, and only when the pose or the slot element changed.
+   *
+   * `follow(null)`, `follow(otherEntity)` and `unmount()` release the entity. A destroyed entity
+   * stops the writes.
+   *
+   * A manual `syncWorldPosition` on a following handle is overwritten at the next render when it
+   * differs from the pose. `follow` after `unmount()` is accepted: the next render creates the
+   * slot again.
+   *
+   * @param entity - The entity to follow, or `null` to stop following.
+   * @throws {GwenError} `CORE:TRANSFORM_REF_INVALID` when `entity` is not alive or the engine
+   * stopped.
+   * @throws {GwenError} the core `PLUGIN_DEPENDENCY_` error when the renderer was built without
+   * the `transform:2d` service.
+   */
+  follow(entity: EntityId | null): void;
+}
+
+/**
+ * What a handle needs from its renderer to follow an entity: the reader of the engine (absent on
+ * a service built without an engine) and the set the renderer walks on every `engine:render`.
+ * @internal
+ */
+export interface HandleFollowing {
+  readonly reader: TransformReader2D | undefined;
+  readonly followers: Set<HTMLHandleImpl>;
+}
 
 /**
  * Mounts arbitrary framework content (JSX, VDOM node…) into a DOM element.
@@ -23,18 +68,32 @@ import type { HTMLLayer } from "./html-layer.js";
 export type FrameworkRenderFn = (content: unknown, container: HTMLElement) => () => void;
 
 /** @internal Concrete HTMLHandle bound to a specific layer slot. */
-export class HTMLHandleImpl implements HTMLHandle {
+export class HTMLHandleImpl implements HTMLRendererHandle {
   private readonly _layer: HTMLLayer;
   private readonly _key: string;
   private readonly _renderFn: FrameworkRenderFn | undefined;
   private readonly _log: IGwenLogger | undefined;
+  private readonly _following: HandleFollowing | undefined;
   private _cleanup: (() => void) | undefined;
+  /** The tracked entity, `undefined` while the handle follows nothing. */
+  private _ref: TransformRef2D | undefined;
+  /** The slot and the pose the last write targeted: a write is skipped while both are unchanged. */
+  private _placedSlot: HTMLElement | undefined;
+  private _placedX = 0;
+  private _placedY = 0;
 
-  constructor(layer: HTMLLayer, key: string, renderFn?: FrameworkRenderFn, log?: IGwenLogger) {
+  constructor(
+    layer: HTMLLayer,
+    key: string,
+    renderFn?: FrameworkRenderFn,
+    log?: IGwenLogger,
+    following?: HandleFollowing,
+  ) {
     this._layer = layer;
     this._key = key;
     this._renderFn = renderFn;
     this._log = log;
+    this._following = following;
   }
 
   /**
@@ -108,15 +167,63 @@ export class HTMLHandleImpl implements HTMLHandle {
   }
 
   syncWorldPosition(x: number, y: number): void {
-    const container = this._layer.allocate(this._key);
-    container.style.transform = `translate(${x}px, ${y}px)`;
-    container.style.position = "absolute";
-    container.style.top = "0";
-    container.style.left = "0";
+    this._place(this._layer.allocate(this._key), x, y);
+  }
+
+  follow(entity: EntityId | null): void {
+    const following = this._following;
+    const reader = following?.reader;
+    if (entity !== null && (following === undefined || reader === undefined)) {
+      throw new GwenError(
+        CoreErrorCodes.PLUGIN_DEPENDENCY_MISSING,
+        "HTMLRendererHandle.follow() needs the transform:2d service, which this renderer was built without",
+        { composable: "HTMLRendererHandle.follow" },
+      );
+    }
+    // Track first: a throwing `track` leaves the previous entity followed.
+    const next = entity === null || reader === undefined ? undefined : reader.track(entity);
+    this._stopFollowing();
+    if (next === undefined || following === undefined) return;
+    this._ref = next;
+    following.followers.add(this);
+  }
+
+  /**
+   * Write the render pose of the followed entity, when it changed. Called by the renderer on
+   * every `engine:render`. `sample` is one object reused by the whole renderer.
+   * @internal
+   */
+  syncPose(sample: TransformSample2D): void {
+    const reader = this._following?.reader;
+    if (reader === undefined || this._ref === undefined) return;
+    if (!reader.read(this._ref, sample)) return;
+    const slot = this._layer.allocate(this._key);
+    if (this._placedSlot === slot && this._placedX === sample.x && this._placedY === sample.y)
+      return;
+    this._place(slot, sample.x, sample.y);
+  }
+
+  private _place(slot: HTMLElement, x: number, y: number): void {
+    slot.style.transform = `translate(${x}px, ${y}px)`;
+    slot.style.position = "absolute";
+    slot.style.top = "0";
+    slot.style.left = "0";
+    this._placedSlot = slot;
+    this._placedX = x;
+    this._placedY = y;
+  }
+
+  private _stopFollowing(): void {
+    const ref = this._ref;
+    if (ref === undefined) return;
+    this._following?.reader?.release(ref);
+    this._following?.followers.delete(this);
+    this._ref = undefined;
   }
 
   unmount(): void {
     this._log?.debug("unmount", { layer: this._layer.layerName, key: this._key });
+    this._stopFollowing();
     this._cleanup?.();
     this._cleanup = undefined;
     const container = this._layer.allocate(this._key);
