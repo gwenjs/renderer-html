@@ -28,7 +28,10 @@ describe("renderer-html module", () => {
         src: "@gwenjs/renderer-html",
         export: "HTMLRendererPlugin",
         name: "@gwenjs/renderer-html",
-        requires: { services: ["layerManager", "viewportManager"], optional: ["cameraManager"] },
+        requires: {
+          services: ["layerManager", "viewportManager", "transform:2d"],
+          optional: ["cameraManager"],
+        },
         provides: ["renderer:html"],
         options,
       },
