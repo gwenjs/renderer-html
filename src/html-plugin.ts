@@ -10,6 +10,11 @@
  * every `engine:render` and viewport resize, so a replaced store is followed and an absent
  * one skips the camera path. World-coordinate layers follow the active camera with an
  * orthographic CSS transform. `viewportManager` is required and read once in `setup()`.
+ *
+ * Following handles:
+ * `transform:2d` is required. `HTMLRendererHandle.follow(entity)` tracks the entity through that
+ * service, and every `engine:render` places the following handles at their render pose
+ * (interpolated between fixed steps), before the camera transform is applied.
  * Perspective cameras are not supported for CSS transforms.
  *
  * Multi-viewport:
@@ -51,7 +56,10 @@ export const HTMLRendererPlugin = definePlugin(
 
     return {
       name: "@gwenjs/renderer-html",
-      requires: { services: ["layerManager", "viewportManager"], optional: ["cameraManager"] },
+      requires: {
+        services: ["layerManager", "viewportManager", "transform:2d"],
+        optional: ["cameraManager"],
+      },
 
       setup(engine) {
         const log = engine.logger.child("@gwenjs/renderer-html");
@@ -60,6 +68,7 @@ export const HTMLRendererPlugin = definePlugin(
           layerTemplates: opts.layerTemplates,
           renderFn: opts.renderFn,
           viewportId: opts.viewportId,
+          transforms: engine.inject("transform:2d"),
           log,
         });
 
@@ -130,6 +139,8 @@ export const HTMLRendererPlugin = definePlugin(
         });
 
         engine.hooks.hook("engine:render", () => {
+          // Before the camera early return: following handles move with or without a camera.
+          service.syncFollowers();
           service.flush();
 
           const store = cameras.current;

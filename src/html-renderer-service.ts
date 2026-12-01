@@ -2,7 +2,8 @@
  * @file HTMLRenderer — RendererService factory for HTML/CSS rendering.
  *
  * Built with defineRendererService. The extension adds:
- * - `allocateHandle`          — returns an HTMLHandle for a given layer and slot key
+ * - `allocateHandle`          — returns an HTMLRendererHandle for a given layer and slot key
+ * - `syncFollowers`           — places the handles that follow an entity (called in engine:render)
  * - `applyViewportTransforms` — applies the orthographic CSS transform to all layers
  *   whose resolved viewport matches the given id (called by the plugin in the engine:render hook)
  * - `clearViewportLayers`     — clears slots and hides layers bound to a viewport
@@ -16,14 +17,22 @@ import {
   defineRendererService,
   UnknownLayerError,
   type LayerDef,
-  type HTMLHandle,
   type RendererMountContext,
 } from "@gwenjs/renderer-core";
 import { HTMLLayer } from "./html-layer.js";
 import type { HTMLLayerDef, HTMLLayerTemplate } from "./html-layer.js";
-import { HTMLHandleImpl, type FrameworkRenderFn } from "./html-handle.js";
-import type { ViewportRegion } from "@gwenjs/schema";
-import type { IGwenLogger } from "@gwenjs/schema";
+import {
+  HTMLHandleImpl,
+  type FrameworkRenderFn,
+  type HandleFollowing,
+  type HTMLRendererHandle,
+} from "./html-handle.js";
+import type {
+  IGwenLogger,
+  TransformReader2D,
+  TransformSample2D,
+  ViewportRegion,
+} from "@gwenjs/schema";
 
 export interface HTMLRendererOptions {
   /**
@@ -59,6 +68,11 @@ export interface HTMLRendererOptions {
    */
   viewportId?: string;
   /**
+   * The `transform:2d` reader of the engine, set by the plugin. `HTMLRendererHandle.follow` reads
+   * poses through it. Optional: a service built without an engine has none, and `follow` throws.
+   */
+  transforms?: TransformReader2D;
+  /**
    * Child logger from `engine.logger.child('@gwenjs/renderer-html')`.
    * Optional — when omitted, diagnostic output is suppressed (e.g. in unit tests).
    */
@@ -69,10 +83,15 @@ export const HTMLRenderer = defineRendererService<
   HTMLRendererOptions,
   {
     /**
-     * Return an HTMLHandle for the given layer and slot key.
+     * Return an HTMLRendererHandle for the given layer and slot key.
      * Throws `UnknownLayerError` for undeclared layers.
      */
-    allocateHandle(layerName: string, slotKey: string): HTMLHandle;
+    allocateHandle(layerName: string, slotKey: string): HTMLRendererHandle;
+    /**
+     * Place every handle that follows an entity at its render pose, when the pose changed.
+     * Called by the plugin on every `engine:render`. A no-op while no handle follows.
+     */
+    syncFollowers(): void;
     /**
      * Apply the orthographic camera transform to all layers whose resolved
      * viewport matches `viewportId`. Called by the plugin in the engine:render hook for each
@@ -142,6 +161,10 @@ export const HTMLRenderer = defineRendererService<
   for (const [name, def] of Object.entries(opts.layers)) {
     htmlLayers.set(name, new HTMLLayer(name, def, opts.log));
   }
+
+  const following: HandleFollowing = { reader: opts.transforms, followers: new Set() };
+  /** One sample for every followed handle of this renderer: `read` fills it, nothing is allocated. */
+  const sample: TransformSample2D = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
 
   let containerW = 0;
   let containerH = 0;
@@ -215,14 +238,18 @@ export const HTMLRenderer = defineRendererService<
       reportFrameTime(0);
     },
     extension: {
-      allocateHandle(layerName: string, slotKey: string): HTMLHandle {
+      allocateHandle(layerName: string, slotKey: string): HTMLRendererHandle {
         const layer = htmlLayers.get(layerName);
         if (!layer) {
           opts.log?.error("unknown layer requested", { layerName });
           throw new UnknownLayerError(layerName, "renderer:html");
         }
         opts.log?.debug("handle allocated", { layerName, slotKey });
-        return new HTMLHandleImpl(layer, slotKey, opts.renderFn, opts.log);
+        return new HTMLHandleImpl(layer, slotKey, opts.renderFn, opts.log, following);
+      },
+
+      syncFollowers(): void {
+        for (const handle of following.followers) handle.syncPose(sample);
       },
 
       applyViewportTransforms(

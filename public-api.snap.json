@@ -9,6 +9,7 @@
       "FrameworkRenderFn",
       "HTMLLayerDef",
       "HTMLLayerTemplate",
+      "HTMLRendererHandle",
       "HTMLRendererOptions",
       "HTMLRendererPluginOptions",
       "HTMLRendererService",

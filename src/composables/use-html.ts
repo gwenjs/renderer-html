@@ -19,10 +19,11 @@
  */
 
 import { onCleanup, useEngine } from "@gwenjs/core";
-import type { HTMLHandle } from "@gwenjs/renderer-core";
+import type { HTMLRendererHandle } from "../html-handle.js";
 
 /**
- * Returns an HTMLHandle backed by the named layer in the HTML renderer.
+ * Returns an HTMLRendererHandle (an `HTMLHandle` plus `follow(entity)`) backed by the named layer
+ * in the HTML renderer.
  * The handle is automatically unmounted when the actor is destroyed.
  *
  * @param layerName - The layer name declared in gwen.config.ts. When omitted,
@@ -32,7 +33,7 @@ import type { HTMLHandle } from "@gwenjs/renderer-core";
  * @throws {GwenPluginNotFoundError} If `@gwenjs/renderer-html` is not installed.
  * @throws {UnknownLayerError}       If `layerName` was not declared in the renderer config.
  */
-export function useHTML(layerName?: string, slotKey?: string): HTMLHandle {
+export function useHTML(layerName?: string, slotKey?: string): HTMLRendererHandle {
   const service = useEngine("useHTML").inject("renderer:html");
   const resolvedLayer = layerName ?? Object.keys(service.layers)[0];
   const handle = service.allocateHandle(resolvedLayer, slotKey ?? "");

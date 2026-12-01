@@ -22,4 +22,4 @@ export type { HTMLRendererPluginOptions, RendererHtmlModuleOptions } from "./htm
 export type { HTMLLayerDef, HTMLLayerTemplate } from "./html-layer.js";
 
 // Handle internals (for framework adapters)
-export type { FrameworkRenderFn } from "./html-handle.js";
+export type { FrameworkRenderFn, HTMLRendererHandle } from "./html-handle.js";
