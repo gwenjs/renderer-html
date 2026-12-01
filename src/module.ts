@@ -33,7 +33,7 @@ export default defineGwenModule<Omit<HTMLRendererPluginOptions, "renderFn">>({
       src: "@gwenjs/renderer-html",
       export: "HTMLRendererPlugin",
       name: "@gwenjs/renderer-html",
-      requires: { services: ["layerManager"] },
+      requires: { services: ["layerManager", "viewportManager"], optional: ["cameraManager"] },
       provides: ["renderer:html"],
       options,
     });
