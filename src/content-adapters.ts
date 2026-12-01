@@ -24,8 +24,10 @@ export interface ContentAdapterHost {
 
 /**
  * Render `content` into `container` with the first adapter that accepts it, in registration
- * order. An adapter that throws is reported, removed, and the next one is tried. Returns the
- * cleanup of the adapter that rendered, or `undefined` when none did (the slot is then empty).
+ * order. An adapter that throws is reported, removed, and the next one is tried on the same
+ * container. The container is emptied before each `mount`, so an adapter that wrote and then threw
+ * leaves nothing next to the output of the next one. Returns the cleanup of the adapter that
+ * rendered, or `undefined` when none did (the slot is then empty).
  */
 export function mountWithAdapters(
   host: ContentAdapterHost,
@@ -35,9 +37,10 @@ export function mountWithAdapters(
   const claimed: { cleanup?: () => void } = {};
   host.registry.invokeEach(host.errors, CONTENT_ADAPTER_FAILED, (adapter) => {
     if (claimed.cleanup !== undefined || !adapter.accepts(content)) return;
+    container.replaceChildren();
     claimed.cleanup = adapter.mount(content, container);
   });
-  // An adapter that wrote and then threw leaves nothing behind for the fallback.
+  // The last adapter may have written and then thrown: nothing is left behind for the fallback.
   if (claimed.cleanup === undefined) container.replaceChildren();
   return claimed.cleanup;
 }
