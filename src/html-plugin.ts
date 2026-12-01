@@ -28,9 +28,12 @@
  */
 
 import { useEngine } from "@gwenjs/core";
-import { definePlugin, optionalService } from "@gwenjs/kit/plugin";
+import { createExtensionRegistry, definePlugin, optionalService } from "@gwenjs/kit/plugin";
 import type { LayerHost } from "@gwenjs/schema";
 import "./augment.js";
+import { CONTENT_ADAPTERS } from "./content-adapters.js";
+import { RENDERER_HTML_EXTENSION_API, RENDERER_HTML_PLUGIN_NAME } from "./extension.js";
+import type { HtmlContentAdapter } from "./extension.js";
 import { validateRendererHtmlOptions } from "./options.js";
 import { HTMLRenderer } from "./html-renderer-service.js";
 import type { HTMLRendererOptions } from "./html-renderer-service.js";
@@ -47,7 +50,8 @@ const DEFAULTS: HTMLRendererPluginOptions = { layers: { main: { order: 0 } } };
 
 export const HTMLRendererPlugin = definePlugin(
   {
-    provides: ["renderer:html"],
+    provides: ["renderer:html", "renderer-html:extension"],
+    extensionApi: RENDERER_HTML_EXTENSION_API,
     options: { defaults: DEFAULTS, validate: validateRendererHtmlOptions },
   },
   (opts: HTMLRendererPluginOptions) => {
@@ -55,7 +59,7 @@ export const HTMLRendererPlugin = definePlugin(
     let host: LayerHost | undefined;
 
     return {
-      name: "@gwenjs/renderer-html",
+      name: RENDERER_HTML_PLUGIN_NAME,
       requires: {
         services: ["layerManager", "viewportManager", "transform:2d"],
         optional: ["cameraManager"],
@@ -63,16 +67,30 @@ export const HTMLRendererPlugin = definePlugin(
 
       setup(engine) {
         const log = engine.logger.child("@gwenjs/renderer-html");
+        // The engine as the plugin sees it from `setup`: it holds `errors`, `frameCount` and `callHook`.
+        const full = useEngine("HTMLRendererPlugin");
+        const adapters = createExtensionRegistry<HtmlContentAdapter>({ name: CONTENT_ADAPTERS });
         service = HTMLRenderer({
           layers: opts.layers,
           layerTemplates: opts.layerTemplates,
           renderFn: opts.renderFn,
           viewportId: opts.viewportId,
           transforms: engine.inject("transform:2d"),
+          contentAdapters: { registry: adapters, errors: full.errors },
           log,
         });
 
         engine.provide("renderer:html", service);
+        engine.provide("renderer-html:extension", {
+          extensionApi: RENDERER_HTML_EXTENSION_API,
+          get registrations() {
+            return adapters.size;
+          },
+          layer: (name) => service.layerView(name),
+          layerNames: () => service.layerNames(),
+          allocateHandle: (layer, slotKey) => service.allocateHandle(layer, slotKey),
+          contentAdapters: adapters,
+        });
 
         host = engine.inject("layerManager");
         host.register(service);
@@ -95,7 +113,9 @@ export const HTMLRendererPlugin = definePlugin(
           // them explicitly here rather than relying on the hook.
           for (const [id, vpCtx] of viewportManager.getAll()) {
             log.debug("bootstrapping static viewport", { id });
-            service.instantiateTemplates(id, vpCtx.region);
+            for (const layer of service.instantiateTemplates(id, vpCtx.region)) {
+              full.hooks.callHook("renderer-html:layer-added", layer);
+            }
           }
 
           // Viewport hooks are registered here (inside engine:init) rather than in setup()
@@ -108,7 +128,9 @@ export const HTMLRendererPlugin = definePlugin(
             // viewport:remove for this same id.
             service.showViewportLayers(id);
             // Create template layers for the new viewport.
-            service.instantiateTemplates(id, region);
+            for (const layer of service.instantiateTemplates(id, region)) {
+              full.hooks.callHook("renderer-html:layer-added", layer);
+            }
           });
 
           engine.hooks.hook("viewport:resize", ({ id, region }) => {
@@ -134,7 +156,9 @@ export const HTMLRendererPlugin = definePlugin(
           engine.hooks.hook("viewport:remove", ({ id }) => {
             log.debug("viewport:remove", { id });
             service.clearViewportLayers(id);
-            service.destroyTemplateLayers(id);
+            for (const name of service.destroyTemplateLayers(id)) {
+              full.hooks.callHook("renderer-html:layer-removed", name);
+            }
           });
         });
 
@@ -144,21 +168,25 @@ export const HTMLRendererPlugin = definePlugin(
           service.flush();
 
           const store = cameras.current;
-          if (!store) return;
-
-          for (const [vpId, vpCtx] of viewportManager.getAll()) {
-            const camState = store.get(vpId);
-            if (!camState?.active) continue;
-            // Only orthographic projection can be represented as a CSS transform.
-            if (camState.projection.type !== "orthographic") continue;
-            service.applyViewportTransforms(
-              vpId,
-              camState.worldTransform.position.x,
-              camState.worldTransform.position.y,
-              camState.projection.zoom,
-              vpCtx.region,
-            );
+          if (store) {
+            for (const [vpId, vpCtx] of viewportManager.getAll()) {
+              const camState = store.get(vpId);
+              if (!camState?.active) continue;
+              // Only orthographic projection can be represented as a CSS transform.
+              if (camState.projection.type !== "orthographic") continue;
+              service.applyViewportTransforms(
+                vpId,
+                camState.worldTransform.position.x,
+                camState.worldTransform.position.y,
+                camState.projection.zoom,
+                vpCtx.region,
+              );
+            }
           }
+
+          // After the flush and the camera transforms: extensions see the frame as drawn.
+          // Not awaited, like every emit of this plugin.
+          full.hooks.callHook("renderer-html:frame", { frameCount: full.frameCount });
         });
       },
 

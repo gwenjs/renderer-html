@@ -65,6 +65,16 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 - `useHTML()` — a handle on a named layer, from an actor, a system or a scene
 - `HTMLRendererHandle` — the handle type: an `HTMLHandle` plus `follow(entity)`, which places the handle at the interpolated pose of an entity read through `transform:2d`
 
+## Extending
+
+The `./extension` entry (`@gwenjs/renderer-html/extension`) is the only entry an extension plugin imports. The plugin declares `extensionApi` 1.0 (`RENDERER_HTML_EXTENSION_API`), is named `RENDERER_HTML_PLUGIN_NAME` (`@gwenjs/renderer-html`) and provides the service `renderer-html:extension` (`RendererHtmlExtensionService`):
+
+- `layer(name)` and `layerNames()` read the layers as `HtmlLayerView` (name, coordinate, viewport, element); `allocateHandle(layer, slot)` mounts into one.
+- `contentAdapters` is a registry of `HtmlContentAdapter`: the first adapter that accepts content that is neither a string nor an element renders it, before `renderFn`. An adapter that throws is reported on `engine.errors` as `RENDERER_HTML:CONTENT_ADAPTER_FAILED` and removed.
+- `RendererHtmlHooks` declares `renderer-html:frame` (an `HtmlFrame`, once per render after the flush and the camera transforms), `renderer-html:layer-added` (an `HtmlLayerView`) and `renderer-html:layer-removed` (a name), the last two for template layers. The hooks are emitted without `await` (as `@gwenjs/input` does): a listener that throws asynchronously gives an unhandled rejection.
+
+An extension names the base with literals: `requires: { plugins: [{ name: "@gwenjs/renderer-html", extensionApi: { major: 1, minor: 0 } }] }`.
+
 ## License
 
 MPL-2.0

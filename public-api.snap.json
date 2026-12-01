@@ -21,5 +21,18 @@
       "default"
     ],
     "types": []
+  },
+  "./extension": {
+    "values": [
+      "RENDERER_HTML_EXTENSION_API",
+      "RENDERER_HTML_PLUGIN_NAME",
+      "RendererHtmlHooks"
+    ],
+    "types": [
+      "HtmlContentAdapter",
+      "HtmlFrame",
+      "HtmlLayerView",
+      "RendererHtmlExtensionService"
+    ]
   }
 }

@@ -19,6 +19,7 @@
 import type { IGwenLogger } from "@gwenjs/schema";
 import type { LayerDef } from "@gwenjs/renderer-core";
 import type { ViewportRegion } from "@gwenjs/schema";
+import type { HtmlLayerView } from "./extension.js";
 
 /**
  * Layer definition for `@gwenjs/renderer-html`.
@@ -69,6 +70,8 @@ export class HTMLLayer {
   private readonly _log: IGwenLogger | undefined;
   readonly layerName: string;
   readonly def: HTMLLayerDef;
+  /** The read-only view an extension gets of this layer: one frozen object for the layer's life. */
+  readonly view: HtmlLayerView;
 
   constructor(layerName: string, def: HTMLLayerDef, log?: IGwenLogger) {
     this.layerName = layerName;
@@ -90,6 +93,13 @@ export class HTMLLayer {
     } else {
       this._inner = this.element;
     }
+
+    this.view = Object.freeze({
+      name: layerName,
+      coordinate: def.coordinate === "world" ? "world" : "screen",
+      viewportId: def.viewportId,
+      element: this.element,
+    });
   }
 
   /**
