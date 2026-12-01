@@ -1,0 +1,23 @@
+{
+  ".": {
+    "values": [
+      "HTMLRenderer",
+      "HTMLRendererPlugin",
+      "useHTML"
+    ],
+    "types": [
+      "FrameworkRenderFn",
+      "HTMLLayerDef",
+      "HTMLLayerTemplate",
+      "HTMLRendererOptions",
+      "HTMLRendererPluginOptions",
+      "HTMLRendererService"
+    ]
+  },
+  "./module": {
+    "values": [
+      "default"
+    ],
+    "types": []
+  }
+}

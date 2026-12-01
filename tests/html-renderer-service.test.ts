@@ -45,7 +45,7 @@ describe('HTMLRenderer (defineRendererService)', () => {
   })
 
   it('resize() does not throw', () => {
-    expect(() => service.resize(800, 600)).not.toThrow()
+    expect(() => service.resize(800, 600, 1)).not.toThrow()
   })
 
   it('flush() does not throw', () => {
@@ -84,7 +84,7 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
         hud:   { order: 100, viewportId: 'main' },
       },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     service.applyViewportTransforms('main', 100, 50, 1, { x: 0, y: 0, width: 1, height: 1 })
 
     const worldEl = service.getLayerElement('world')
@@ -100,7 +100,7 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
         world_p2: { order: 11, coordinate: 'world', viewportId: 'p2' },
       },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     service.applyViewportTransforms('p1', 100, 50, 1, { x: 0, y: 0, width: 0.5, height: 1 })
 
     const inner_p1 = service.getLayerElement('world_p1').firstElementChild as HTMLElement
@@ -118,7 +118,7 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
         hud:   { order: 100, viewportId: 'main' },
       },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     service.applyViewportTransforms('main', 100, 50, 1, { x: 0, y: 0, width: 1, height: 1 })
 
     const hudEl = service.getLayerElement('hud')
@@ -130,7 +130,7 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
       layers: { world: { order: 10, coordinate: 'world' } },
       viewportId: 'main',
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     service.applyViewportTransforms('main', 0, 0, 1, { x: 0, y: 0, width: 1, height: 1 })
 
     const inner = service.getLayerElement('world').firstElementChild as HTMLElement
@@ -141,7 +141,7 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
     const service = HTMLRenderer({
       layers: { world: { order: 10, coordinate: 'world' } },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     // First call establishes 'main' as the default
     service.applyViewportTransforms('main', 0, 0, 1, { x: 0, y: 0, width: 1, height: 1 })
     const inner = service.getLayerElement('world').firstElementChild as HTMLElement
@@ -170,7 +170,7 @@ describe('HTMLRenderer — clearViewportLayers', () => {
         hud:   { order: 100, viewportId: 'p1' },
       },
     })
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     service.allocateHandle('world', 'e1').mount('<div>player</div>')
 
     service.clearViewportLayers('p1')
@@ -230,7 +230,7 @@ describe('HTMLRenderer — instantiateTemplates + destroyTemplateLayers', () => 
       layerTemplates: { 'world_{id}': { order: 10, coordinate: 'world' } },
     })
     service.mount(container)
-    service.resize(800, 600)
+    service.resize(800, 600, 1)
     service.instantiateTemplates('p1', { x: 0, y: 0, width: 0.5, height: 1 })
 
     service.applyViewportTransforms('p1', 0, 0, 1, { x: 0, y: 0, width: 0.5, height: 1 })
