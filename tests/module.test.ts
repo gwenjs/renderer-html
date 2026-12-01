@@ -20,7 +20,7 @@ async function run(options: { layers: Record<string, { order: number }> }): Prom
 }
 
 describe("renderer-html module", () => {
-  it("declares the plugin by package and export, with its options, and installs no instance", async () => {
+  it("declares the plugin by package and export, with its requires and options, and installs no instance", async () => {
     const options = { layers: { hud: { order: 100 } } };
     const { plugins } = await run(options);
     expect(plugins).toEqual([
@@ -28,7 +28,7 @@ describe("renderer-html module", () => {
         src: "@gwenjs/renderer-html",
         export: "HTMLRendererPlugin",
         name: "@gwenjs/renderer-html",
-        requires: { services: ["layerManager"] },
+        requires: { services: ["layerManager", "viewportManager"], optional: ["cameraManager"] },
         provides: ["renderer:html"],
         options,
       },

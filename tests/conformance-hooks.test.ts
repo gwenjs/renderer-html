@@ -200,4 +200,39 @@ describe("renderer-html on the engine:render hook (real engine)", () => {
     expect(String(Reflect.get(failure ?? {}, "code"))).toMatch(/^CORE:PLUGIN_DEPENDENCY_/);
     expect(String(Reflect.get(failure ?? {}, "message"))).toContain("layerManager");
   });
+
+  it("moves the world layer from a cameraManager that replaces the host one after the install, and the old one no longer does", async () => {
+    const renderer = await openSession();
+    const other = await openSession();
+    const first = renderer.handle.engine.inject("cameraManager");
+    const second = other.handle.engine.inject("cameraManager");
+    await renderer.handle.advance(1, 1 / 60);
+    renderer.handle.engine.provide("cameraManager", second);
+    second.set("main", camera(100, 75));
+    await renderer.handle.advance(1, 1 / 60);
+    expect(inner(renderer.container, "world").style.transform).toBe(
+      "translate(300px, 225px) scale(1)",
+    );
+    first.set("main", camera(0, 0));
+    await renderer.handle.advance(1, 1 / 60);
+    expect(inner(renderer.container, "world").style.transform).toBe(
+      "translate(300px, 225px) scale(1)",
+    );
+  });
+
+  it("re-applies the camera offset of a replaced cameraManager at once when a viewport is resized", async () => {
+    const renderer = await openSession();
+    const other = await openSession();
+    const second = other.handle.engine.inject("cameraManager");
+    await renderer.handle.advance(1, 1 / 60);
+    renderer.handle.engine.inject("cameraManager").set("main", camera(0, 0));
+    renderer.handle.engine.provide("cameraManager", second);
+    second.set("main", camera(100, 75));
+    renderer.handle.engine
+      .inject("viewportManager")
+      .set("main", { x: 0, y: 0, width: 0.5, height: 1 });
+    expect(inner(renderer.container, "world").style.transform).toBe(
+      "translate(100px, 225px) scale(1)",
+    );
+  });
 });
