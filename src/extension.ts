@@ -26,7 +26,11 @@ export interface HtmlLayerView {
   readonly name: string;
   /** `"world"` for a layer that follows the camera, `"screen"` otherwise. */
   readonly coordinate: "world" | "screen";
-  /** The viewport the layer is bound to, `undefined` when it is not bound to one. */
+  /**
+   * The viewport the layer declares (`def.viewportId`), `undefined` when it declares none. The
+   * renderer may still bind an undeclared layer to the plugin `viewportId` option or to the first
+   * viewport it sees.
+   */
   readonly viewportId: string | undefined;
   /** The outer element of the layer. For a world layer the camera transform is on its first child. */
   readonly element: HTMLElement;
