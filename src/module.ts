@@ -3,14 +3,13 @@
  *
  * Add to gwen.config.ts:
  * ```ts
- * modules: [
- *   ['@gwenjs/renderer-html', {
- *     layers: {
- *       background: { order: 0   },
- *       hud:        { order: 100 },
- *     }
- *   }]
- * ]
+ * modules: ['@gwenjs/renderer-html'],
+ * rendererHtml: {
+ *   layers: {
+ *     background: { order: 0   },
+ *     hud:        { order: 100 },
+ *   },
+ * },
  * ```
  *
  * IMPORTANT: Never import from './index.js' here — never import the plugin factory either:
@@ -18,16 +17,15 @@
  */
 
 import { defineGwenModule } from "@gwenjs/kit/module";
-import type { HTMLRendererPluginOptions } from "./html-plugin.js";
+import type { RendererHtmlModuleOptions } from "./html-plugin.js";
+import { validateRendererHtmlOptions } from "./options.js";
 
-export default defineGwenModule<Omit<HTMLRendererPluginOptions, "renderFn">>({
+export default defineGwenModule<RendererHtmlModuleOptions>({
   meta: {
     name: "@gwenjs/renderer-html",
     configKey: "rendererHtml",
   },
-  defaults: {
-    layers: { main: { order: 0 } },
-  },
+  validate: validateRendererHtmlOptions,
   setup(options, kit) {
     kit.addPlugin({
       src: "@gwenjs/renderer-html",

@@ -11,7 +11,8 @@
       "HTMLLayerTemplate",
       "HTMLRendererOptions",
       "HTMLRendererPluginOptions",
-      "HTMLRendererService"
+      "HTMLRendererService",
+      "RendererHtmlModuleOptions"
     ]
   },
   "./module": {

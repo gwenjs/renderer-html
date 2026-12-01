@@ -25,16 +25,26 @@
 import { useEngine } from "@gwenjs/core";
 import { definePlugin, optionalService } from "@gwenjs/kit/plugin";
 import type { LayerHost } from "@gwenjs/schema";
+import "./augment.js";
+import { validateRendererHtmlOptions } from "./options.js";
 import { HTMLRenderer } from "./html-renderer-service.js";
 import type { HTMLRendererOptions } from "./html-renderer-service.js";
 
 /** Options of {@link HTMLRendererPlugin}. The DOM root is the one of the render host. */
 export type HTMLRendererPluginOptions = HTMLRendererOptions;
 
+/** The serializable part of the options: what `gwen.config.ts` can hold under `rendererHtml`. */
+export type RendererHtmlModuleOptions = Partial<
+  Pick<HTMLRendererPluginOptions, "layers" | "layerTemplates" | "viewportId">
+>;
+
 const DEFAULTS: HTMLRendererPluginOptions = { layers: { main: { order: 0 } } };
 
 export const HTMLRendererPlugin = definePlugin(
-  { provides: ["renderer:html"], options: { defaults: DEFAULTS } },
+  {
+    provides: ["renderer:html"],
+    options: { defaults: DEFAULTS, validate: validateRendererHtmlOptions },
+  },
   (opts: HTMLRendererPluginOptions) => {
     let service: ReturnType<typeof HTMLRenderer>;
     let host: LayerHost | undefined;

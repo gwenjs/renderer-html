@@ -33,14 +33,13 @@ The plugin registers on the render host (`gwen:viewports`) and needs no camera p
 ```ts
 // gwen.config.ts
 export default defineConfig({
-  modules: [
-    ['@gwenjs/renderer-html', {
-      layers: {
-        background: { order: 0 },
-        hud:        { order: 100 },
-      },
-    }],
-  ],
+  modules: ['@gwenjs/renderer-html'],
+  rendererHtml: {
+    layers: {
+      background: { order: 0 },
+      hud:        { order: 100 },
+    },
+  },
 })
 ```
 
@@ -60,6 +59,7 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 ## API
 
 - `HTMLRendererPlugin`, `HTMLRendererPluginOptions` — the plugin (it renders in the `engine:render` hook)
+- `RendererHtmlModuleOptions` — the `rendererHtml` section of `gwen.config.ts`
 - `HTMLRenderer`, `HTMLRendererOptions`, `HTMLRendererService` — the service behind `renderer:html`
 - `HTMLLayerDef`, `HTMLLayerTemplate` — layer declarations
 - `useHTML()` — a handle on a named layer, from an actor, a system or a scene

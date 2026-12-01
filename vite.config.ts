@@ -11,6 +11,7 @@ export default defineConfig({
       include: ['src'],
       outDir: 'dist',
       rollupTypes: false,
+      clearPureImport: false,
     }),
   ],
   build: {
