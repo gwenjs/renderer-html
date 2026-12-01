@@ -60,6 +60,7 @@
   },
   "gwen": {
     "type": "plugin",
+    "hookNamespace": "renderer-html",
     "provides": [
       "renderer:html"
     ],
