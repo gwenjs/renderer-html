@@ -19,12 +19,21 @@ describe("repository shape", () => {
     expect(readJson("package.json").gwen).toEqual({
       type: "plugin",
       hookNamespace: "renderer-html",
-      provides: ["renderer:html"],
+      provides: ["renderer:html", "renderer-html:extension"],
       requires: {
         services: ["layerManager", "viewportManager", "transform:2d"],
         optional: ["cameraManager"],
       },
     });
+  });
+
+  it("exports ./extension and the gwen manifest names the hook namespace renderer-html", () => {
+    const manifest = readJson("package.json");
+    expect(section(manifest, "exports")["./extension"]).toEqual({
+      types: "./dist/extension.d.ts",
+      import: "./dist/extension.js",
+    });
+    expect(section(manifest, "gwen").hookNamespace).toBe("renderer-html");
   });
 
   it("runs CI on a pull request into any branch and calls the conformance workflow", () => {

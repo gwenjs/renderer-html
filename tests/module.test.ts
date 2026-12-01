@@ -32,7 +32,7 @@ describe("renderer-html module", () => {
           services: ["layerManager", "viewportManager", "transform:2d"],
           optional: ["cameraManager"],
         },
-        provides: ["renderer:html"],
+        provides: ["renderer:html", "renderer-html:extension"],
         options,
       },
     ]);

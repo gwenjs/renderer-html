@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
 
-const ALLOWED = ["name", "requires", "setup", "teardown", "onError", "provides", "validateOptions"];
+const ALLOWED = [
+  "name",
+  "requires",
+  "setup",
+  "teardown",
+  "onError",
+  "provides",
+  "validateOptions",
+  "extensionApi",
+];
 
 describe("HTMLRendererPlugin shape", () => {
-  it("is named @gwenjs/renderer-html and provides renderer:html", () => {
+  it("is named @gwenjs/renderer-html and provides renderer:html and renderer-html:extension", () => {
     const plugin = HTMLRendererPlugin();
     expect(plugin.name).toBe("@gwenjs/renderer-html");
-    expect(plugin.provides).toEqual(["renderer:html"]);
+    expect(plugin.provides).toEqual(["renderer:html", "renderer-html:extension"]);
   });
 
   it("returns only keys of a GwenPlugin and no lifecycle method", () => {
