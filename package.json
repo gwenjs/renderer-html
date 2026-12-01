@@ -38,7 +38,7 @@
   "dependencies": {
     "@gwenjs/core": "^0.2.0",
     "@gwenjs/kit": "^0.2.0",
-    "@gwenjs/renderer-core": "^0.2.0"
+    "@gwenjs/renderer-core": "^0.4.2"
   },
   "devDependencies": {
     "@typescript/typescript6": "^6.0.2",
