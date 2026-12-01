@@ -15,11 +15,11 @@ describe("repository shape", () => {
     });
   });
 
-  it("declares the gwen manifest of a plugin that provides renderer:html", () => {
+  it("declares the gwen manifest with the provides and requires of the plugin", () => {
     expect(readJson("package.json").gwen).toEqual({
       type: "plugin",
       provides: ["renderer:html"],
-      requires: { services: ["layerManager"] },
+      requires: { services: ["layerManager", "viewportManager"], optional: ["cameraManager"] },
     });
   });
 

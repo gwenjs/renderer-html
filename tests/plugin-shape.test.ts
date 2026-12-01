@@ -16,7 +16,10 @@ describe("HTMLRendererPlugin shape", () => {
     expect(keys).not.toContain("onRender");
   });
 
-  it("requires the layerManager service and no plugin by name", () => {
-    expect(HTMLRendererPlugin().requires).toEqual({ services: ["layerManager"] });
+  it("requires layerManager and viewportManager, lists cameraManager as optional and names no plugin", () => {
+    expect(HTMLRendererPlugin().requires).toEqual({
+      services: ["layerManager", "viewportManager"],
+      optional: ["cameraManager"],
+    });
   });
 });
