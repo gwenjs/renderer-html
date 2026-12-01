@@ -10,7 +10,7 @@
  * provided, the content is coerced to a string and set as innerHTML.
  */
 
-import type { GwenLogger } from "@gwenjs/core";
+import type { IGwenLogger } from "@gwenjs/schema";
 import type { HTMLHandle } from "@gwenjs/renderer-core";
 import type { HTMLLayer } from "./html-layer.js";
 
@@ -27,10 +27,10 @@ export class HTMLHandleImpl implements HTMLHandle {
   private readonly _layer: HTMLLayer;
   private readonly _key: string;
   private readonly _renderFn: FrameworkRenderFn | undefined;
-  private readonly _log: GwenLogger | undefined;
+  private readonly _log: IGwenLogger | undefined;
   private _cleanup: (() => void) | undefined;
 
-  constructor(layer: HTMLLayer, key: string, renderFn?: FrameworkRenderFn, log?: GwenLogger) {
+  constructor(layer: HTMLLayer, key: string, renderFn?: FrameworkRenderFn, log?: IGwenLogger) {
     this._layer = layer;
     this._key = key;
     this._renderFn = renderFn;

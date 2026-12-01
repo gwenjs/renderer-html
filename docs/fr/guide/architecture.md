@@ -16,12 +16,12 @@ Le plugin pilote le cycle de vie depuis l'extérieur :
 
 ```
 HTMLRendererPlugin
-  ├─ setup()         → enregistre le service, câble le LayerManager
-  ├─ engine:init     → monte les layers, injecte les managers caméra, bootstrap les viewports statiques
+  ├─ setup()         → lit les managers caméra, enregistre le service sur le layerManager de l'hôte de rendu
+  ├─ engine:init     → bootstrap les viewports statiques
   ├─ viewport:add    → showViewportLayers() + instantiateTemplates()
   ├─ viewport:resize → applyViewportTransforms() (immédiat, sans attendre le prochain frame)
   ├─ viewport:remove → clearViewportLayers() + destroyTemplateLayers()
-  └─ onRender()      → flush() + applyViewportTransforms() pour chaque viewport actif
+  └─ engine:render   → flush() + applyViewportTransforms() pour chaque viewport actif
 ```
 
 ## Responsabilités des composants

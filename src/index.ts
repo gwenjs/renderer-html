@@ -25,7 +25,7 @@ export type { HTMLLayerDef, HTMLLayerTemplate } from "./html-layer.js";
 export type { FrameworkRenderFn } from "./html-handle.js";
 
 // GwenProvides augmentation — typed useService('renderer:html')
-declare module "@gwenjs/core" {
+declare module "@gwenjs/schema" {
   interface GwenProvides {
     "renderer:html": import("./html-renderer-service.js").HTMLRendererService;
   }

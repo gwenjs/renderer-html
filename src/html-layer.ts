@@ -16,9 +16,9 @@
  * transform is applied — the layer remains fullscreen (managed by LayerManager).
  */
 
-import type { GwenLogger } from "@gwenjs/core";
+import type { IGwenLogger } from "@gwenjs/schema";
 import type { LayerDef } from "@gwenjs/renderer-core";
-import type { ViewportRegion } from "./camera-types.js";
+import type { ViewportRegion } from "@gwenjs/schema";
 
 /**
  * Layer definition for `@gwenjs/renderer-html`.
@@ -66,11 +66,11 @@ export class HTMLLayer {
    * if the same key operates after a future `viewport:remove`.
    */
   private _warnedSuspendedKeys = new Set<string>();
-  private readonly _log: GwenLogger | undefined;
+  private readonly _log: IGwenLogger | undefined;
   readonly layerName: string;
   readonly def: HTMLLayerDef;
 
-  constructor(layerName: string, def: HTMLLayerDef, log?: GwenLogger) {
+  constructor(layerName: string, def: HTMLLayerDef, log?: IGwenLogger) {
     this.layerName = layerName;
     this.def = def;
     this._log = log;

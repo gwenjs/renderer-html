@@ -6,6 +6,9 @@
  *
  * @example
  * ```ts
+ * import { defineActor, onStart } from '@gwenjs/core/actor'
+ * import { onUpdate } from '@gwenjs/core/system'
+ *
  * export const HUDActor = defineActor(HUDPrefab, () => {
  *   const hud = useHTML('hud', String(entityId))
  *
@@ -15,8 +18,7 @@
  * ```
  */
 
-import { onCleanup } from "@gwenjs/core";
-import { useService } from "@gwenjs/core/system";
+import { onCleanup, useEngine } from "@gwenjs/core";
 import type { HTMLHandle } from "@gwenjs/renderer-core";
 
 /**
@@ -31,7 +33,7 @@ import type { HTMLHandle } from "@gwenjs/renderer-core";
  * @throws {UnknownLayerError}       If `layerName` was not declared in the renderer config.
  */
 export function useHTML(layerName?: string, slotKey?: string): HTMLHandle {
-  const service = useService("renderer:html");
+  const service = useEngine("useHTML").inject("renderer:html");
   const resolvedLayer = layerName ?? Object.keys(service.layers)[0];
   const handle = service.allocateHandle(resolvedLayer, slotKey ?? "");
   onCleanup(() => handle.unmount());

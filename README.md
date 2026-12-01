@@ -25,6 +25,9 @@ Mount DOM elements, JSX components, and HTML templates directly into named game 
 pnpm add @gwenjs/renderer-html
 ```
 
+Peer dependencies: `@gwenjs/core`, `@gwenjs/kit`, `@gwenjs/renderer-core` and `@gwenjs/schema`.
+The plugin registers on the render host (`gwen:viewports`) and needs no camera package.
+
 ## Quick start
 
 ```ts
@@ -53,6 +56,13 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
   onUpdate(() => label.syncWorldPosition(Position.x[entityId], Position.y[entityId] - 40))
 })
 ```
+
+## API
+
+- `HTMLRendererPlugin`, `HTMLRendererPluginOptions` — the plugin (it renders in the `engine:render` hook)
+- `HTMLRenderer`, `HTMLRendererOptions`, `HTMLRendererService` — the service behind `renderer:html`
+- `HTMLLayerDef`, `HTMLLayerTemplate` — layer declarations
+- `useHTML()` — a handle on a named layer, from an actor, a system or a scene
 
 ## License
 

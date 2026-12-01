@@ -4,7 +4,7 @@
  * Built with defineRendererService. The extension adds:
  * - `allocateHandle`          — returns an HTMLHandle for a given layer and slot key
  * - `applyViewportTransforms` — applies the orthographic CSS transform to all layers
- *   whose resolved viewport matches the given id (called by HTMLPlugin.onRender)
+ *   whose resolved viewport matches the given id (called by the plugin in the engine:render hook)
  * - `clearViewportLayers`     — clears slots and hides layers bound to a viewport
  *   (called on viewport:remove)
  * - `showViewportLayers`      — shows layers bound to a viewport (called on viewport:add)
@@ -22,8 +22,8 @@ import {
 import { HTMLLayer } from "./html-layer.js";
 import type { HTMLLayerDef, HTMLLayerTemplate } from "./html-layer.js";
 import { HTMLHandleImpl, type FrameworkRenderFn } from "./html-handle.js";
-import type { ViewportRegion } from "./camera-types.js";
-import type { GwenLogger } from "@gwenjs/core";
+import type { ViewportRegion } from "@gwenjs/schema";
+import type { IGwenLogger } from "@gwenjs/schema";
 
 export interface HTMLRendererOptions {
   /**
@@ -62,7 +62,7 @@ export interface HTMLRendererOptions {
    * Child logger from `engine.logger.child('@gwenjs/renderer-html')`.
    * Optional — when omitted, diagnostic output is suppressed (e.g. in unit tests).
    */
-  log?: GwenLogger;
+  log?: IGwenLogger;
 }
 
 export const HTMLRenderer = defineRendererService<
@@ -75,7 +75,7 @@ export const HTMLRenderer = defineRendererService<
     allocateHandle(layerName: string, slotKey: string): HTMLHandle;
     /**
      * Apply the orthographic camera transform to all layers whose resolved
-     * viewport matches `viewportId`. Called by HTMLPlugin.onRender() for each
+     * viewport matches `viewportId`. Called by the plugin in the engine:render hook for each
      * active viewport.
      *
      * Viewport resolution per layer (decreasing priority):
@@ -279,7 +279,7 @@ export const HTMLRenderer = defineRendererService<
           names.push(name);
           opts.log?.debug("template layer instantiated", { name, viewportId });
           // Apply an initial clip (camera at origin, zoom 1) so the layer is
-          // positioned correctly before the first onRender frame.
+          // positioned correctly before the first engine:render frame.
           layer.applyTransform(0, 0, 1, containerW, containerH, region);
         }
         _templateLayersByViewport.set(viewportId, names);

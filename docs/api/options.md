@@ -7,9 +7,8 @@ interface HTMLRendererPluginOptions {
   layers: Record<string, HTMLLayerDef>
   layerTemplates?: Record<string, HTMLLayerTemplate>
   renderFn?: FrameworkRenderFn
-  container?: HTMLElement
   viewportId?: string
-  log?: GwenLogger
+  log?: IGwenLogger
 }
 ```
 
@@ -78,19 +77,9 @@ type FrameworkRenderFn = (content: unknown, container: HTMLElement) => () => voi
 
 See [JSX Adapters](/guide/jsx-adapters) for framework-specific examples.
 
----
+## DOM root
 
-## container
-
-**Optional.** Root DOM element to mount layers into. Defaults to `document.body`.
-
-```ts
-container: document.getElementById('game-root')!
-```
-
-Only the first renderer plugin to call `getOrCreateLayerManager()` determines the container — subsequent plugins share the same `LayerManager` instance regardless of what they pass.
-
----
+The DOM root is the render host's. Pass it with `RenderHostPlugin({ container })` from `@gwenjs/renderer-core`, installed before this plugin. The app installs that host for `gwen.config.ts`.
 
 ## viewportId
 
@@ -115,7 +104,11 @@ When provided, the renderer emits structured diagnostic output.
 
 ```ts
 // In a custom plugin setup:
+import { RenderHostPlugin } from '@gwenjs/renderer-core'
+
+const container = document.body
 const log = engine.logger.child('@gwenjs/renderer-html')
+await engine.use(RenderHostPlugin({ container }))
 engine.use(HTMLRendererPlugin({ layers, log }))
 ```
 
