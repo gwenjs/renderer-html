@@ -10,6 +10,7 @@ describe("renderer-html extension surface", () => {
   it("the plugin declares extensionApi 1.0 and provides both service keys", () => {
     const plugin = HTMLRendererPlugin();
     expect(plugin.extensionApi).toEqual({ major: 1, minor: 0 });
+    expect(Object.isFrozen(plugin.extensionApi)).toBe(true);
     expect(plugin.provides).toEqual(["renderer:html", "renderer-html:extension"]);
     expect(plugin.name).toBe(RENDERER_HTML_PLUGIN_NAME);
   });
@@ -19,6 +20,7 @@ describe("renderer-html extension surface", () => {
     const service = extensionOf(handle.engine);
     expect(service.extensionApi).toEqual({ major: 1, minor: 0 });
     expect(service.extensionApi).toBe(RENDERER_HTML_EXTENSION_API);
+    expect(Object.isFrozen(service.extensionApi)).toBe(true);
     expect(service.registrations).toBe(0);
     expect(handle.engine.getStats().plugins).toContain(RENDERER_HTML_PLUGIN_NAME);
   });
@@ -59,6 +61,7 @@ describe("renderer-html extension surface", () => {
     );
     expect(service.layer("ghost")).toBeUndefined();
     expect(service.layer("world")).toBe(world);
+    expect(Object.isFrozen(service.layer("world"))).toBe(true);
   });
 
   it("a layer without a viewport binding reports an undefined viewportId and the screen space", async () => {
