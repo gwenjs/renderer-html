@@ -73,6 +73,8 @@ The `./extension` entry (`@gwenjs/renderer-html/extension`) is the only entry an
 - `contentAdapters` is a registry of `HtmlContentAdapter`: the first adapter that accepts content that is neither a string nor an element renders it, before `renderFn`. An adapter that throws is reported on `engine.errors` as `RENDERER_HTML:CONTENT_ADAPTER_FAILED` and removed.
 - `RendererHtmlHooks` declares `renderer-html:frame` (an `HtmlFrame`, once per render after the flush and the camera transforms), `renderer-html:layer-added` (an `HtmlLayerView`) and `renderer-html:layer-removed` (a name), the last two for template layers. The hooks are emitted without `await` (as `@gwenjs/input` does): a listener registered by game code (outside a plugin) that throws, synchronously or asynchronously, gives an unhandled rejection and the listeners registered after it are skipped for that event, whereas a listener registered in a plugin `setup` is reported on `engine.errors` with the plugin as its target.
 
+The guide [Extending renderer-html](https://gwenjs.github.io/renderer-html/guide/extending) walks through a complete extension, `examples/fx-extension`, compiled and run by the test suite.
+
 An extension names the base with literals: `requires: { plugins: [{ name: "@gwenjs/renderer-html", extensionApi: { major: 1, minor: 0 } }] }`.
 
 ## License
