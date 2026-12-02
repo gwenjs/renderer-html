@@ -173,8 +173,12 @@ export const HTMLRenderer = defineRendererService<
    * We keep it as a mutable object so that dynamically instantiated template
    * layers (added by `instantiateTemplates`) are visible to `getLayerElement`.
    */
-  const layerRegistry: Record<string, LayerDef> = { ...opts.layers };
-  for (const [name, def] of Object.entries(opts.layers)) {
+  const layerRegistry: Record<string, LayerDef> = {};
+  for (const [name, declared] of Object.entries(opts.layers)) {
+    // One copy per service, shared by the registry and the HTMLLayer: `setParallax`
+    // writes into it and must reach this layer only, never another engine's.
+    const def: HTMLLayerDef = { ...declared };
+    layerRegistry[name] = def;
     htmlLayers.set(name, new HTMLLayer(name, def, opts.log));
   }
 
