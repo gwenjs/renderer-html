@@ -89,16 +89,22 @@ div extérieure du layer  (dimensionnement + découpe du viewport) :
 
 div intérieure du layer  (transformation caméra) :
   transform-origin: 0 0
-  transform: translate(vpW/2 - camX/zoom, vpH/2 - camY/zoom) scale(1/zoom)
+  transform: translate(vpW/2 - camX*px/zoom, vpH/2 - camY*py/zoom) scale(1/zoom)
 
 slot d'entité (syncWorldPosition) :
   transform: translate(worldX, worldY)
 
-Résultat : screenX = vpW/2 + (worldX - camX) / zoom ✓
+Résultat : screenX = vpW/2 + (worldX - camX*px) / zoom ✓ (px = py = 1 sans parallax)
 ```
 
 Comme la div intérieure porte la transformation caméra et que chaque slot d'entité en est
 un enfant, `syncWorldPosition` n'a jamais besoin de connaître la caméra.
+
+### Parallax
+
+`px` et `py` sont le facteur `parallax` du layer (`{ x, y }`, `1` si absent).
+Un layer `'world'` avec `parallax: { x: 0.5, y: 0.5 }` se déplace de la moitié du déplacement de la caméra ; `0` le laisse immobile.
+Les layers `'screen'` ne bougent jamais. Le facteur est lu à chaque frame : `layerManager.setParallax` s'applique au rendu suivant.
 
 ## Viewports
 

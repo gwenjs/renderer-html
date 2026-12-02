@@ -18,6 +18,7 @@ A layer is a named `<div>` container managed by `LayerManager`. One renderer ins
 |--------------|---------------------------|------------|--------------------------------------------------|
 | `order`      | `number`                  | required   | z-index. Must be unique across all renderers.    |
 | `coordinate` | `'screen'` \| `'world'`  | `'screen'` | `'world'` applies a camera transform to the layer each frame and enables `syncWorldPosition()` on handles. |
+| `parallax`   | `{ x, y }`                | `{ x: 1, y: 1 }` | World layers only. Factor applied to the camera position: `0` keeps the layer still, `0.5` moves it by half the camera delta, `2` by twice. Written at runtime by `layerManager.setParallax(layer, { x, y })`. |
 
 ## How layers are mounted
 
