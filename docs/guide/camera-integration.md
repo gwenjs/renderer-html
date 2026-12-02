@@ -87,17 +87,23 @@ layer outer div  (viewport sizing + clipping):
 
 layer inner div  (camera transform):
   transform-origin: 0 0
-  transform: translate(vpW/2 - camX/zoom, vpH/2 - camY/zoom) scale(1/zoom)
+  transform: translate(vpW/2 - camX*px/zoom, vpH/2 - camY*py/zoom) scale(1/zoom)
 
 entity slot (syncWorldPosition):
   transform: translate(worldX, worldY)
 
-Result: screenX = vpW/2 + (worldX - camX) / zoom ✓
+Result: screenX = vpW/2 + (worldX - camX*px) / zoom ✓ (px = py = 1 without parallax)
 ```
 
 Because the inner div carries the camera transform and each entity slot is a child
 of that div, `syncWorldPosition` never needs to know about the camera — it simply
 sets the slot's world-unit position and CSS composition does the rest.
+
+### Parallax
+
+`px` and `py` are the `parallax` factor of the layer (`{ x, y }`, `1` when unset).
+A world layer with `parallax: { x: 0.5, y: 0.5 }` moves by half the camera delta; `0` keeps it still.
+Screen layers are never moved. The factor is read on every frame, so `layerManager.setParallax` shows on the next render.
 
 ## Viewports
 
