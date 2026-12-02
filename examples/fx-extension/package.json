@@ -1,0 +1,24 @@
+{
+  "name": "gwen-html-fx",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Example extension of @gwenjs/renderer-html: pulses a layer",
+  "type": "module",
+  "main": "./src/index.ts",
+  "devDependencies": {
+    "@gwenjs/renderer-html": "1.0.0"
+  },
+  "peerDependencies": {
+    "@gwenjs/core": "^1.0.0-alpha.0",
+    "@gwenjs/kit": "^1.0.0-alpha.0",
+    "@gwenjs/renderer-html": "^1.0.0",
+    "@gwenjs/schema": "^0.1.1"
+  },
+  "gwen": {
+    "type": "plugin",
+    "hookNamespace": "html-fx",
+    "extends": [
+      "@gwenjs/renderer-html"
+    ]
+  }
+}

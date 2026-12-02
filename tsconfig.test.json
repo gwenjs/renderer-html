@@ -1,5 +1,5 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": { "rootDir": ".", "noEmit": true, "types": ["node", "vitest/globals"] },
-  "include": ["src", "tests"]
+  "compilerOptions": { "rootDir": ".", "noEmit": true, "types": ["node", "vitest/globals"], "paths": { "@gwenjs/renderer-html/extension": ["./src/extension.ts"] } },
+  "include": ["src", "tests", "examples"]
 }
