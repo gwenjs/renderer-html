@@ -187,7 +187,7 @@ export class HTMLLayer {
    *
    * Behaviour by layer type:
    * - **World layer**: outer div clipped to region + inner div gets
-   *   `translate(vpW/2 − camX·px/zoom, vpH/2 − camY·py/zoom) scale(1/zoom)`,
+   *   `translate(vpW/2 − camX·px·zoom, vpH/2 − camY·py·zoom) scale(zoom)`,
    *   where `px`/`py` are `def.parallax` (read on every call, `1` when unset).
    * - **Screen layer + viewportId**: outer div clipped to region, no camera transform.
    * - **Screen layer, no viewportId**: no-op — fullscreen via LayerManager.
@@ -198,7 +198,7 @@ export class HTMLLayer {
    *
    * @param camX       - Camera world X (center of viewport).
    * @param camY       - Camera world Y (center of viewport).
-   * @param zoom       - World units per pixel (1 = no zoom, 2 = zoomed out 2×).
+   * @param zoom       - Pixels per world unit (1 = no zoom, 2 = magnified 2×).
    * @param containerW - Total container width in CSS pixels.
    * @param containerH - Total container height in CSS pixels.
    * @param region     - Normalised viewport region [0–1].
@@ -225,9 +225,9 @@ export class HTMLLayer {
       this.element.style.width = `${vpW}px`;
       this.element.style.height = `${vpH}px`;
 
-      const tx = vpW / 2 - (camX * (this.def.parallax?.x ?? 1)) / zoom;
-      const ty = vpH / 2 - (camY * (this.def.parallax?.y ?? 1)) / zoom;
-      this._inner.style.transform = `translate(${tx}px, ${ty}px) scale(${1 / zoom})`;
+      const tx = vpW / 2 - camX * (this.def.parallax?.x ?? 1) * zoom;
+      const ty = vpH / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
+      this._inner.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`;
       return;
     }
 

@@ -103,12 +103,6 @@ describe('HTMLLayer — world coordinate', () => {
     expect(layer.element.style.bottom).toBe('auto')
   })
 
-  it('applyTransform applies zoom scaling', () => {
-    layer.applyTransform(100, 50, 2, 800, 600, { x: 0, y: 0, width: 1, height: 1 } as ViewportRegion)
-    const inner = layer.element.firstElementChild as HTMLElement
-    expect(inner.style.transform).toBe('translate(350px, 275px) scale(0.5)')
-  })
-
   it('applyTransform with zoom 2 magnifies the world by 2', () => {
     layer.applyTransform(100, 50, 2, 800, 600, { x: 0, y: 0, width: 1, height: 1 } as ViewportRegion)
     const inner = layer.element.firstElementChild as HTMLElement

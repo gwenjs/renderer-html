@@ -31,17 +31,6 @@ describe('camera integration — applyViewportTransforms call chain', () => {
     expect(slot.style.transform).toContain('translate(200px, 150px)')
   })
 
-  it('zoom scales down world-space elements', () => {
-    const service = HTMLRenderer({
-      layers: { world: { order: 10, coordinate: 'world', viewportId: 'main' } },
-    })
-    service.resize(800, 600, 1)
-    // zoom=2 → 2 world units per pixel → zoomed out, scale=0.5
-    service.applyViewportTransforms('main', 0, 0, 2, { x: 0, y: 0, width: 1, height: 1 })
-    const inner = (service.getLayerElement('world')).firstElementChild as HTMLElement
-    expect(inner.style.transform).toBe('translate(400px, 300px) scale(0.5)')
-  })
-
   it('zoom 2 magnifies world-space elements', () => {
     const service = HTMLRenderer({
       layers: { world: { order: 10, coordinate: 'world', viewportId: 'main' } },
