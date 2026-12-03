@@ -22,6 +22,14 @@ describe("renderer-html on the engine:render hook (real engine)", () => {
     expect(inner(container, "world").style.transform).toBe("translate(400px, 300px) scale(0.5)");
   });
 
+  it("scales the world layer by zoom", async () => {
+    const { handle, container } = await openSession();
+    await handle.advance(1, 1 / 60);
+    handle.engine.inject("cameraManager").set("main", camera(0, 0, 2));
+    await handle.advance(1, 1 / 60);
+    expect(inner(container, "world").style.transform).toBe("translate(400px, 300px) scale(2)");
+  });
+
   it("follows the camera on every advance", async () => {
     const { handle, container } = await openSession();
     const cameras = handle.engine.inject("cameraManager");

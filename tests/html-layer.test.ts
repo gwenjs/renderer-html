@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from 'vitest'
+import { afterEach, describe, it, expect, beforeEach } from 'vitest'
 import { HTMLLayer } from '../src/html-layer.js'
 import type { HTMLLayerDef } from '../src/html-layer.js'
 import type { ViewportRegion } from '@gwenjs/schema'
+import { closeSessions, inner, openSession } from './support/host.js'
 
 describe('HTMLLayer', () => {
   let layer: HTMLLayer
@@ -106,6 +107,13 @@ describe('HTMLLayer — world coordinate', () => {
     layer.applyTransform(100, 50, 2, 800, 600, { x: 0, y: 0, width: 1, height: 1 } as ViewportRegion)
     const inner = layer.element.firstElementChild as HTMLElement
     expect(inner.style.transform).toBe('translate(350px, 275px) scale(0.5)')
+  })
+
+  it('applyTransform with zoom 2 magnifies the world by 2', () => {
+    layer.applyTransform(100, 50, 2, 800, 600, { x: 0, y: 0, width: 1, height: 1 } as ViewportRegion)
+    const inner = layer.element.firstElementChild as HTMLElement
+    // 800 / 2 - 100 * 2 = 200 and 600 / 2 - 50 * 2 = 200
+    expect(inner.style.transform).toBe('translate(200px, 200px) scale(2)')
   })
 
   it('applyTransform handles non-full-screen viewport region', () => {
@@ -222,5 +230,25 @@ describe('HTMLLayer — screen layer with viewportId', () => {
     layer.applyTransform(100, 50, 1, 800, 600, { x: 0, y: 0, width: 1, height: 1 } as ViewportRegion)
     expect(layer.element.style.position).toBe('')
     expect(layer.element.style.left).toBe('')
+  })
+})
+
+describe('HTMLLayer — world layer without a camera (real engine)', () => {
+  afterEach(closeSessions)
+
+  it('a world layer with no camera puts world (0,0) at the viewport centre after the first render', async () => {
+    const { handle, container } = await openSession()
+    await handle.advance(1, 1 / 60)
+    expect(inner(container, 'world').style.transform).toBe('translate(400px, 300px) scale(1)')
+  })
+
+  it('a static world layer of a viewport added at runtime is centred at once, without a camera', async () => {
+    const { handle, container } = await openSession({
+      layers: { world_p2: { order: 10, coordinate: 'world', viewportId: 'p2' } },
+    })
+    await handle.advance(1, 1 / 60)
+    handle.engine.inject('viewportManager').set('p2', { x: 0, y: 0, width: 0.5, height: 1 })
+    // 400 / 2 and 600 / 2, before any further render
+    expect(inner(container, 'world_p2').style.transform).toBe('translate(200px, 300px) scale(1)')
   })
 })

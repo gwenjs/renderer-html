@@ -64,6 +64,13 @@ describe("renderer-html applies LayerDef.parallax to world layers (real engine)"
     );
   });
 
+  it("zoom multiplies the parallax offset and scales the layer by zoom", async () => {
+    // tx = 400 - 100 * 0.5 * 2 = 300 and ty = 300 - 75 * 0.5 * 2 = 225
+    expect(await transformAt({ layers: layers({ x: 0.5, y: 0.5 }) }, 100, 75, 2)).toBe(
+      "translate(300px, 225px) scale(2)",
+    );
+  });
+
   it("a factor written through the layerManager is read on the next frame, and a later one replaces it", async () => {
     const { handle, container } = await openSession();
     const cameras = handle.engine.inject("cameraManager");

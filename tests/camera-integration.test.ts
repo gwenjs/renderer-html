@@ -42,6 +42,41 @@ describe('camera integration — applyViewportTransforms call chain', () => {
     expect(inner.style.transform).toBe('translate(400px, 300px) scale(0.5)')
   })
 
+  it('zoom 2 magnifies world-space elements', () => {
+    const service = HTMLRenderer({
+      layers: { world: { order: 10, coordinate: 'world', viewportId: 'main' } },
+    })
+    service.resize(800, 600, 1)
+    service.applyViewportTransforms('main', 0, 0, 2, { x: 0, y: 0, width: 1, height: 1 })
+    const inner = (service.getLayerElement('world')).firstElementChild as HTMLElement
+    expect(inner.style.transform).toBe('translate(400px, 300px) scale(2)')
+  })
+
+  it('an element one unit right of the camera lands zoom pixels right of the centre', () => {
+    const service = HTMLRenderer({
+      layers: { world: { order: 10, coordinate: 'world', viewportId: 'main' } },
+    })
+    service.resize(800, 600, 1)
+    const inner = (service.getLayerElement('world')).firstElementChild as HTMLElement
+    service.allocateHandle('world', 'e').syncWorldPosition(101, 50)
+    const slot = inner.querySelector('[data-gwen-slot="e"]') as HTMLElement
+    const number = '(-?[0-9.]+)'
+    // Screen X of the slot: translate of the layer plus the world X of the slot times the layer scale.
+    const screenX = (): number => {
+      const layer = new RegExp(`translate\\(${number}px, [^)]*\\) scale\\(${number}\\)`).exec(inner.style.transform)
+      const world = new RegExp(`translate\\(${number}px`).exec(slot.style.transform)
+      return Number(layer?.[1]) + Number(world?.[1]) * Number(layer?.[2])
+    }
+
+    service.applyViewportTransforms('main', 100, 50, 2, { x: 0, y: 0, width: 1, height: 1 })
+    expect(inner.style.transform).toBe('translate(200px, 200px) scale(2)')
+    // centre 400 + 1 unit * 2
+    expect(screenX()).toBe(402)
+
+    service.applyViewportTransforms('main', 100, 50, 3, { x: 0, y: 0, width: 1, height: 1 })
+    expect(screenX()).toBe(403)
+  })
+
   it('HUD screen layer is never affected by camera transforms', () => {
     const service = HTMLRenderer({
       layers: {
