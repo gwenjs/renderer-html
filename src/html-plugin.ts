@@ -7,9 +7,11 @@
  *
  * Camera integration (optional):
  * `cameraManager` is an optional service: the plugin reads it live (`optionalService`) on
- * every `engine:render` and viewport resize, so a replaced store is followed and an absent
- * one skips the camera path. World-coordinate layers follow the active camera with an
- * orthographic CSS transform. `viewportManager` is required and read once in `setup()`.
+ * every `engine:render` and viewport resize, so a replaced store is followed. World-coordinate
+ * layers follow the active camera with an orthographic CSS transform (zoom above 1 magnifies).
+ * A viewport with no active orthographic camera (or no camera store) uses a virtual camera at
+ * (0, 0) with zoom 1: world (0, 0) is at the viewport centre. `viewportManager` is required and
+ * read once in `setup()`.
  *
  * Following handles:
  * `transform:2d` is required. `HTMLRendererHandle.follow(entity)` tracks the entity through that
@@ -29,7 +31,7 @@
 
 import { useEngine } from "@gwenjs/core";
 import { createExtensionRegistry, definePlugin, optionalService } from "@gwenjs/kit/plugin";
-import type { LayerHost } from "@gwenjs/schema";
+import type { LayerHost, ViewportRegion } from "@gwenjs/schema";
 import "./augment.js";
 import { CONTENT_ADAPTERS } from "./content-adapters.js";
 import { RENDERER_HTML_EXTENSION_API, RENDERER_HTML_PLUGIN_NAME } from "./extension.js";
@@ -99,6 +101,24 @@ export const HTMLRendererPlugin = definePlugin(
         // Optional camera integration, read live: `current` is undefined without a camera store.
         const cameras = optionalService(useEngine(), "cameraManager");
 
+        // One rule for every path (bootstrap, add, resize, render): the active orthographic camera
+        // of the viewport, else a virtual camera at (0, 0) with zoom 1, so world (0, 0) sits at the
+        // viewport centre. Only an orthographic projection can be written as a CSS transform.
+        const applyViewport = (id: string, region: ViewportRegion): void => {
+          const camState = cameras.current?.get(id);
+          if (camState?.active && camState.projection.type === "orthographic") {
+            service.applyViewportTransforms(
+              id,
+              camState.worldTransform.position.x,
+              camState.worldTransform.position.y,
+              camState.projection.zoom,
+              region,
+            );
+          } else {
+            service.applyViewportTransforms(id, 0, 0, 1, region);
+          }
+        };
+
         engine.hooks.hook("engine:init", () => {
           if (cameras.current) {
             log.debug("camera integration active — world-space layers will track the camera");
@@ -116,6 +136,7 @@ export const HTMLRendererPlugin = definePlugin(
             for (const layer of service.instantiateTemplates(id, vpCtx.region)) {
               full.hooks.callHook("renderer-html:layer-added", layer);
             }
+            applyViewport(id, vpCtx.region);
           }
 
           // Viewport hooks are registered here (inside engine:init) rather than in setup()
@@ -131,26 +152,15 @@ export const HTMLRendererPlugin = definePlugin(
             for (const layer of service.instantiateTemplates(id, region)) {
               full.hooks.callHook("renderer-html:layer-added", layer);
             }
+            // World layers of the new viewport start centred, or on its camera.
+            applyViewport(id, region);
           });
 
           engine.hooks.hook("viewport:resize", ({ id, region }) => {
             log.debug("viewport:resize", { id });
             // Re-apply transforms immediately so clip regions update without
             // waiting for the next engine:render frame.
-            const camState = cameras.current?.get(id);
-            if (camState?.active && camState.projection.type === "orthographic") {
-              service.applyViewportTransforms(
-                id,
-                camState.worldTransform.position.x,
-                camState.worldTransform.position.y,
-                camState.projection.zoom,
-                region,
-              );
-            } else {
-              // No active orthographic camera — still update clip regions for
-              // screen layers bound to this viewport.
-              service.applyViewportTransforms(id, 0, 0, 1, region);
-            }
+            applyViewport(id, region);
           });
 
           engine.hooks.hook("viewport:remove", ({ id }) => {
@@ -163,26 +173,11 @@ export const HTMLRendererPlugin = definePlugin(
         });
 
         engine.hooks.hook("engine:render", () => {
-          // Before the camera early return: following handles move with or without a camera.
+          // Before the camera transforms: following handles move with or without a camera.
           service.syncFollowers();
           service.flush();
 
-          const store = cameras.current;
-          if (store) {
-            for (const [vpId, vpCtx] of viewportManager.getAll()) {
-              const camState = store.get(vpId);
-              if (!camState?.active) continue;
-              // Only orthographic projection can be represented as a CSS transform.
-              if (camState.projection.type !== "orthographic") continue;
-              service.applyViewportTransforms(
-                vpId,
-                camState.worldTransform.position.x,
-                camState.worldTransform.position.y,
-                camState.projection.zoom,
-                vpCtx.region,
-              );
-            }
-          }
+          for (const [vpId, vpCtx] of viewportManager.getAll()) applyViewport(vpId, vpCtx.region);
 
           // After the flush and the camera transforms: extensions see the frame as drawn.
           // Not awaited, like every emit of this plugin.

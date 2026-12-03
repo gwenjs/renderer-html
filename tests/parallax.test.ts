@@ -58,9 +58,10 @@ describe("renderer-html applies LayerDef.parallax to world layers (real engine)"
     );
   });
 
-  it("zoom divides the parallax offset and still scales the layer by 1 / zoom", async () => {
+  it("zoom multiplies the parallax offset and scales the layer by zoom", async () => {
+    // tx = 400 - 100 * 0.5 * 2 = 300 and ty = 300 - 75 * 0.5 * 2 = 225
     expect(await transformAt({ layers: layers({ x: 0.5, y: 0.5 }) }, 100, 75, 2)).toBe(
-      "translate(375px, 281.25px) scale(0.5)",
+      "translate(300px, 225px) scale(2)",
     );
   });
 

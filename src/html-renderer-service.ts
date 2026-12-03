@@ -118,7 +118,7 @@ export const HTMLRenderer = defineRendererService<
      * @param viewportId - ID of the viewport being rendered.
      * @param camX       - Camera world X (viewport centre).
      * @param camY       - Camera world Y (viewport centre).
-     * @param zoom       - World units per pixel.
+     * @param zoom       - Pixels per world unit (1 = no zoom, 2 = magnified 2×).
      * @param region     - Normalised viewport region [0–1].
      */
     applyViewportTransforms(

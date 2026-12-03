@@ -52,7 +52,7 @@ Inside each layer, every entity that calls `useHTML(layerName)` gets its own chi
 <div data-gwen-layer="renderer:html:bubbles"
      style="position:absolute; overflow:hidden; /* viewport region */">
   <div style="position:absolute; transform-origin:0 0;
-              transform:translate(vpW/2 - camX/zoom, vpH/2 - camY/zoom) scale(1/zoom)">
+              transform:translate(vpW/2 - camX*zoom, vpH/2 - camY*zoom) scale(zoom)">
     <div data-gwen-slot="42" style="position:absolute"><!-- entity 42 content --></div>
     <div data-gwen-slot="43" style="position:absolute"><!-- entity 43 content --></div>
   </div>
@@ -60,5 +60,7 @@ Inside each layer, every entity that calls `useHTML(layerName)` gets its own chi
 ```
 
 Slots are allocated on first `useHTML()` call and released automatically on actor destroy.
+
+`zoom` is pixels per world unit: zoom 2 magnifies the world 2×. Without a camera, world `(0, 0)` is at the viewport centre.
 
 See [Camera Integration](/guide/camera-integration) for how the inner transform is computed.

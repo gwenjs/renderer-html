@@ -44,4 +44,19 @@ Un layer est un conteneur `<div>` nommé géré par `LayerManager`. Une instance
 </div>
 ```
 
+**Layer monde** — structure à deux divs : une div extérieure qui découpe le viewport et une div intérieure qui porte la transformation caméra. Les slots vivent dans la div intérieure, la transformation caméra s'applique donc automatiquement :
+
+```html
+<div data-gwen-layer="renderer:html:bubbles"
+     style="position:absolute; overflow:hidden; /* région du viewport */">
+  <div style="position:absolute; transform-origin:0 0;
+              transform:translate(vpW/2 - camX*zoom, vpH/2 - camY*zoom) scale(zoom)">
+    <div data-gwen-slot="42" style="position:absolute"><!-- contenu entité 42 --></div>
+    <div data-gwen-slot="43" style="position:absolute"><!-- contenu entité 43 --></div>
+  </div>
+</div>
+```
+
+`zoom` est en pixels par unité monde : zoom 2 agrandit le monde ×2. Sans caméra, le monde `(0, 0)` est au centre du viewport.
+
 Les slots sont alloués au premier appel de `useHTML()` et libérés automatiquement lors de la destruction de l'acteur.
