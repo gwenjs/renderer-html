@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
-import { closeSessions, camera, inner, openSession } from "./support/host.js";
+import { closeSessions, camera, inner, LAYERS, openSession } from "./support/host.js";
 
 afterEach(closeSessions);
 
@@ -56,6 +56,23 @@ describe("renderer-html on the engine:render hook (real engine)", () => {
     expect(host.getStats().renderers["renderer:html"]?.layers["hud"]?.domNodes).toBe(0);
     await handle.advance(1, 1 / 60);
     expect(host.getStats().renderers["renderer:html"]?.layers["hud"]?.domNodes).toBe(1);
+  });
+
+  it("two viewports of one engine each keep their own camera zoom and origin through engine:render", async () => {
+    const { handle, container } = await openSession({
+      layers: { ...LAYERS, world_p2: { order: 20, coordinate: "world", viewportId: "p2" } },
+    });
+    const cameras = handle.engine.inject("cameraManager");
+    await handle.advance(1, 1 / 60);
+    handle.engine.inject("viewportManager").set("p2", { x: 0.5, y: 0, width: 0.5, height: 1 });
+    cameras.set("main", camera(100, 75, 2));
+    cameras.set("p2", camera(50, 25, 3, true, "p2"));
+    await handle.advance(1, 1 / 60);
+    // main: 800 x 600, p2: 400 x 600, each with its own camera and its own centre.
+    expect([
+      inner(container, "world").style.transform,
+      inner(container, "world_p2").style.transform,
+    ]).toEqual(["translate(200px, 150px) scale(2)", "translate(50px, 225px) scale(3)"]);
   });
 
   it("keeps world (0,0) at the viewport centre on every render without a camera", async () => {

@@ -63,11 +63,17 @@ export async function closeSessions(): Promise<void> {
   if (first !== undefined) throw first;
 }
 
-export function camera(x: number, y: number, zoom = 1, active = true): CameraState {
+export function camera(
+  x: number,
+  y: number,
+  zoom = 1,
+  active = true,
+  viewportId = "main",
+): CameraState {
   return {
     worldTransform: { position: { x, y, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
     projection: { type: "orthographic", zoom, near: -1, far: 1 },
-    viewportId: "main",
+    viewportId,
     active,
     priority: 0,
   };
