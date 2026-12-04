@@ -64,15 +64,26 @@ describe("renderer-html on the engine:render hook (real engine)", () => {
     });
     const cameras = handle.engine.inject("cameraManager");
     await handle.advance(1, 1 / 60);
-    handle.engine.inject("viewportManager").set("p2", { x: 0.5, y: 0, width: 0.5, height: 1 });
+    handle.engine
+      .inject("viewportManager")
+      .set("p2", { x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
     cameras.set("main", camera(100, 75, 2));
     cameras.set("p2", camera(50, 25, 3, true, "p2"));
     await handle.advance(1, 1 / 60);
-    // main: 800 x 600, p2: 400 x 600, each with its own camera and its own centre.
+    const p2Outer = inner(container, "world_p2").parentElement;
+    if (!(p2Outer instanceof HTMLElement)) throw new Error("no outer element for world_p2");
+    // main: 800 x 600. p2 differs on every axis: 400 x 300 at left 200px, top 150px.
+    // Each inner transform is the viewport centre minus the camera at its zoom:
+    // main 400 - 100 * 2 = 200 and 300 - 75 * 2 = 150; p2 400 / 2 - 50 * 3 = 50 and 300 / 2 - 25 * 3 = 75.
     expect([
       inner(container, "world").style.transform,
       inner(container, "world_p2").style.transform,
-    ]).toEqual(["translate(200px, 150px) scale(2)", "translate(50px, 225px) scale(3)"]);
+      [p2Outer.style.left, p2Outer.style.top, p2Outer.style.width, p2Outer.style.height],
+    ]).toEqual([
+      "translate(200px, 150px) scale(2)",
+      "translate(50px, 75px) scale(3)",
+      ["200px", "150px", "400px", "300px"],
+    ]);
   });
 
   it("keeps world (0,0) at the viewport centre on every render without a camera", async () => {
