@@ -10,8 +10,7 @@
  * provided, the content is coerced to a string and set as innerHTML.
  */
 
-import { CoreErrorCodes } from "@gwenjs/core";
-import { GwenError } from "@gwenjs/schema";
+import { CoreErrorCodes, GwenError } from "@gwenjs/schema";
 import type {
   EntityId,
   IGwenLogger,

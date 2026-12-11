@@ -40,11 +40,12 @@
     "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
-    "@gwenjs/core": "1.0.0-integration.20261201082923.gd69acf0",
-    "@gwenjs/kit": "1.0.0-integration.20261201082923.gd69acf0",
-    "@gwenjs/plugin-conformance": "1.0.0-integration.20261201082923.gd69acf0",
-    "@gwenjs/renderer-core": "1.0.0-integration.20261201082923.gd69acf0",
-    "@gwenjs/schema": "1.0.0-integration.20261201082923.gd69acf0",
+    "@gwenjs/core": "1.0.0-integration.20261211070257.g5b80f9b",
+    "@gwenjs/kit": "1.0.0-integration.20261211070257.g5b80f9b",
+    "@gwenjs/plugin-conformance": "1.0.0-integration.20261211070257.g5b80f9b",
+    "@gwenjs/renderer-core": "1.0.0-integration.20261211070257.g5b80f9b",
+    "@gwenjs/schema": "1.0.0-integration.20261211070257.g5b80f9b",
+    "@gwenjs/vite": "1.0.0-integration.20261211070257.g5b80f9b",
     "@types/node": "^25.6.0",
     "@typescript/typescript6": "^6.0.2",
     "happy-dom": "^21.0.4",

@@ -1,8 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { CoreErrorCodes, withCleanup } from "@gwenjs/core";
-import { createEntityId, entityIndex, GwenError } from "@gwenjs/schema";
+import { withCleanup } from "#gwen/core";
+import { CoreErrorCodes, createEntityId, entityIndex, GwenError } from "@gwenjs/schema";
 import { useHTML } from "../src/composables/use-html.js";
 import type { HTMLRendererHandle } from "../src/html-handle.js";
 import { HTMLRenderer } from "../src/html-renderer-service.js";

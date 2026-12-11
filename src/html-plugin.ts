@@ -29,7 +29,7 @@
  * `viewport:add`, `viewport:resize`, and `viewport:remove` hooks.
  */
 
-import { useEngine } from "@gwenjs/core";
+import { useEngine } from "#gwen/core";
 import { createExtensionRegistry, definePlugin, optionalService } from "@gwenjs/kit/plugin";
 import type { LayerHost, ViewportRegion } from "@gwenjs/schema";
 import "./augment.js";

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { withCleanup } from "@gwenjs/core";
+import { withCleanup } from "#gwen/core";
 import { GwenContextError } from "@gwenjs/kit";
 import { useHTML } from "../src/composables/use-html.js";
 import { closeSessions, openSession } from "./support/host.js";

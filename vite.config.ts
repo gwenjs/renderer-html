@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import { resolve } from 'path'
 import { fileURLToPath } from 'url'
 import dts from 'vite-plugin-dts'
+import { engineEntryAliases } from '@gwenjs/vite'
 
 const __dirname = fileURLToPath(new URL('.', import.meta.url))
 
@@ -14,6 +15,7 @@ export default defineConfig({
       clearPureImport: false,
     }),
   ],
+  resolve: { alias: engineEntryAliases() },
   build: {
     lib: {
       entry: {
