@@ -39,11 +39,15 @@ describe("repository shape", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("the test config resolves the #gwen entries with engineEntryAliases and inlines renderer-core", () => {
+  it("the test config resolves the #gwen entries with engineEntryAliases and inlines renderer-core and plugin-conformance", () => {
     const config = readText("vitest.config.ts");
     expect(config).toMatch(/import \{ engineEntryAliases \} from ["']@gwenjs\/vite["']/);
     expect(config).toMatch(/alias:\s*engineEntryAliases\(\)/);
-    expect(config).toMatch(/inline:\s*\[["']@gwenjs\/renderer-core["']\]/);
+    // renderer-core keeps #gwen ids in its built files: Vite must load it.
+    // plugin-conformance imports the built entry: inlined, that import goes through Vite too.
+    expect(config).toMatch(
+      /inline:\s*\[["']@gwenjs\/renderer-core["'],\s*["']@gwenjs\/plugin-conformance["']\]/,
+    );
   });
 
   it("the editor types of the #gwen entries come from @gwenjs/vite/virtual", () => {
