@@ -26,7 +26,9 @@ describe("repository shape", () => {
   it("src and tests import the core only through #gwen entries, the schema, core/testing and core/node", () => {
     const offenders: string[] = [];
     for (const file of sourceFiles(["src", "tests", "examples"])) {
-      for (const match of readText(file).matchAll(/from\s+["'](@gwenjs\/core(?:\/[^"']*)?)["']/g)) {
+      for (const match of readText(file).matchAll(
+        /^(?:import|export)\b[^;]*?\bfrom\s+["'](@gwenjs\/core(?:\/[^"']*)?)["']/gm,
+      )) {
         const specifier = match[1];
         if (specifier === "@gwenjs/core/testing" || specifier === "@gwenjs/core/node") {
           if (file.startsWith("tests/")) continue;
