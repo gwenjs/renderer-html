@@ -6,6 +6,9 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'happy-dom',
-    server: { deps: { inline: ['@gwenjs/renderer-core'] } },
+    // renderer-core keeps #gwen ids in its built files, so Vite loads it.
+    // plugin-conformance imports dist/index.js; inlined, that import also goes through Vite,
+    // which resolves the #gwen ids of renderer-core with engineEntryAliases.
+    server: { deps: { inline: ['@gwenjs/renderer-core', '@gwenjs/plugin-conformance'] } },
   },
 })
