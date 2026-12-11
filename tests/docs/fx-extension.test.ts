@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import ts from "@typescript/typescript6";
-import { CoreErrorCodes } from "@gwenjs/core";
+import { CoreErrorCodes } from "@gwenjs/schema";
 import { createRealEngine } from "@gwenjs/core/testing";
 import type { RealEngineHandle } from "@gwenjs/core/testing";
 import type { GwenErrorPayload } from "@gwenjs/schema";

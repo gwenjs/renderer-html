@@ -18,7 +18,7 @@
  * ```
  */
 
-import { onCleanup, useEngine } from "@gwenjs/core";
+import { onCleanup, useEngine } from "#gwen/core";
 import type { HTMLRendererHandle } from "../html-handle.js";
 
 /**
