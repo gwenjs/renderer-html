@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.4.0](https://github.com/gwenjs/renderer-html/compare/renderer-html-v0.3.0...renderer-html-v0.4.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* core, kit, renderer-core and schema are peers, core 0.2.x is no longer supported
+* the render host (gwen:viewports) must be installed, it provides layerManager
+
+### Features
+
+* add the renderer-html:extension service, its hooks and its content adapters ([8839ab7](https://github.com/gwenjs/renderer-html/commit/8839ab7570795c1dcea400c82324709a8a964802))
+* declare the renderer-html extension entry (types, constants and hook names only) ([e0f942a](https://github.com/gwenjs/renderer-html/commit/e0f942ae8c9f01128b4db8165394d57a51a38b77))
+* empty the slot before each content adapter mounts ([7fd11c4](https://github.com/gwenjs/renderer-html/commit/7fd11c499f0dc4ce25cdc368b8fb961c5b7bfb22))
+* handles follow an entity through transform:2d ([bfcf8d6](https://github.com/gwenjs/renderer-html/commit/bfcf8d648a8a4f20ea212dede91b308a947c5837))
+* require viewportManager and read cameraManager as an optional service ([838df3a](https://github.com/gwenjs/renderer-html/commit/838df3a08c1575a885c6ba1d34638170947181ea))
+* validate the options and declare the augmentation and the rendererHtml key in augment.ts ([ced07da](https://github.com/gwenjs/renderer-html/commit/ced07da7e54a97edace93e6614c7319f1a13dfe1))
+
+
+### Bug Fixes
+
+* register on the render host and render in the engine:render hook ([1ee71a3](https://github.com/gwenjs/renderer-html/commit/1ee71a398bb8dbe5eba2b27ec6349a695030d5e0))
+
+
+### Miscellaneous Chores
+
+* move the framework packages to peerDependencies and run the plugin conformance workflow ([7f95ed5](https://github.com/gwenjs/renderer-html/commit/7f95ed574b7507ebff046b43f06b6d74e0dfa80d))
+
 ## [0.3.0](https://github.com/gwenjs/renderer-html/compare/renderer-html-v0.2.1...renderer-html-v0.3.0) (2026-04-11)
 
 
