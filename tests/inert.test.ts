@@ -141,9 +141,7 @@ describe("a modal overlay over the Level", () => {
     expect({ under, after: probe(late) }).toEqual({ under: BLOCKED, after: LIVE });
   });
 
-  // Blocked by the core: `pushOverlay` (gwen packages/core/src/scene/runtime/scene-navigator.ts) runs
-  // `enterScene` (the modal's onEnter) before `syncOverlays` covers the Level. Measured: [false].
-  it.skip("the Level's slot is already inert when the modal's onEnter runs", async () => {
+  it("the Level's slot is already inert when the modal's onEnter runs", async () => {
     const session = await openSession({ layers: { hud: { order: 100 } } }, true, undefined, {
       scenes: true,
     });
