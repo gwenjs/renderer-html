@@ -25,7 +25,7 @@ export async function openSession(
   options: Partial<HTMLRendererPluginOptions> = {},
   host = true,
   physicsHz?: number,
-  engineOptions: Pick<CreateRealEngineOptions, "logger"> = {},
+  engineOptions: Pick<CreateRealEngineOptions, "logger" | "scenes"> = {},
 ): Promise<Session> {
   const handle = await createRealEngine({
     variant: "light",
