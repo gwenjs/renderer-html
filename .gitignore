@@ -6,3 +6,6 @@ docs/superpowers/
 docs/.vitepress/cache/
 
 .idea
+
+# Playwright output
+test-results/
