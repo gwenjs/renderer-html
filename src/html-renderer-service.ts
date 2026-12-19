@@ -71,6 +71,11 @@ export interface HTMLRendererOptions {
    */
   viewportId?: string;
   /**
+   * Default of the scene option `freezeCoveredUi` (a modal overlay freezes the animations of the
+   * HTML UI it covers). A scene that sets it wins. Default: `false`.
+   */
+  freezeCoveredUi?: boolean;
+  /**
    * The `transform:2d` reader of the engine, set by the plugin. `HTMLRendererHandle.follow` reads
    * poses through it. Optional: a service built without an engine has none, and `follow` throws.
    */

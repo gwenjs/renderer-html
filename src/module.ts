@@ -26,7 +26,23 @@ export default defineGwenModule<RendererHtmlModuleOptions>({
     configKey: "rendererHtml",
   },
   validate: validateRendererHtmlOptions,
+  // A declaration, not a bare name: a bare name would turn the feature on in every build.
+  features: [
+    {
+      name: "htmlFreezeCovered",
+      flag: "__GWEN_HTML_FREEZE_COVERED__",
+      // `defineScene` of the core, imported from the package or from the `#gwen` entries.
+      uses: ["@gwenjs/core", "#gwen"].map((from) => ({
+        call: "defineScene",
+        from,
+        argument: 2,
+        option: "freezeCoveredUi",
+        what: "defineScene({ freezeCoveredUi })",
+      })),
+    },
+  ],
   setup(options, kit) {
+    if (options.freezeCoveredUi !== undefined) kit.useFeature("htmlFreezeCovered");
     kit.addPlugin({
       src: "@gwenjs/renderer-html",
       export: "HTMLRendererPlugin",

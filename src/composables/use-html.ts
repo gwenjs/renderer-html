@@ -21,12 +21,17 @@
 import { onCleanup, useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { HTMLHandleImpl, type HTMLRendererHandle } from "../html-handle.js";
+import { ownLayer } from "../freeze.js";
 import { followScope } from "../scene-block.js";
 
 /** The game has an overlay or a `keepAlive` scene: a scope can be covered or asleep. */
 const SCOPED =
   (typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true) ||
   (typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true);
+/** Module flag of `htmlFreezeCovered`, declared in `module.ts`: no define means on. */
+declare const __GWEN_HTML_FREEZE_COVERED__: boolean | undefined;
+const FREEZE =
+  typeof __GWEN_HTML_FREEZE_COVERED__ !== "undefined" ? __GWEN_HTML_FREEZE_COVERED__ : true;
 
 /**
  * Returns an HTMLRendererHandle (an `HTMLHandle` plus `follow(entity)`) backed by the named layer
@@ -47,8 +52,12 @@ export function useHTML(layerName?: string, slotKey?: string): HTMLRendererHandl
   // Inert under a modal overlay, hidden while asleep: the slots follow the scope that called useHTML.
   const unfollow =
     SCOPED && handle instanceof HTMLHandleImpl ? followScope(handle, getCurrentScope()) : undefined;
+  // `freezeCoveredUi`: the layer holds a slot of this scene.
+  const scene = FREEZE ? getCurrentScope()?.scene : undefined;
+  const unown = scene ? ownLayer(service, resolvedLayer, scene) : undefined;
   onCleanup(() => {
     unfollow?.();
+    unown?.();
     handle.unmount();
     // The handle dies with its scope: a call made later draws nothing.
     if (handle instanceof HTMLHandleImpl) handle._dead = true;

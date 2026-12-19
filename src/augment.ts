@@ -1,6 +1,7 @@
 /**
- * Declaration merging: types `renderer:html` in `GwenProvides` and the `rendererHtml` section of
- * `gwen.config.ts` in `GwenModuleOptions`. Loaded as a side effect of `@gwenjs/renderer-html`.
+ * Declaration merging: types `renderer:html` in `GwenProvides`, the `rendererHtml` section of
+ * `gwen.config.ts` in `GwenModuleOptions`, and the scene option `freezeCoveredUi`. Loaded as a
+ * side effect of `@gwenjs/renderer-html`.
  */
 
 import type { InferHooks } from "@gwenjs/schema";
@@ -23,5 +24,18 @@ declare module "@gwenjs/schema" {
 
   interface GwenModuleOptions {
     rendererHtml?: RendererHtmlModuleOptions;
+  }
+
+  interface GwenSceneOptions {
+    /**
+     * On a modal overlay: the animations of the HTML UI it covers stop while it is open. Default:
+     * `rendererHtml.freezeCoveredUi`, else `false`. Ignored on a scene that is not a modal overlay.
+     */
+    readonly freezeCoveredUi?: boolean;
+  }
+
+  /** `freezeCoveredUi`: the module flag `__GWEN_HTML_FREEZE_COVERED__`, declared in `module.ts`. */
+  interface GwenFeatureRegistry {
+    htmlFreezeCovered: boolean;
   }
 }
