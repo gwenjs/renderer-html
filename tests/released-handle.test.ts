@@ -3,6 +3,8 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { defineActor, defineActorPool, definePrefab, useActor, useActorPool } from "#gwen/actor";
 import { withCleanup } from "#gwen/core";
+import { defineScene, onEnter, useScenes } from "#gwen/scene";
+import { startScenes } from "@gwenjs/core/testing";
 import { useHTML } from "../src/composables/use-html.js";
 import type { HTMLRendererHandle } from "../src/html-handle.js";
 import { closeSessions, openSession, spawnAt } from "./support/host.js";
@@ -14,23 +16,34 @@ afterEach(closeSessions);
 const hudSlots = (session: Session): NodeListOf<Element> =>
   session.container.querySelectorAll('[data-gwen-layer="renderer:html:hud"] [data-gwen-slot]');
 
-/**
- * A session whose `useHTML("hud", "kept")` handle drew, then saw its scope end.
- * The scope is a real cleanup scope: a satellite cannot enter scenes through a public entry
- * (`startScenes` is on `@gwenjs/core/bootstrap`, refused by `gwen-conformance` as IMPORT_DEEP).
- */
-async function keptFromEndedScope(): Promise<{ session: Session; kept: HTMLRendererHandle }> {
-  const session = await openSession();
+/** Scene `A` (it keeps its `useHTML("hud", "kept")` handle) entered by `startScenes`, then replaced by `B`. */
+async function keptFromEndedScene(): Promise<{ session: Session; kept: HTMLRendererHandle }> {
+  const session = await openSession({}, true, undefined, { scenes: true });
   await session.handle.advance(1, 1 / 60);
-  const [kept, end] = session.handle.engine.run(() => withCleanup(() => useHTML("hud", "kept")));
-  kept.mount("<p>a</p>");
+  const box: { kept?: HTMLRendererHandle } = {};
+  const A = defineScene("A", () => {
+    const html = useHTML("hud", "kept");
+    box.kept = html;
+    onEnter(() => html.mount("<p>a</p>"));
+  });
+  const B = defineScene("B", () => {});
+  await startScenes(
+    session.handle.engine,
+    (registry) => {
+      registry.register(A);
+      registry.register(B);
+    },
+    "A",
+  );
   expect(hudSlots(session).length).toBe(1);
-  end();
+  await session.handle.engine.run(() => useScenes()).replace("B");
   expect(hudSlots(session).length).toBe(0);
+  const kept = box.kept;
+  if (kept === undefined) throw new Error("scene A did not run");
   return { session, kept };
 }
 
-describe("a handle kept after its scope ended", () => {
+describe("a handle kept after its scene ended (startScenes, useScenes().replace)", () => {
   const calls: Array<[string, (html: HTMLRendererHandle) => void]> = [
     ["mount", (html) => html.mount("<p>zombie</p>")],
     ["update", (html) => html.update({ hp: 1 })],
@@ -38,14 +51,14 @@ describe("a handle kept after its scope ended", () => {
   ];
 
   it.each(calls)("%s() leaves 0 node in the layer", async (_name, call) => {
-    const { session, kept } = await keptFromEndedScope();
+    const { session, kept } = await keptFromEndedScene();
     call(kept);
     await session.handle.advance(1, 1 / 60);
     expect(hudSlots(session).length).toBe(0);
   });
 
   it("setVisible() does not hide the slot a live handle of the same key owns", async () => {
-    const { session, kept } = await keptFromEndedScope();
+    const { session, kept } = await keptFromEndedScene();
     const [live] = session.handle.engine.run(() => withCleanup(() => useHTML("hud", "kept")));
     live.mount("<p>live</p>");
     kept.setVisible(false);
@@ -55,7 +68,7 @@ describe("a handle kept after its scope ended", () => {
   });
 
   it("follow() leaves 0 node after the next render", async () => {
-    const { session, kept } = await keptFromEndedScope();
+    const { session, kept } = await keptFromEndedScene();
     const id = spawnAt(session, 4, 5);
     kept.follow(id);
     await session.handle.advance(2, 1 / 60);
