@@ -30,10 +30,12 @@
  */
 
 import { useEngine } from "#gwen/core";
+import { featureDisabled } from "@gwenjs/kit";
 import { createExtensionRegistry, definePlugin, optionalService } from "@gwenjs/kit/plugin";
 import type { LayerHost, ViewportRegion } from "@gwenjs/schema";
 import "./augment.js";
 import { CONTENT_ADAPTERS } from "./content-adapters.js";
+import { createFreezer } from "./freeze.js";
 import { RENDERER_HTML_EXTENSION_API, RENDERER_HTML_PLUGIN_NAME } from "./extension.js";
 import type { HtmlContentAdapter } from "./extension.js";
 import { validateRendererHtmlOptions } from "./options.js";
@@ -45,8 +47,14 @@ export type HTMLRendererPluginOptions = HTMLRendererOptions;
 
 /** The serializable part of the options: what `gwen.config.ts` can hold under `rendererHtml`. */
 export type RendererHtmlModuleOptions = Partial<
-  Pick<HTMLRendererPluginOptions, "layers" | "layerTemplates" | "viewportId">
+  Pick<HTMLRendererPluginOptions, "layers" | "layerTemplates" | "viewportId" | "freezeCoveredUi">
 >;
+
+const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
+/** Module flag of `htmlFreezeCovered`, declared in `module.ts`: no define means on. */
+declare const __GWEN_HTML_FREEZE_COVERED__: boolean | undefined;
+const FREEZE =
+  typeof __GWEN_HTML_FREEZE_COVERED__ !== "undefined" ? __GWEN_HTML_FREEZE_COVERED__ : true;
 
 const DEFAULTS: HTMLRendererPluginOptions = { layers: { main: { order: 0 } } };
 
@@ -59,6 +67,7 @@ export const HTMLRendererPlugin = definePlugin(
   (opts: HTMLRendererPluginOptions) => {
     let service: ReturnType<typeof HTMLRenderer>;
     let host: LayerHost | undefined;
+    let freezer: ReturnType<typeof createFreezer> | undefined;
 
     return {
       name: RENDERER_HTML_PLUGIN_NAME,
@@ -93,6 +102,25 @@ export const HTMLRendererPlugin = definePlugin(
           allocateHandle: (layer, slotKey) => service.allocateHandle(layer, slotKey),
           contentAdapters: adapters,
         });
+
+        if (FREEZE) {
+          const live = createFreezer(
+            service,
+            (layer) => service.layerView(layer)?.element,
+            opts.freezeCoveredUi === true,
+          );
+          freezer = live;
+          engine.hooks.hook("scene:stack", (_stack, entries) => live.apply(entries));
+        } else if (DEV) {
+          engine.hooks.hook("scene:stack", (_stack, entries) => {
+            if (!entries.some((entry) => entry.options.freezeCoveredUi ?? opts.freezeCoveredUi))
+              return;
+            const what = "defineScene({ freezeCoveredUi })";
+            const error = featureDisabled("RENDERER_HTML", "htmlFreezeCovered", what);
+            const { code, message } = error;
+            full.errors.emit({ level: "error", code, message, error });
+          });
+        }
 
         host = engine.inject("layerManager");
         host.register(service);
@@ -186,6 +214,7 @@ export const HTMLRendererPlugin = definePlugin(
       },
 
       teardown() {
+        freezer?.release();
         host?.unregister("renderer:html");
         host = undefined;
       },

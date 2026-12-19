@@ -7,6 +7,11 @@ import type { HTMLRendererOptions } from "./html-renderer-service.js";
 
 const OWNER = "@gwenjs/renderer-html";
 
+/** Module flag of `htmlFreezeCovered`, declared in `module.ts`: no define means on. */
+declare const __GWEN_HTML_FREEZE_COVERED__: boolean | undefined;
+const FREEZE =
+  typeof __GWEN_HTML_FREEZE_COVERED__ !== "undefined" ? __GWEN_HTML_FREEZE_COVERED__ : true;
+
 function issue(path: string, expected: string, received: string): GwenConfigIssue {
   return { path, expected, received, owner: OWNER };
 }
@@ -31,9 +36,17 @@ function layerIssues(
  * the module reports at config time.
  */
 export function validateRendererHtmlOptions(
-  options: Readonly<Partial<Pick<HTMLRendererOptions, "layers" | "layerTemplates">>>,
+  options: Readonly<
+    Partial<Pick<HTMLRendererOptions, "layers" | "layerTemplates" | "freezeCoveredUi">>
+  >,
 ): readonly GwenConfigIssue[] {
   const issues: GwenConfigIssue[] = [];
+  if (FREEZE && options.freezeCoveredUi !== undefined) {
+    const freeze: unknown = options.freezeCoveredUi;
+    if (typeof freeze !== "boolean") {
+      issues.push(issue("freezeCoveredUi", "a boolean", JSON.stringify(freeze)));
+    }
+  }
   // An absent `layers` takes the default: only a declared record is checked.
   if (options.layers !== undefined) {
     const layers = Object.entries(options.layers);

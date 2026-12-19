@@ -120,3 +120,17 @@ by the plugin — you do not need to pass it.
 | Template layer instantiated | `debug` |
 | Template layer destroyed | `debug` |
 | Unknown layer name requested | `error` |
+
+---
+
+## freezeCoveredUi
+
+**Optional.** Default `false`. The default of the scene option `freezeCoveredUi`; a scene that sets it wins.
+
+While a modal overlay with `freezeCoveredUi: true` is open, the HTML UI it covers stops: its CSS animations and the Web
+Animations running when it opened pause, and resume where they stopped when it closes. With two such modals the UI
+stays frozen until the last one closes. The option is ignored on a scene that is not a modal overlay.
+
+- A layer that holds a slot of a covered scene is frozen whole: an animated modal draws on its own layer.
+- A Web Animation started under the modal is not paused. CSS transitions cannot be paused: they go on.
+- A game that never sets the option carries none of this code (build feature `htmlFreezeCovered`).
