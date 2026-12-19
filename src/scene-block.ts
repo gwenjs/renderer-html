@@ -1,17 +1,22 @@
 /**
- * @file What a slot looks like while a modal overlay covers the scope that owns its handle.
+ * @file What a slot looks like while the scope that owns its handle does not run.
  *
- * Covered: the slot is `inert` and `aria-hidden`, and a capture listener stops pointer and key
- * events (a browser without `inert`, an event dispatched by script). No per-frame work and no
- * engine hook: the scope tells its state changes (`onStateChange`).
+ * Covered (a modal overlay is above the scene): the slot is `inert` and `aria-hidden`, and a
+ * capture listener stops pointer and key events (a browser without `inert`, an event dispatched by
+ * script). Asleep (a `keepAlive` scene left by `push`): the same, plus `hidden`. No per-frame work
+ * and no engine hook: the scope tells its state changes (`onStateChange`).
  *
- * Reached only behind `__GWEN_SCENE_STACK__`: a game with no overlay carries none of this file.
+ * Reached only behind `__GWEN_SCENE_STACK__ || __GWEN_SCENE_KEEPALIVE__`: a game with no overlay
+ * and no kept scene carries none of this file. A game with no kept scene carries no `hidden` write.
  */
 
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 
-/** `1`: covered by a modal overlay. `undefined`: the owner runs. */
-export type SlotBlock = 1 | undefined;
+/** The game has a `keepAlive` scene: a scope can be asleep. */
+const KEEPALIVE = typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
+
+/** `1`: covered by a modal overlay. `2`: asleep (`keepAlive`). `undefined`: the owner runs. */
+export type SlotBlock = 1 | 2 | undefined;
 
 /** The part of a handle this file writes. */
 export interface BlockTarget {
@@ -46,17 +51,22 @@ export function blockSlot(slot: HTMLElement, block: SlotBlock): void {
   if (block === undefined) {
     slot.removeAttribute("inert");
     slot.removeAttribute("aria-hidden");
+    if (KEEPALIVE) slot.removeAttribute("hidden");
     for (const type of GUARDED) slot.removeEventListener(type, stop, true);
     return;
   }
   slot.setAttribute("inert", "");
   slot.setAttribute("aria-hidden", "true");
+  if (KEEPALIVE) {
+    if (block === 2) slot.setAttribute("hidden", "");
+    else slot.removeAttribute("hidden");
+  }
   for (const type of GUARDED) slot.addEventListener(type, stop, true);
 }
 
 /**
  * Make the slots of `handle` follow the state of `scope`, the scope that called `useHTML()`.
- * A scene, and every system, actor and entry scope it owns, is `covered` with it.
+ * A scene, and every system, actor and entry scope it owns, is `covered` or `asleep` with it.
  * Returns the function that stops following.
  */
 export function followScope(
@@ -65,7 +75,8 @@ export function followScope(
 ): (() => void) | undefined {
   if (scope === null) return undefined;
   const write = (state: GwenScopeState): void => {
-    const block: SlotBlock = state === "covered" ? 1 : undefined;
+    const block: SlotBlock =
+      state === "covered" ? 1 : KEEPALIVE && state === "asleep" ? 2 : undefined;
     if (handle._block === block) return;
     handle._block = block;
     if (handle._live !== undefined) blockSlot(handle._live, block);

@@ -24,8 +24,10 @@ import type { HTMLLayer } from "./html-layer.js";
 import { blockSlot, type BlockTarget, type SlotBlock } from "./scene-block.js";
 
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
-/** The game has an overlay scene: a scope can be covered by a modal. */
-const STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
+/** The game has an overlay or a `keepAlive` scene: a scope can be covered or asleep. */
+const SCOPED =
+  (typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true) ||
+  (typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true);
 
 /**
  * Handle returned by `useHTML()`: the renderer-core {@link HTMLHandle} plus `follow`.
@@ -97,7 +99,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   declare private _warned: true | undefined;
   /** @internal The state of the owning scope, written on every slot this handle creates. */
   declare _block: SlotBlock;
-  /** @internal The slot this handle used last. Written only when a scene can be covered. */
+  /** @internal The slot this handle used last. Written only when a scene can be covered or asleep. */
   declare _live: HTMLElement | undefined;
 
   constructor(
@@ -268,13 +270,13 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
     const container = this._layer.allocate(this._key);
     container.innerHTML = "";
     this._layer.release(this._key);
-    if (STACK) this._live = undefined;
+    if (SCOPED) this._live = undefined;
   }
 
   /** The slot of this handle, created when missing, in the state of the owning scope. */
   private _slot(): HTMLDivElement {
     const slot = this._layer.allocate(this._key);
-    if (STACK) {
+    if (SCOPED) {
       this._live = slot;
       if (this._block !== undefined) blockSlot(slot, this._block);
     }
