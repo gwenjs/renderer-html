@@ -22,6 +22,8 @@ import type { HTMLHandle } from "@gwenjs/renderer-core";
 import { mountWithAdapters, type ContentAdapterHost } from "./content-adapters.js";
 import type { HTMLLayer } from "./html-layer.js";
 
+const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
+
 /**
  * Handle returned by `useHTML()`: the renderer-core {@link HTMLHandle} plus `follow`.
  * `HTMLHandle` itself is unchanged.
@@ -82,6 +84,14 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
   private _placedSlot: HTMLElement | undefined;
   private _placedX = 0;
   private _placedY = 0;
+  /**
+   * The scope that called `useHTML` ended (`useHTML` writes it): every call is a no-op from then on.
+   * `declare`: no field is emitted, a handle that is never released pays nothing.
+   * @internal
+   */
+  declare _dead: true | undefined;
+  /** Dev: the `RENDERER_HTML:HANDLE_RELEASED` warning of this handle was logged. */
+  declare private _warned: true | undefined;
 
   constructor(
     layer: HTMLLayer,
@@ -118,6 +128,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
    * @param content - Content to render into the slot.
    */
   mount(content: unknown): void {
+    if (this._dead) return this._released("mount");
     this._cleanup?.();
     this._cleanup = undefined;
 
@@ -165,6 +176,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
    * @param props - Key-value pairs written as `data-prop-<key>` attributes.
    */
   update(props: Record<string, unknown>): void {
+    if (this._dead) return this._released("update");
     if (this._renderFn) {
       this._log?.debug(
         "update() called on a framework-rendered slot — props are not forwarded; pass them directly to the component",
@@ -179,14 +191,17 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
   }
 
   setVisible(visible: boolean): void {
+    if (this._dead) return this._released("setVisible");
     this._layer.setVisible(this._key, visible);
   }
 
   syncWorldPosition(x: number, y: number): void {
+    if (this._dead) return this._released("syncWorldPosition");
     this._place(this._layer.allocate(this._key), x, y);
   }
 
   follow(entity: EntityId | null): void {
+    if (this._dead) return this._released("follow");
     const following = this._following;
     const reader = following?.reader;
     if (entity !== null && (following === undefined || reader === undefined)) {
@@ -238,6 +253,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
   }
 
   unmount(): void {
+    if (this._dead) return;
     this._log?.debug("unmount", { layer: this._layer.layerName, key: this._key });
     this._stopFollowing();
     this._cleanup?.();
@@ -245,5 +261,15 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
     const container = this._layer.allocate(this._key);
     container.innerHTML = "";
     this._layer.release(this._key);
+  }
+
+  /** Dev: warn once that this handle outlived its scope. Prod: nothing. */
+  private _released(method: string): void {
+    if (!DEV || this._warned) return;
+    this._warned = true;
+    this._log?.warn(
+      `[RENDERER_HTML:HANDLE_RELEASED] ${method}() on a useHTML handle whose scene, actor or system ended: nothing is drawn. Call useHTML() again in the new scope.`,
+      { layer: this._layer.layerName, key: this._key },
+    );
   }
 }

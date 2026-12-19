@@ -19,7 +19,7 @@
  */
 
 import { onCleanup, useEngine } from "#gwen/core";
-import type { HTMLRendererHandle } from "../html-handle.js";
+import { HTMLHandleImpl, type HTMLRendererHandle } from "../html-handle.js";
 
 /**
  * Returns an HTMLRendererHandle (an `HTMLHandle` plus `follow(entity)`) backed by the named layer
@@ -37,6 +37,10 @@ export function useHTML(layerName?: string, slotKey?: string): HTMLRendererHandl
   const service = useEngine("useHTML").inject("renderer:html");
   const resolvedLayer = layerName ?? Object.keys(service.layers)[0];
   const handle = service.allocateHandle(resolvedLayer, slotKey ?? "");
-  onCleanup(() => handle.unmount());
+  onCleanup(() => {
+    handle.unmount();
+    // The handle dies with its scope: a call made later draws nothing.
+    if (handle instanceof HTMLHandleImpl) handle._dead = true;
+  });
   return handle;
 }
