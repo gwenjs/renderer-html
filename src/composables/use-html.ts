@@ -23,8 +23,10 @@ import { getCurrentScope } from "@gwenjs/kit";
 import { HTMLHandleImpl, type HTMLRendererHandle } from "../html-handle.js";
 import { followScope } from "../scene-block.js";
 
-/** The game has an overlay scene: a scope can be covered by a modal. */
-const STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
+/** The game has an overlay or a `keepAlive` scene: a scope can be covered or asleep. */
+const SCOPED =
+  (typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true) ||
+  (typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true);
 
 /**
  * Returns an HTMLRendererHandle (an `HTMLHandle` plus `follow(entity)`) backed by the named layer
@@ -42,9 +44,9 @@ export function useHTML(layerName?: string, slotKey?: string): HTMLRendererHandl
   const service = useEngine("useHTML").inject("renderer:html");
   const resolvedLayer = layerName ?? Object.keys(service.layers)[0];
   const handle = service.allocateHandle(resolvedLayer, slotKey ?? "");
-  // Inert under a modal overlay: the slots follow the state of the scope that called useHTML.
+  // Inert under a modal overlay, hidden while asleep: the slots follow the scope that called useHTML.
   const unfollow =
-    STACK && handle instanceof HTMLHandleImpl ? followScope(handle, getCurrentScope()) : undefined;
+    SCOPED && handle instanceof HTMLHandleImpl ? followScope(handle, getCurrentScope()) : undefined;
   onCleanup(() => {
     unfollow?.();
     handle.unmount();
