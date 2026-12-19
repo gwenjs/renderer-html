@@ -21,8 +21,11 @@ import type {
 import type { HTMLHandle } from "@gwenjs/renderer-core";
 import { mountWithAdapters, type ContentAdapterHost } from "./content-adapters.js";
 import type { HTMLLayer } from "./html-layer.js";
+import { blockSlot, type BlockTarget, type SlotBlock } from "./scene-block.js";
 
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
+/** The game has an overlay scene: a scope can be covered by a modal. */
+const STACK = typeof __GWEN_SCENE_STACK__ !== "undefined" ? __GWEN_SCENE_STACK__ : true;
 
 /**
  * Handle returned by `useHTML()`: the renderer-core {@link HTMLHandle} plus `follow`.
@@ -70,7 +73,7 @@ export interface HandleFollowing {
 export type FrameworkRenderFn = (content: unknown, container: HTMLElement) => () => void;
 
 /** @internal Concrete HTMLHandle bound to a specific layer slot. */
-export class HTMLHandleImpl implements HTMLRendererHandle {
+export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private readonly _layer: HTMLLayer;
   private readonly _key: string;
   private readonly _renderFn: FrameworkRenderFn | undefined;
@@ -92,6 +95,10 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
   declare _dead: true | undefined;
   /** Dev: the `RENDERER_HTML:HANDLE_RELEASED` warning of this handle was logged. */
   declare private _warned: true | undefined;
+  /** @internal The state of the owning scope, written on every slot this handle creates. */
+  declare _block: SlotBlock;
+  /** @internal The slot this handle used last. Written only when a scene can be covered. */
+  declare _live: HTMLElement | undefined;
 
   constructor(
     layer: HTMLLayer,
@@ -132,7 +139,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
     this._cleanup?.();
     this._cleanup = undefined;
 
-    const container = this._layer.allocate(this._key);
+    const container = this._slot();
     container.innerHTML = "";
 
     if (typeof content === "string") {
@@ -184,7 +191,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
       );
       return;
     }
-    const container = this._layer.allocate(this._key);
+    const container = this._slot();
     for (const [key, value] of Object.entries(props)) {
       container.setAttribute(`data-prop-${key}`, String(value));
     }
@@ -197,7 +204,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
 
   syncWorldPosition(x: number, y: number): void {
     if (this._dead) return this._released("syncWorldPosition");
-    this._place(this._layer.allocate(this._key), x, y);
+    this._place(this._slot(), x, y);
   }
 
   follow(entity: EntityId | null): void {
@@ -228,7 +235,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
     const reader = this._following?.reader;
     if (reader === undefined || this._ref === undefined) return;
     if (!reader.read(this._ref, sample)) return;
-    const slot = this._layer.allocate(this._key);
+    const slot = this._slot();
     if (this._placedSlot === slot && this._placedX === sample.x && this._placedY === sample.y)
       return;
     this._place(slot, sample.x, sample.y);
@@ -261,6 +268,17 @@ export class HTMLHandleImpl implements HTMLRendererHandle {
     const container = this._layer.allocate(this._key);
     container.innerHTML = "";
     this._layer.release(this._key);
+    if (STACK) this._live = undefined;
+  }
+
+  /** The slot of this handle, created when missing, in the state of the owning scope. */
+  private _slot(): HTMLDivElement {
+    const slot = this._layer.allocate(this._key);
+    if (STACK) {
+      this._live = slot;
+      if (this._block !== undefined) blockSlot(slot, this._block);
+    }
+    return slot;
   }
 
   /** Dev: warn once that this handle outlived its scope. Prod: nothing. */
