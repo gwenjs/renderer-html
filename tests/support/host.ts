@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { createRealEngine } from "@gwenjs/core/testing";
-import type { RealEngineHandle } from "@gwenjs/core/testing";
+import type { CreateRealEngineOptions, RealEngineHandle } from "@gwenjs/core/testing";
 import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
 import { entityIndex } from "@gwenjs/schema";
@@ -25,12 +25,14 @@ export async function openSession(
   options: Partial<HTMLRendererPluginOptions> = {},
   host = true,
   physicsHz?: number,
+  engineOptions: Pick<CreateRealEngineOptions, "logger"> = {},
 ): Promise<Session> {
   const handle = await createRealEngine({
     variant: "light",
     maxEntities: 64,
     debug: true,
     ...(physicsHz !== undefined ? { physicsHz } : {}),
+    ...engineOptions,
   });
   const container = document.createElement("div");
   document.body.appendChild(container);

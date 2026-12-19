@@ -10,5 +10,15 @@ export default defineConfig({
     // plugin-conformance imports dist/index.js; inlined, that import also goes through Vite,
     // which resolves the #gwen ids of renderer-core with engineEntryAliases.
     server: { deps: { inline: ['@gwenjs/renderer-core', '@gwenjs/plugin-conformance'] } },
+    projects: [
+      // The whole suite: no define, so __GWEN_DEV__ reads its typeof fallback (true).
+      { extends: true, test: { name: 'dev' } },
+      // The dev-only paths again under the prod define.
+      {
+        extends: true,
+        define: { __GWEN_DEV__: 'false' },
+        test: { name: 'prod', include: ['tests/released-handle-warn.test.ts'] },
+      },
+    ],
   },
 })
