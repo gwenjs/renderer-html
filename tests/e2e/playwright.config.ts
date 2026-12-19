@@ -14,12 +14,16 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: { baseURL: "http://127.0.0.1:4181", trace: "retain-on-failure" },
-  webServer: {
-    command: "node scripts/e2e-fixture.mjs serve app-shop 4181",
+  // app-shop (a modal pause) on 4181, the base URL; app-town (a keepAlive scene) on 4182.
+  webServer: [
+    ["app-shop", 4181],
+    ["app-town", 4182],
+  ].map(([fixture, port]) => ({
+    command: `node scripts/e2e-fixture.mjs serve ${fixture} ${port}`,
     cwd: root,
-    url: "http://127.0.0.1:4181/",
+    url: `http://127.0.0.1:${port}/`,
     timeout: 120_000,
     reuseExistingServer: false,
-  },
+  })),
   projects: [{ name: "chromium", use: { ...desktopChrome } }],
 });
