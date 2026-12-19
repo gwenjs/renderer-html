@@ -129,9 +129,11 @@ describe("a modal overlay over the Level", () => {
     expect(cycles).toEqual([cycle, cycle]);
   });
 
-  it("a slot mounted while the Level is covered is inert at once, and live after back()", async () => {
+  it("a slot created while the Level is covered is inert at once, and live after back()", async () => {
     const { nav, hud } = await level([["Pause", "modal"]]);
     await nav.push("Pause");
+    // unmount() releases the slot: the next mount() creates a new one under the modal.
+    hud().unmount();
     const late = counter();
     hud().mount(late.el);
     const under = probe(late);
