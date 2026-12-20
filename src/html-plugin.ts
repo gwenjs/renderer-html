@@ -45,7 +45,7 @@ import type { HTMLRendererOptions } from "./html-renderer-service.js";
 /** Options of {@link HTMLRendererPlugin}. The DOM root is the one of the render host. */
 export type HTMLRendererPluginOptions = HTMLRendererOptions;
 
-/** The serializable part of the options: what `gwen.config.ts` can hold under `rendererHtml`. */
+/** The serializable part of the options: the argument of `rendererHtml({ ... })` in `gwen.config.ts`. */
 export type RendererHtmlModuleOptions = Partial<
   Pick<HTMLRendererPluginOptions, "layers" | "layerTemplates" | "viewportId" | "freezeCoveredUi">
 >;

@@ -10,12 +10,14 @@ Background decorations mounted directly inside a scene's `onEnter`, cleaned up a
 
 ```ts
 // gwen.config.ts
-['@gwenjs/renderer-html', {
+import rendererHtml from '@gwenjs/renderer-html/module'
+
+rendererHtml({
   layers: {
     background: { order: 0, coordinate: 'screen' },
     hud:        { order: 100 },
   },
-}]
+})
 ```
 
 ## Scene

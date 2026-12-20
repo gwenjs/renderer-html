@@ -10,12 +10,14 @@ Décors de fond montés directement dans le `onEnter` d'une scène, nettoyés au
 
 ```ts
 // gwen.config.ts
-['@gwenjs/renderer-html', {
+import rendererHtml from '@gwenjs/renderer-html/module'
+
+rendererHtml({
   layers: {
     background: { order: 0, coordinate: 'screen' },
     hud:        { order: 100 },
   },
-}]
+})
 ```
 
 ## Scène

@@ -29,14 +29,16 @@ a camera, world `(0, 0)` is at the viewport centre.
 **Module system (`gwen.config.ts`):**
 
 ```ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         world: { order: 10, coordinate: 'world' },
         hud:   { order: 100 },
       },
-    }],
+    }),
   ],
 })
 ```
@@ -121,8 +123,10 @@ not configure viewports in `HTMLRendererPlugin`.
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/camera2d', '@gwenjs/renderer-html'],
+  modules: ['@gwenjs/camera2d', rendererHtml],
   viewports: {
     main: { x: 0, y: 0, width: 1, height: 1 },
   },
@@ -145,10 +149,12 @@ Bind each layer to its viewport using `viewportId` in `HTMLLayerDef`:
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
     '@gwenjs/camera2d',
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         world_p1: { order: 10,  coordinate: 'world', viewportId: 'p1' },
         world_p2: { order: 11,  coordinate: 'world', viewportId: 'p2' },
@@ -156,7 +162,7 @@ export default defineConfig({
         hud_p2:   { order: 101, viewportId: 'p2' },
         overlay:  { order: 200 }, // fullscreen — no viewportId
       },
-    }],
+    }),
   ],
   viewports: {
     p1: { x: 0,   y: 0, width: 0.5, height: 1 },
@@ -198,10 +204,12 @@ runtime. The `{id}` placeholder in the key is replaced by the viewport ID:
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
     '@gwenjs/camera2d',
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         overlay: { order: 200 }, // global fullscreen layer
       },
@@ -209,7 +217,7 @@ export default defineConfig({
         'world_{id}': { order: 10, coordinate: 'world' },
         'hud_{id}':   { order: 100 },
       },
-    }],
+    }),
   ],
   // Static viewports OR added at runtime via useViewportManager()
   viewports: {

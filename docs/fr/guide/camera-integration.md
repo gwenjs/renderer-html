@@ -29,15 +29,17 @@ le monde `(0, 0)` est au centre du viewport.
 **Système de modules (`gwen.config.ts`) :**
 
 ```ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         world: { order: 10, coordinate: 'world' },
         hud:   { order: 100 },
       },
       viewportId: 'main', // optionnel — utilise le premier viewport enregistré par défaut
-    }],
+    }),
   ],
 })
 ```
@@ -123,8 +125,10 @@ les enregistre automatiquement au démarrage, avant l'exécution de tout plugin 
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/camera2d', '@gwenjs/renderer-html'],
+  modules: ['@gwenjs/camera2d', rendererHtml],
   viewports: {
     main: { x: 0, y: 0, width: 1, height: 1 },
   },
@@ -146,10 +150,12 @@ Liez chaque layer à son viewport via `viewportId` dans `HTMLLayerDef` :
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
     '@gwenjs/camera2d',
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         world_p1: { order: 10,  coordinate: 'world', viewportId: 'p1' },
         world_p2: { order: 11,  coordinate: 'world', viewportId: 'p2' },
@@ -157,7 +163,7 @@ export default defineConfig({
         hud_p2:   { order: 101, viewportId: 'p2' },
         overlay:  { order: 200 }, // plein écran — pas de viewportId
       },
-    }],
+    }),
   ],
   viewports: {
     p1: { x: 0,   y: 0, width: 0.5, height: 1 },
@@ -195,10 +201,12 @@ du viewport :
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
     '@gwenjs/camera2d',
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         overlay: { order: 200 },
       },
@@ -206,7 +214,7 @@ export default defineConfig({
         'world_{id}': { order: 10, coordinate: 'world' },
         'hud_{id}':   { order: 100 },
       },
-    }],
+    }),
   ],
   viewports: {
     p1: { x: 0, y: 0, width: 0.5, height: 1 },

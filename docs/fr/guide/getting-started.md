@@ -12,14 +12,16 @@ Ajoutez le module dans `gwen.config.ts`. Déclarez au minimum un layer :
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         background: { order: 0   },   // derrière tout
         hud:        { order: 100 },   // au-dessus de tout
       },
-    }],
+    }),
   ],
 })
 ```
