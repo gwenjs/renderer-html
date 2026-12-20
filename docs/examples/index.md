@@ -6,11 +6,13 @@ A health bar and score display mounted in the `hud` layer.
 
 ```ts
 // gwen.config.ts
-['@gwenjs/renderer-html', {
+import rendererHtml from '@gwenjs/renderer-html/module'
+
+rendererHtml({
   layers: {
     hud: { order: 100 },
   },
-}]
+})
 ```
 
 ## Actor

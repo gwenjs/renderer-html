@@ -5,13 +5,15 @@ Un layer est un conteneur `<div>` nommé géré par `LayerManager`. Une instance
 ## Configuration
 
 ```ts
-['@gwenjs/renderer-html', {
+import rendererHtml from '@gwenjs/renderer-html/module'
+
+rendererHtml({
   layers: {
     background: { order: 0   },          // ciel, animations CSS parallaxe
     bubbles:    { order: 20, coordinate: 'world' }, // bulles de dialogue en espace monde
     hud:        { order: 100 },          // barre de vie, score, minimap
   },
-}]
+})
 ```
 
 | Champ        | Type                      | Défaut     | Description                                              |

@@ -10,14 +10,15 @@ Ajoutez-le via le champ `vite` dans `gwen.config.ts` :
 ```ts
 // gwen.config.ts
 import { defineConfig } from '@gwenjs/app'
+import rendererHtml from '@gwenjs/renderer-html/module'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   modules: [
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: { hud: { order: 100 } },
       renderFn: reactAdapter,
-    }],
+    }),
   ],
   vite: {
     plugins: [react()],

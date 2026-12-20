@@ -3,13 +3,16 @@
  *
  * Add to gwen.config.ts:
  * ```ts
- * modules: ['@gwenjs/renderer-html'],
- * rendererHtml: {
- *   layers: {
- *     background: { order: 0   },
- *     hud:        { order: 100 },
- *   },
- * },
+ * import rendererHtml from '@gwenjs/renderer-html/module'
+ *
+ * modules: [
+ *   rendererHtml({
+ *     layers: {
+ *       background: { order: 0   },
+ *       hud:        { order: 100 },
+ *     },
+ *   }),
+ * ],
  * ```
  *
  * IMPORTANT: Never import from './index.js' here — never import the plugin factory either:
