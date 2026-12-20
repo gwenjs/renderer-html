@@ -6,11 +6,13 @@ Une barre de vie et un affichage du score montés dans le layer `hud`.
 
 ```ts
 // gwen.config.ts
-['@gwenjs/renderer-html', {
+import rendererHtml from '@gwenjs/renderer-html/module'
+
+rendererHtml({
   layers: {
     hud: { order: 100 },
   },
-}]
+})
 ```
 
 ## Acteur

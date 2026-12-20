@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
-import { closeSessions, camera, inner, openSession } from "./support/host.js";
+import { closeSessions, camera, inner, LAYERS, openSession } from "./support/host.js";
 
 afterEach(closeSessions);
 
@@ -9,17 +9,18 @@ describe("renderer-html on the engine:render hook (real engine)", () => {
     const { handle, container } = await openSession();
     await handle.advance(1, 1 / 60);
     handle.engine.inject("cameraManager").set("main", camera(100, 75));
-    expect(inner(container, "world").style.transform).toBe("");
+    // Before this advance the layer holds the centred origin of the first one, not the camera.
+    expect(inner(container, "world").style.transform).toBe("translate(400px, 300px) scale(1)");
     await handle.advance(1, 1 / 60);
     expect(inner(container, "world").style.transform).toBe("translate(300px, 225px) scale(1)");
   });
 
-  it("scales the world layer by 1 / zoom", async () => {
+  it("scales the world layer by zoom", async () => {
     const { handle, container } = await openSession();
     await handle.advance(1, 1 / 60);
     handle.engine.inject("cameraManager").set("main", camera(0, 0, 2));
     await handle.advance(1, 1 / 60);
-    expect(inner(container, "world").style.transform).toBe("translate(400px, 300px) scale(0.5)");
+    expect(inner(container, "world").style.transform).toBe("translate(400px, 300px) scale(2)");
   });
 
   it("follows the camera on every advance", async () => {
@@ -57,29 +58,77 @@ describe("renderer-html on the engine:render hook (real engine)", () => {
     expect(host.getStats().renderers["renderer:html"]?.layers["hud"]?.domNodes).toBe(1);
   });
 
-  it("leaves the world layer untouched without a camera", async () => {
+  it("two viewports of one engine each keep their own camera zoom and origin through engine:render", async () => {
+    const { handle, container } = await openSession({
+      layers: { ...LAYERS, world_p2: { order: 20, coordinate: "world", viewportId: "p2" } },
+    });
+    const cameras = handle.engine.inject("cameraManager");
+    await handle.advance(1, 1 / 60);
+    handle.engine
+      .inject("viewportManager")
+      .set("p2", { x: 0.25, y: 0.25, width: 0.5, height: 0.5 });
+    cameras.set("main", camera(100, 75, 2));
+    cameras.set("p2", camera(50, 25, 3, true, "p2"));
+    await handle.advance(1, 1 / 60);
+    const p2Outer = inner(container, "world_p2").parentElement;
+    if (!(p2Outer instanceof HTMLElement)) throw new Error("no outer element for world_p2");
+    // main: 800 x 600. p2 differs on every axis: 400 x 300 at left 200px, top 150px.
+    // Each inner transform is the viewport centre minus the camera at its zoom:
+    // main 400 - 100 * 2 = 200 and 300 - 75 * 2 = 150; p2 400 / 2 - 50 * 3 = 50 and 300 / 2 - 25 * 3 = 75.
+    expect([
+      inner(container, "world").style.transform,
+      inner(container, "world_p2").style.transform,
+      [p2Outer.style.left, p2Outer.style.top, p2Outer.style.width, p2Outer.style.height],
+    ]).toEqual([
+      "translate(200px, 150px) scale(2)",
+      "translate(50px, 75px) scale(3)",
+      ["200px", "150px", "400px", "300px"],
+    ]);
+  });
+
+  it("keeps world (0,0) at the viewport centre on every render without a camera", async () => {
     const { handle, container } = await openSession();
     await handle.advance(2, 1 / 60);
-    expect(inner(container, "world").style.transform).toBe("");
+    expect(inner(container, "world").style.transform).toBe("translate(400px, 300px) scale(1)");
   });
 
-  it("leaves the world layer untouched for an inactive camera", async () => {
+  it("puts world (0,0) back at the viewport centre when the camera goes inactive", async () => {
     const { handle, container } = await openSession();
+    const cameras = handle.engine.inject("cameraManager");
     await handle.advance(1, 1 / 60);
-    handle.engine.inject("cameraManager").set("main", camera(100, 75, 1, false));
+    cameras.set("main", camera(100, 75));
     await handle.advance(1, 1 / 60);
-    expect(inner(container, "world").style.transform).toBe("");
+    expect(inner(container, "world").style.transform).toBe("translate(300px, 225px) scale(1)");
+    cameras.set("main", camera(100, 75, 1, false));
+    await handle.advance(1, 1 / 60);
+    expect(inner(container, "world").style.transform).toBe("translate(400px, 300px) scale(1)");
   });
 
-  it("leaves the world layer untouched for a perspective camera", async () => {
-    const { handle, container } = await openSession();
+  it("centres the static world layer of a viewport at engine:init, before the first render", async () => {
+    const { handle } = await openSession();
+    const layer = handle.engine.inject("renderer:html").getLayerElement("world");
+    const atInit: string[] = [];
+    // Registered after the plugin: runs after its own engine:init hook.
+    handle.engine.hooks.hook("engine:init", () => {
+      atInit.push((layer.firstElementChild as HTMLElement).style.transform);
+    });
     await handle.advance(1, 1 / 60);
-    handle.engine.inject("cameraManager").set("main", {
+    expect(atInit).toEqual(["translate(400px, 300px) scale(1)"]);
+  });
+
+  it("puts world (0,0) at the viewport centre for a perspective camera", async () => {
+    const { handle, container } = await openSession();
+    const cameras = handle.engine.inject("cameraManager");
+    await handle.advance(1, 1 / 60);
+    cameras.set("main", camera(100, 75));
+    await handle.advance(1, 1 / 60);
+    expect(inner(container, "world").style.transform).toBe("translate(300px, 225px) scale(1)");
+    cameras.set("main", {
       ...camera(100, 75),
       projection: { type: "perspective", fov: 1, near: 0.1, far: 100 },
     });
     await handle.advance(1, 1 / 60);
-    expect(inner(container, "world").style.transform).toBe("");
+    expect(inner(container, "world").style.transform).toBe("translate(400px, 300px) scale(1)");
   });
 
   it("never touches a screen layer", async () => {
@@ -130,7 +179,7 @@ describe("renderer-html on the engine:render hook (real engine)", () => {
     await a.handle.advance(1, 1 / 60);
     await b.handle.advance(1, 1 / 60);
     expect(inner(a.container, "world").style.transform).toBe("translate(300px, 225px) scale(1)");
-    expect(inner(b.container, "world").style.transform).toBe("");
+    expect(inner(b.container, "world").style.transform).toBe("translate(400px, 300px) scale(1)");
   });
 
   it("instantiates the layer templates of a viewport added at runtime and removes them with it", async () => {

@@ -1,6 +1,6 @@
 import { expect } from "vitest";
 import { createRealEngine } from "@gwenjs/core/testing";
-import type { RealEngineHandle } from "@gwenjs/core/testing";
+import type { CreateRealEngineOptions, RealEngineHandle } from "@gwenjs/core/testing";
 import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
 import { entityIndex } from "@gwenjs/schema";
@@ -25,12 +25,14 @@ export async function openSession(
   options: Partial<HTMLRendererPluginOptions> = {},
   host = true,
   physicsHz?: number,
+  engineOptions: Pick<CreateRealEngineOptions, "logger" | "scenes"> = {},
 ): Promise<Session> {
   const handle = await createRealEngine({
     variant: "light",
     maxEntities: 64,
     debug: true,
     ...(physicsHz !== undefined ? { physicsHz } : {}),
+    ...engineOptions,
   });
   const container = document.createElement("div");
   document.body.appendChild(container);
@@ -63,11 +65,17 @@ export async function closeSessions(): Promise<void> {
   if (first !== undefined) throw first;
 }
 
-export function camera(x: number, y: number, zoom = 1, active = true): CameraState {
+export function camera(
+  x: number,
+  y: number,
+  zoom = 1,
+  active = true,
+  viewportId = "main",
+): CameraState {
   return {
     worldTransform: { position: { x, y, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
     projection: { type: "orthographic", zoom, near: -1, far: 1 },
-    viewportId: "main",
+    viewportId,
     active,
     priority: 0,
   };

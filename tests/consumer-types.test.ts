@@ -5,10 +5,7 @@ import { describe, expect, it } from "vitest";
 import { root } from "./support/repo.js";
 
 const SAMPLE = `
-import type { GwenModuleOptions, GwenProvides } from "@gwenjs/schema";
-
-export const config: GwenModuleOptions = { rendererHtml: { layers: { hud: { order: 100 } } } };
-export const layers = config.rendererHtml?.layers;
+import type { GwenProvides } from "@gwenjs/schema";
 
 export function read(service: GwenProvides["renderer:html"]): void {
   service.allocateHandle("hud", "label");
@@ -46,7 +43,7 @@ function consumerDiagnostics(): string[] {
 }
 
 describe("renderer-html declarations for a consumer", () => {
-  it("type renderer:html and the rendererHtml key from the built dist/index.d.ts alone", () => {
+  it("type renderer:html from the built dist/index.d.ts alone", () => {
     expect(consumerDiagnostics()).toEqual([]);
   });
 });

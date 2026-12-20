@@ -30,7 +30,7 @@ describe("renderer-html extension hooks", () => {
     await handle.advance(1, 1 / 60);
     handle.engine.inject("cameraManager").set("main", camera(100, 75));
     await handle.advance(1, 1 / 60);
-    expect(seen).toEqual(["", "translate(300px, 225px) scale(1)"]);
+    expect(seen).toEqual(["translate(400px, 300px) scale(1)", "translate(300px, 225px) scale(1)"]);
   });
 
   it("renderer-html:frame fires on a render without a camera", async () => {

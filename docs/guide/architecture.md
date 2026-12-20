@@ -67,17 +67,18 @@ For `coordinate: 'world'` layers, the layer uses a **two-div structure**:
 The inner div's transform is:
 
 ```
-translate(vpW/2 − camX/zoom, vpH/2 − camY/zoom) scale(1/zoom)
+translate(vpW/2 − camX·zoom, vpH/2 − camY·zoom) scale(zoom)
 ```
 
 Where:
 - `vpW / vpH` — viewport size in CSS pixels
 - `camX / camY` — camera world-space centre
-- `zoom` — world units per pixel (1 = no zoom, 2 = zoomed out 2×)
+- `zoom` — pixels per world unit (1 = no zoom, 2 = world magnified 2×)
 
 Entity slots set `translate(wx, wy)` in **world units** via `handle.syncWorldPosition(wx, wy)`.
-The `scale(1/zoom)` on the inner div converts world units to pixels automatically — no per-entity
-zoom math is needed.
+The `scale(zoom)` on the inner div converts world units to pixels automatically — no per-entity
+zoom math is needed. A viewport with no active orthographic camera uses a virtual camera at
+`(0, 0)` with zoom 1: without a camera, world `(0, 0)` is at the viewport centre.
 
 `transform-origin: 0 0` on the inner div is critical: without it, the scale pivot would be at
 the element centre and the translate math would be incorrect.

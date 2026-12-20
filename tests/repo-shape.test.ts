@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readJson, readText, section } from "./support/repo.js";
+import { readJson, readText, section, sourceFiles } from "./support/repo.js";
 
 const CORE_RANGE = "^1.0.0-alpha.0";
 
@@ -13,6 +13,46 @@ describe("repository shape", () => {
       "@gwenjs/renderer-core": CORE_RANGE,
       "@gwenjs/schema": "^0.1.1",
     });
+  });
+
+  it("pins @gwenjs/core and @gwenjs/vite as exact dev dependencies and has no imports field", () => {
+    const manifest = readJson("package.json");
+    const dev = section(manifest, "devDependencies");
+    expect(dev["@gwenjs/core"]).toMatch(/^\d+\.\d+\.\d+-integration\.\d+\.g[0-9a-f]+$/);
+    expect(dev["@gwenjs/vite"]).toBe(dev["@gwenjs/core"]);
+    expect(manifest).not.toHaveProperty("imports");
+  });
+
+  it("src and tests import the core only through #gwen entries, the schema, core/testing and core/node", () => {
+    const offenders: string[] = [];
+    for (const file of sourceFiles(["src", "tests", "examples"])) {
+      for (const match of readText(file).matchAll(
+        /^(?:import|export)\b[^;]*?\bfrom\s+["'](@gwenjs\/core(?:\/[^"']*)?)["']/gm,
+      )) {
+        const specifier = match[1];
+        if (specifier === "@gwenjs/core/testing" || specifier === "@gwenjs/core/node") {
+          if (file.startsWith("tests/")) continue;
+        }
+        offenders.push(`${file}: ${specifier}`);
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it("the test config resolves the #gwen entries with engineEntryAliases and inlines renderer-core and plugin-conformance", () => {
+    const config = readText("vitest.config.ts");
+    expect(config).toMatch(/import \{ engineEntryAliases \} from ["']@gwenjs\/vite["']/);
+    expect(config).toMatch(/alias:\s*engineEntryAliases\(\)/);
+    // renderer-core keeps #gwen ids in its built files: Vite must load it.
+    // plugin-conformance imports the built entry: inlined, that import goes through Vite too.
+    expect(config).toMatch(
+      /inline:\s*\[["']@gwenjs\/renderer-core["'],\s*["']@gwenjs\/plugin-conformance["']\]/,
+    );
+  });
+
+  it("the editor types of the #gwen entries come from @gwenjs/vite/virtual", () => {
+    const types = section(readJson("tsconfig.json"), "compilerOptions").types;
+    expect(Array.isArray(types) ? types : []).toContain("@gwenjs/vite/virtual");
   });
 
   it("declares the gwen manifest with the provides and requires of the plugin", () => {

@@ -5,13 +5,15 @@ A layer is a named `<div>` container managed by `LayerManager`. One renderer ins
 ## Configuration
 
 ```ts
-['@gwenjs/renderer-html', {
+import rendererHtml from '@gwenjs/renderer-html/module'
+
+rendererHtml({
   layers: {
     background: { order: 0   },          // sky, parallax CSS animations
     bubbles:    { order: 20, coordinate: 'world' }, // world-space speech bubbles
     hud:        { order: 100 },          // health bar, score, minimap
   },
-}]
+})
 ```
 
 | Field        | Type                      | Default    | Description                                      |
@@ -52,7 +54,7 @@ Inside each layer, every entity that calls `useHTML(layerName)` gets its own chi
 <div data-gwen-layer="renderer:html:bubbles"
      style="position:absolute; overflow:hidden; /* viewport region */">
   <div style="position:absolute; transform-origin:0 0;
-              transform:translate(vpW/2 - camX/zoom, vpH/2 - camY/zoom) scale(1/zoom)">
+              transform:translate(vpW/2 - camX*zoom, vpH/2 - camY*zoom) scale(zoom)">
     <div data-gwen-slot="42" style="position:absolute"><!-- entity 42 content --></div>
     <div data-gwen-slot="43" style="position:absolute"><!-- entity 43 content --></div>
   </div>
@@ -60,5 +62,7 @@ Inside each layer, every entity that calls `useHTML(layerName)` gets its own chi
 ```
 
 Slots are allocated on first `useHTML()` call and released automatically on actor destroy.
+
+`zoom` is pixels per world unit: zoom 2 magnifies the world 2×. Without a camera, world `(0, 0)` is at the viewport centre.
 
 See [Camera Integration](/guide/camera-integration) for how the inner transform is computed.

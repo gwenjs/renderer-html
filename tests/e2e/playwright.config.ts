@@ -1,0 +1,31 @@
+import path from "node:path";
+import { defineConfig, devices } from "@playwright/test";
+
+const desktopChrome = devices["Desktop Chrome"];
+if (desktopChrome === undefined) throw new Error("Desktop Chrome device is absent");
+
+const root = path.resolve(import.meta.dirname, "../..");
+
+export default defineConfig({
+  testDir: ".",
+  outputDir: path.join(root, "test-results"),
+  testMatch: "**/*.pw.ts",
+  retries: 0,
+  workers: 1,
+  reporter: [["list"]],
+  use: { baseURL: "http://127.0.0.1:4181", trace: "retain-on-failure" },
+  // app-shop (a modal pause) on 4181, the base URL; app-town (a keepAlive scene) on 4182;
+  // app-freeze (a freezing modal) on 4183.
+  webServer: [
+    ["app-shop", 4181],
+    ["app-town", 4182],
+    ["app-freeze", 4183],
+  ].map(([fixture, port]) => ({
+    command: `node scripts/e2e-fixture.mjs serve ${fixture} ${port}`,
+    cwd: root,
+    url: `http://127.0.0.1:${port}/`,
+    timeout: 120_000,
+    reuseExistingServer: false,
+  })),
+  projects: [{ name: "chromium", use: { ...desktopChrome } }],
+});

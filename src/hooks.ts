@@ -1,4 +1,4 @@
-import { defineHooks } from "@gwenjs/core";
+import { defineHooks } from "#gwen/core";
 import type { HtmlFrame, HtmlLayerView } from "./extension.js";
 
 /**

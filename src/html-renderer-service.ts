@@ -71,6 +71,11 @@ export interface HTMLRendererOptions {
    */
   viewportId?: string;
   /**
+   * Default of the scene option `freezeCoveredUi` (a modal overlay freezes the animations of the
+   * HTML UI it covers). A scene that sets it wins. Default: `false`.
+   */
+  freezeCoveredUi?: boolean;
+  /**
    * The `transform:2d` reader of the engine, set by the plugin. `HTMLRendererHandle.follow` reads
    * poses through it. Optional: a service built without an engine has none, and `follow` throws.
    */
@@ -118,7 +123,7 @@ export const HTMLRenderer = defineRendererService<
      * @param viewportId - ID of the viewport being rendered.
      * @param camX       - Camera world X (viewport centre).
      * @param camY       - Camera world Y (viewport centre).
-     * @param zoom       - World units per pixel.
+     * @param zoom       - Pixels per world unit (1 = no zoom, 2 = magnified 2×).
      * @param region     - Normalised viewport region [0–1].
      */
     applyViewportTransforms(

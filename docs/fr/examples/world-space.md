@@ -6,13 +6,15 @@ Bulles de dialogue qui suivent des entités en coordonnées monde.
 
 ```ts
 // gwen.config.ts
-['@gwenjs/renderer-html', {
+import rendererHtml from '@gwenjs/renderer-html/module'
+
+rendererHtml({
   layers: {
     background: { order: 0 },
     bubbles:    { order: 20, coordinate: 'world' },
     hud:        { order: 100 },
   },
-}]
+})
 ```
 
 ## Acteur

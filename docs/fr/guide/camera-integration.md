@@ -19,23 +19,27 @@ des entités.
 
 Le plugin lit `cameraManager` et `viewportManager` depuis le moteur, fournis par
 l'hôte de rendu. Il applique la transformation de chaque caméra orthographique
-active dans le hook `engine:render`. Sans fournisseur de caméra, les managers ne
-contiennent aucune caméra et le chemin caméra est silencieusement ignoré.
+active dans le hook `engine:render`. Un viewport sans caméra orthographique active
+(pas de fournisseur de caméra, pas de caméra pour ce viewport, caméra inactive ou
+perspective) utilise une caméra virtuelle en `(0, 0)` avec zoom 1 : sans caméra,
+le monde `(0, 0)` est au centre du viewport.
 
 ## Configuration
 
 **Système de modules (`gwen.config.ts`) :**
 
 ```ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         world: { order: 10, coordinate: 'world' },
         hud:   { order: 100 },
       },
       viewportId: 'main', // optionnel — utilise le premier viewport enregistré par défaut
-    }],
+    }),
   ],
 })
 ```
@@ -80,7 +84,8 @@ export const CharacterActor = defineActor(CharacterPrefab, () => {
 
 ## Mathématiques de la transformation caméra
 
-Pour une caméra orthographique avec zoom (unités monde par pixel) centrée en
+Pour une caméra orthographique avec zoom (pixels par unité monde : 1 = pas de zoom, 2 = monde
+agrandi ×2) centrée en
 `(camX, camY)` sur un viewport de taille `(vpW, vpH)` en pixels :
 
 ```
@@ -89,12 +94,12 @@ div extérieure du layer  (dimensionnement + découpe du viewport) :
 
 div intérieure du layer  (transformation caméra) :
   transform-origin: 0 0
-  transform: translate(vpW/2 - camX*px/zoom, vpH/2 - camY*py/zoom) scale(1/zoom)
+  transform: translate(vpW/2 - camX*px*zoom, vpH/2 - camY*py*zoom) scale(zoom)
 
 slot d'entité (syncWorldPosition) :
   transform: translate(worldX, worldY)
 
-Résultat : screenX = vpW/2 + (worldX - camX*px) / zoom ✓ (px = py = 1 sans parallax)
+Résultat : screenX = vpW/2 + (worldX - camX*px) * zoom ✓ (px = py = 1 sans parallax)
 ```
 
 Comme la div intérieure porte la transformation caméra et que chaque slot d'entité en est
@@ -106,6 +111,13 @@ un enfant, `syncWorldPosition` n'a jamais besoin de connaître la caméra.
 Un layer `'world'` avec `parallax: { x: 0.5, y: 0.5 }` se déplace de la moitié du déplacement de la caméra ; `0` le laisse immobile.
 Les layers `'screen'` ne bougent jamais. Le facteur est lu à chaque frame : `layerManager.setParallax` s'applique au rendu suivant.
 
+### Migration
+
+Un zoom supérieur à 1 agrandit désormais le monde, comme dans `@gwenjs/renderer-core`. Un jeu qui
+compensait avec `setZoom(1 / x)` appelle maintenant `setZoom(x)`. Un jeu qui centrait son layer
+monde à la main pour le cas sans caméra peut retirer ce code : sans caméra, le monde `(0, 0)` est
+au centre du viewport.
+
 ## Viewports
 
 Les viewports sont déclarés dans `gwen.config.ts` sous la clé `viewports` — GWEN
@@ -113,8 +125,10 @@ les enregistre automatiquement au démarrage, avant l'exécution de tout plugin 
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
-  modules: ['@gwenjs/camera2d', '@gwenjs/renderer-html'],
+  modules: ['@gwenjs/camera2d', rendererHtml],
   viewports: {
     main: { x: 0, y: 0, width: 1, height: 1 },
   },
@@ -136,10 +150,12 @@ Liez chaque layer à son viewport via `viewportId` dans `HTMLLayerDef` :
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
     '@gwenjs/camera2d',
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         world_p1: { order: 10,  coordinate: 'world', viewportId: 'p1' },
         world_p2: { order: 11,  coordinate: 'world', viewportId: 'p2' },
@@ -147,7 +163,7 @@ export default defineConfig({
         hud_p2:   { order: 101, viewportId: 'p2' },
         overlay:  { order: 200 }, // plein écran — pas de viewportId
       },
-    }],
+    }),
   ],
   viewports: {
     p1: { x: 0,   y: 0, width: 0.5, height: 1 },
@@ -185,10 +201,12 @@ du viewport :
 
 ```ts
 // gwen.config.ts
+import rendererHtml from '@gwenjs/renderer-html/module'
+
 export default defineConfig({
   modules: [
     '@gwenjs/camera2d',
-    ['@gwenjs/renderer-html', {
+    rendererHtml({
       layers: {
         overlay: { order: 200 },
       },
@@ -196,7 +214,7 @@ export default defineConfig({
         'world_{id}': { order: 10, coordinate: 'world' },
         'hud_{id}':   { order: 100 },
       },
-    }],
+    }),
   ],
   viewports: {
     p1: { x: 0, y: 0, width: 0.5, height: 1 },
@@ -228,6 +246,7 @@ export const PlayerSystem = defineSystem('PlayerSystem', () => {
 
 ## Limitations
 
-- **Caméras en perspective (3D) :** ignorées — CSS ne peut pas représenter une
-  projection en perspective comme une transformation CSS 2D.
+- **Caméras en perspective (3D) :** traitées comme une absence de caméra (caméra virtuelle en
+  `(0, 0)`, zoom 1) — CSS ne peut pas représenter une projection en perspective comme une
+  transformation CSS 2D.
 - **Rotation de caméra (axe z en 2D) :** non appliquée dans cette version.
