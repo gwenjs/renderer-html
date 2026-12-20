@@ -1,5 +1,42 @@
 # Changelog
 
+## [0.4.0](https://github.com/gwenjs/renderer-html/compare/renderer-html-v0.3.0...renderer-html-v0.4.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **module:** module options are an imported value
+* **renderer-html:** a world layer with no camera is centred on world (0, 0), no longer top-left.
+* core, kit, renderer-core and schema are peers, core 0.2.x is no longer supported
+* the render host (gwen:viewports) must be installed, it provides layerManager
+
+### Features
+
+* add the renderer-html:extension service, its hooks and its content adapters ([8839ab7](https://github.com/gwenjs/renderer-html/commit/8839ab7570795c1dcea400c82324709a8a964802))
+* declare the renderer-html extension entry (types, constants and hook names only) ([e0f942a](https://github.com/gwenjs/renderer-html/commit/e0f942ae8c9f01128b4db8165394d57a51a38b77))
+* empty the slot before each content adapter mounts ([7fd11c4](https://github.com/gwenjs/renderer-html/commit/7fd11c499f0dc4ce25cdc368b8fb961c5b7bfb22))
+* **freeze:** freezeCoveredUi pauses the animations of the layer roots under a freezing modal, behind the module flag htmlFreezeCovered ([7d8bfec](https://github.com/gwenjs/renderer-html/commit/7d8bfeca4b01d862374273ab3a74c5f71adf295a))
+* handles follow an entity through transform:2d ([bfcf8d6](https://github.com/gwenjs/renderer-html/commit/bfcf8d648a8a4f20ea212dede91b308a947c5837))
+* **module:** module options are an imported value ([47ec4b7](https://github.com/gwenjs/renderer-html/commit/47ec4b75dcd82533b2d9b48cbfeb77d876a01982))
+* **renderer-html:** apply LayerDef.parallax to world layers ([250d24d](https://github.com/gwenjs/renderer-html/commit/250d24d50b6e656d034ecbcaf7e64ef7423be628))
+* require viewportManager and read cameraManager as an optional service ([838df3a](https://github.com/gwenjs/renderer-html/commit/838df3a08c1575a885c6ba1d34638170947181ea))
+* validate the options and declare the augmentation and the rendererHtml key in augment.ts ([ced07da](https://github.com/gwenjs/renderer-html/commit/ced07da7e54a97edace93e6614c7319f1a13dfe1))
+
+
+### Bug Fixes
+
+* **config:** inline plugin-conformance so its import of dist goes through Vite ([7e023f0](https://github.com/gwenjs/renderer-html/commit/7e023f0a00c9afabce827dfa702c0fbfd1aa7894))
+* register on the render host and render in the engine:render hook ([1ee71a3](https://github.com/gwenjs/renderer-html/commit/1ee71a398bb8dbe5eba2b27ec6349a695030d5e0))
+* **renderer-html:** zoom DOM world layers like renderer-core and centre the camera-less origin ([eb5a9ab](https://github.com/gwenjs/renderer-html/commit/eb5a9ab8bcaaaeb929dd1aea38f43aaa9c8d8169))
+* **use-html:** a handle whose scope ended is a no-op ([6a1ff88](https://github.com/gwenjs/renderer-html/commit/6a1ff8851a4c967c154c2616550adf68b7a74858))
+* **use-html:** slots of a scope covered by a modal overlay are inert, aria-hidden and stop their events ([aa84179](https://github.com/gwenjs/renderer-html/commit/aa8417929fa2c3bcb841062b4a9aa3dd5c21586e))
+* **use-html:** slots of a sleeping keepAlive scene are hidden, inert and stop their events ([af7b219](https://github.com/gwenjs/renderer-html/commit/af7b2196542f8190297dd803cebeaf19ecb92af6))
+
+
+### Miscellaneous Chores
+
+* move the framework packages to peerDependencies and run the plugin conformance workflow ([7f95ed5](https://github.com/gwenjs/renderer-html/commit/7f95ed574b7507ebff046b43f06b6d74e0dfa80d))
+
 ## [0.3.0](https://github.com/gwenjs/renderer-html/compare/renderer-html-v0.2.1...renderer-html-v0.3.0) (2026-04-11)
 
 
