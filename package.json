@@ -41,6 +41,7 @@
     "docs:preview": "vitepress preview docs"
   },
   "devDependencies": {
+    "@gwenjs/app": "1.0.0-integration.20261211070257.g5b80f9b",
     "@gwenjs/core": "1.0.0-integration.20261211070257.g5b80f9b",
     "@gwenjs/kit": "1.0.0-integration.20261211070257.g5b80f9b",
     "@gwenjs/plugin-conformance": "1.0.0-integration.20261211070257.g5b80f9b",
