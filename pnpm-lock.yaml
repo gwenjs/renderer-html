@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@gwenjs/app':
+        specifier: 1.0.0-integration.20261211070257.g5b80f9b
+        version: 1.0.0-integration.20261211070257.g5b80f9b(@gwenjs/math@1.0.0-integration.20261211070257.g5b80f9b)
       '@gwenjs/core':
         specifier: 1.0.0-integration.20261211070257.g5b80f9b
         version: 1.0.0-integration.20261211070257.g5b80f9b
