@@ -12,7 +12,9 @@ frame without any extra setup in entity code.
   viewport sizing/clipping, while its inner camera-transform div receives the CSS
   `translate + scale` transform derived from the active `CameraState` each frame.
   Entity slots positioned via `syncWorldPosition(wx, wy)` stay visually correct
-  as the camera moves or zooms.
+  as the camera moves or zooms. A new world slot stays hidden (`visibility: hidden`)
+  until its layer gets its first camera transform, so it is never painted at the
+  previous camera position.
 - **Per-layer viewport binding** (`viewportId`): each layer can declare which viewport
   it belongs to. Screen layers with a `viewportId` are clipped to that viewport's
   region.

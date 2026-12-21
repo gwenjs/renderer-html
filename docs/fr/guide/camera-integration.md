@@ -12,7 +12,9 @@ des entités.
 - **Layers monde** (`coordinate: 'world'`) : l'élément layer reçoit une transformation
   CSS `translate + scale` dérivée du `CameraState` actif à chaque frame. Les slots
   d'entités positionnés via `syncWorldPosition(wx, wy)` restent visuellement corrects
-  quand la caméra se déplace ou change de zoom.
+  quand la caméra se déplace ou change de zoom. Un nouveau slot monde reste caché
+  (`visibility: hidden`) jusqu'à la première transformation caméra de son layer : il
+  n'est jamais peint à la position de la caméra précédente.
 - **Binding viewport par layer** (`viewportId`) : chaque layer peut déclarer le
   viewport auquel il appartient. Les layers écran avec un `viewportId` sont découpés
   à la région de ce viewport.

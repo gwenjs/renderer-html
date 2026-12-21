@@ -67,6 +67,12 @@ export class HTMLLayer {
    * if the same key operates after a future `viewport:remove`.
    */
   private _warnedSuspendedKeys = new Set<string>();
+  /**
+   * World slots created since the last camera transform. They stay `visibility: hidden` until
+   * `applyTransform` places the layer: a paint before it would show them at the previous camera.
+   * `setVisible()` acts on `display`, so a slot hidden by the game stays hidden after the reveal.
+   */
+  private readonly _unplaced = new Set<HTMLDivElement>();
   private readonly _log: IGwenLogger | undefined;
   readonly layerName: string;
   readonly def: HTMLLayerDef;
@@ -128,6 +134,10 @@ export class HTMLLayer {
     const container = document.createElement("div");
     container.setAttribute("data-gwen-slot", key);
     container.style.position = "absolute";
+    if (this.def.coordinate === "world") {
+      container.style.visibility = "hidden";
+      this._unplaced.add(container);
+    }
     this._inner.appendChild(container);
     this._slots.set(key, container);
     return container;
@@ -142,6 +152,7 @@ export class HTMLLayer {
     if (!container) return;
     container.remove();
     this._slots.delete(key);
+    this._unplaced.delete(container);
   }
 
   /**
@@ -228,6 +239,10 @@ export class HTMLLayer {
       const tx = vpW / 2 - camX * (this.def.parallax?.x ?? 1) * zoom;
       const ty = vpH / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
       this._inner.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`;
+      if (this._unplaced.size > 0) {
+        for (const slot of this._unplaced) slot.style.visibility = "";
+        this._unplaced.clear();
+      }
       return;
     }
 
