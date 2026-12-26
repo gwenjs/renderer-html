@@ -12,7 +12,7 @@ Mount DOM elements, JSX components, and HTML templates directly into named game 
 
 - **Named layers** — declare background, game, and HUD layers at different z-indices
 - **String · HTMLElement · JSX** — pass raw HTML strings, existing DOM nodes, or JSX elements from any framework via a `FrameworkRenderFn` adapter
-- **World-space projection** — attach UI to world coordinates with `syncWorldPosition()` for speech bubbles, floating labels, and similar effects
+- **World-space projection** — attach UI to a moving entity with `follow()`, or to a fixed world position with `syncWorldPosition()`, for speech bubbles, floating labels, and similar effects
 - **Auto-cleanup** — `useHTML()` registers `onCleanup()` automatically; works in actors, systems, and scenes
 
 ## Documentation
@@ -40,6 +40,7 @@ export default defineConfig({
     rendererHtml({
       layers: {
         background: { order: 0 },
+        labels:     { order: 10, coordinate: 'world' },
         hud:        { order: 100 },
       },
     }),
@@ -53,10 +54,12 @@ import { useHTML } from '@gwenjs/renderer-html'
 
 export const EnemyActor = defineActor(EnemyPrefab, () => {
   const entityId = useEntityId()
-  const label = useHTML('hud', String(entityId))
+  const label = useHTML('labels', String(entityId))
 
-  onStart(() => label.mount(`<div class="label">Enemy</div>`))
-  onUpdate(() => label.syncWorldPosition(Position.x[entityId], Position.y[entityId] - 40))
+  onStart(() => {
+    label.mount(`<div class="label">Enemy</div>`)
+    label.follow(entityId) // the entity needs a 2D transform
+  })
 })
 ```
 
