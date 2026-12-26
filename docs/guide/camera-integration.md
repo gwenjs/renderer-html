@@ -26,6 +26,19 @@ orthographic camera (no camera provider, no camera for that viewport, an inactiv
 camera or a perspective one) uses a virtual camera at `(0, 0)` with zoom 1: without
 a camera, world `(0, 0)` is at the viewport centre.
 
+### Between two steps
+
+With a fixed step (`physicsHz`), a world layer is drawn between the last two steps of
+the camera, place and zoom, at most one step late, so the scenery moves evenly on a 120 or
+144 Hz screen. A jump of more than a quarter of the view, or a new camera, is drawn at once.
+The jump needs the size of the view, so it needs `ScreenPlugin`: `@gwenjs/app` installs it, a
+direct registration adds it. At `physicsHz: 0` the layer is drawn at the camera state itself.
+
+Under a camera that moves, use [`handle.follow(entity)`](/api/html-handle#follow-entity) for
+what moves with an entity that has a 2D transform: it is drawn between the same two steps. `syncWorldPosition` with
+the pose of the last step, from `onUpdate` for example, shakes above 60 Hz. It stays right
+for what does not move in the world.
+
 ## Setup
 
 **Module system (`gwen.config.ts`):**
@@ -48,11 +61,12 @@ export default defineConfig({
 **Direct plugin registration:**
 
 ```ts
-import { RenderHostPlugin } from '@gwenjs/renderer-core'
+import { RenderHostPlugin, ScreenPlugin } from '@gwenjs/renderer-core'
 import { HTMLRendererPlugin } from '@gwenjs/renderer-html'
 
 const container = document.body
 await engine.use(RenderHostPlugin({ container }))
+await engine.use(ScreenPlugin())
 engine.use(HTMLRendererPlugin({
   layers: {
     world: { order: 10, coordinate: 'world' },
@@ -66,18 +80,16 @@ engine.use(HTMLRendererPlugin({
 ```ts
 import { defineActor, useEntityId } from '@gwenjs/core/actor'
 import { useHTML } from '@gwenjs/renderer-html'
-import { Position } from './components.js'
 
 export const CharacterActor = defineActor(CharacterPrefab, () => {
   const id = useEntityId()
   const handle = useHTML('world', String(id))
 
-  onStart(() => handle.mount('<div class="label">Player</div>'))
-
-  onRender(() => {
-    // Move the DOM slot to the entity's world position each frame.
+  onStart(() => {
+    handle.mount('<div class="label">Player</div>')
+    // The slot is placed at the entity's 2D transform on every render.
     // The layer camera transform handles projection — no camera access needed here.
-    handle.syncWorldPosition(Position.x[id], Position.y[id])
+    handle.follow(id)
   })
 })
 ```

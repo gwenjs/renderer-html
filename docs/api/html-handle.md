@@ -8,6 +8,7 @@ interface HTMLHandle {
   update(props: Record<string, unknown>): void
   setVisible(visible: boolean): void
   syncWorldPosition(x: number, y: number): void
+  follow(entity: EntityId | null): void
   unmount(): void
 }
 ```
@@ -68,7 +69,19 @@ hud.syncWorldPosition(entity.x, entity.y)
 // → container.style.transform = 'translate(Xpx, Ypx)'
 ```
 
-Call this in `onUpdate()` to follow a moving entity.
+Use it for what does not move in the world. For a moving entity, use `follow`: under a camera that moves, a position written from `onUpdate()` is the one of the last step, and it shakes above 60 Hz.
+
+---
+
+## follow(entity)
+
+Places the slot at the 2D transform of `entity` on every render, between its last two steps, like the camera of the layer. At most one step late. `follow(null)` stops it. The entity needs a 2D transform: without one, the slot is not placed.
+
+```ts
+hud.follow(entityId)
+```
+
+Only the translation is applied. Offset the content with CSS. A `syncWorldPosition` on a following handle is overwritten at the next render.
 
 ---
 

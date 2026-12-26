@@ -19,7 +19,7 @@ features:
   - title: String · HTMLElement · JSX
     details: Pass raw HTML strings, existing DOM nodes, or JSX elements from any framework via a FrameworkRenderFn adapter.
   - title: World-space projection
-    details: Attach UI elements to world coordinates with syncWorldPosition() for speech bubbles, health bars above characters, and similar effects.
+    details: Attach UI elements to moving entities with follow(), or to a fixed world position with syncWorldPosition(), for speech bubbles, health bars above characters, and similar effects.
   - title: Auto-cleanup
     details: useHTML() registers onDestroy() automatically — no manual unmount needed in actor code.
 ---

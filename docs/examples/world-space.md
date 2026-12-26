@@ -19,10 +19,12 @@ rendererHtml({
 
 ## Actor
 
+`follow` places the bubble at the 2D transform of the entity, so `NPCPrefab` needs one.
+
 ```ts
 import { defineActor, useEntityId } from '@gwenjs/core/actor'
 import { useHTML } from '@gwenjs/renderer-html'
-import { Position, Dialogue } from './components'
+import { Dialogue } from './components'
 
 export const NPCActor = defineActor(NPCPrefab, () => {
   const entityId = useEntityId()
@@ -30,14 +32,10 @@ export const NPCActor = defineActor(NPCPrefab, () => {
 
   onStart(() => {
     bubble.mount(`<div class="bubble">${Dialogue.line[entityId]}</div>`)
+    bubble.follow(entityId)
   })
 
-  onUpdate(() => {
-    const x = Position.x[entityId]
-    const y = Position.y[entityId]
-    bubble.syncWorldPosition(x, y - 60) // 60 world units above the entity
-    bubble.setVisible(Dialogue.active[entityId])
-  })
+  onUpdate(() => bubble.setVisible(Dialogue.active[entityId]))
 })
 ```
 
@@ -46,6 +44,7 @@ export const NPCActor = defineActor(NPCPrefab, () => {
 ```css
 .bubble {
   position: absolute;
+  top: -60px; /* 60 world units above the entity */
   background: white;
   border: 2px solid #333;
   border-radius: 8px;
