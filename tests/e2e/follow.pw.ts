@@ -1,6 +1,7 @@
 /** A followed element is never drawn away from its actor (#56). Real build, real Chromium, frame by frame. */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import type {} from "../../fixtures/app-hold/src/plugins/lab.js";
 
 const FOLLOW = "http://127.0.0.1:4184/";
 const VIEWPORT = { width: 1280, height: 720 };
@@ -117,3 +118,46 @@ test("a slow start (the .wasm answers 700 ms late) still draws the bullet at its
   expect(rows.flat().length).toBeGreaterThan(0);
   expect(away(rows)).toEqual([]);
 });
+
+for (const { physicsHz, url } of [
+  { physicsHz: 60, url: "http://127.0.0.1:4185/" },
+  { physicsHz: 0, url: "http://127.0.0.1:4186/" },
+]) {
+  test(`physicsHz ${physicsHz}: a coin spawned in a modal is drawn while it is open, and only at its place after`, async ({
+    page,
+  }) => {
+    await ownTheClock(page);
+    await page.setViewportSize(VIEWPORT);
+    await page.goto(url);
+    await page.waitForFunction(() => (window.__pending?.() ?? 0) > 0, null, { polling: 50 });
+    const seen = await page.evaluate(
+      async ({ centre }) => {
+        /** What the browser would paint now, with or without a render of the game since the last call. */
+        const paint = (): string => {
+          const coin = document.querySelector<HTMLElement>('[data-shot="coin"]');
+          if (!coin?.checkVisibility({ visibilityProperty: true })) return "hidden";
+          const box = coin.getBoundingClientRect();
+          return `${Math.round(box.x - centre.x)},${Math.round(box.y - centre.y)}`;
+        };
+        const frames = async (count: number): Promise<string[]> => {
+          const looks: string[] = [];
+          for (let frame = 0; frame < count; frame += 1) {
+            await window.__frame?.(1000 / 144);
+            looks.push(paint());
+          }
+          return looks;
+        };
+        await frames(10);
+        const pushed = await window.holdLab?.pause();
+        const open = await frames(20);
+        const closed = await window.holdLab?.back();
+        return { ok: [pushed?.ok, closed?.ok], open, after: [paint(), ...(await frames(20))] };
+      },
+      { centre: { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 } },
+    );
+    expect(seen.ok).toEqual([true, true]);
+    expect(seen.open).toEqual(seen.open.map(() => "0,0"));
+    expect(seen.after.filter((look) => look !== "hidden" && look !== "300,200")).toEqual([]);
+    expect(seen.after.at(-1)).toBe("300,200");
+  });
+}
