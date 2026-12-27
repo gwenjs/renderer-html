@@ -392,4 +392,5 @@ export const HTMLRenderer = defineRendererService<
   };
 });
 
-export type HTMLRendererService = ReturnType<typeof HTMLRenderer>;
+/** The service of `renderer:html`. `pauseFollowers` is between the plugin and its service. */
+export type HTMLRendererService = Omit<ReturnType<typeof HTMLRenderer>, "pauseFollowers">;
