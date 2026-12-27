@@ -73,6 +73,10 @@ export class HTMLLayer {
    * `setVisible()` acts on `display`, so a slot hidden by the game stays hidden after the reveal.
    */
   private readonly _unplaced = new Set<HTMLDivElement>();
+  /** Slots a followed handle hides until its actor has a pose: the camera reveal skips them. */
+  private readonly _held = new Set<HTMLDivElement>();
+  /** Who wrote the last place of a slot: a followed pose (`true`) or the game (`false`). */
+  private readonly _places = new WeakMap<HTMLDivElement, boolean>();
   private readonly _log: IGwenLogger | undefined;
   readonly layerName: string;
   readonly def: HTMLLayerDef;
@@ -153,6 +157,29 @@ export class HTMLLayer {
     container.remove();
     this._slots.delete(key);
     this._unplaced.delete(container);
+    this._held.delete(container);
+  }
+
+  /** Remember that `slot` has a place, written by a pose or by the game. */
+  setPlace(slot: HTMLDivElement, byPose: boolean): void {
+    this._places.set(slot, byPose);
+  }
+
+  /** `undefined` while `slot` has no place, else whether the last one came from a pose. */
+  placeOf(slot: HTMLDivElement): boolean | undefined {
+    return this._places.get(slot);
+  }
+
+  /** Hide `slot` (`visibility`, so the layout and `setVisible` are untouched) until `unhold`. */
+  hold(slot: HTMLDivElement): void {
+    slot.style.visibility = "hidden";
+    this._held.add(slot);
+  }
+
+  /** Show a slot held by `hold`, unless it still waits for the first camera transform. */
+  unhold(slot: HTMLDivElement): void {
+    this._held.delete(slot);
+    if (!this._unplaced.has(slot)) slot.style.visibility = "";
   }
 
   /**
@@ -240,7 +267,7 @@ export class HTMLLayer {
       const ty = vpH / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
       this._inner.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`;
       if (this._unplaced.size > 0) {
-        for (const slot of this._unplaced) slot.style.visibility = "";
+        for (const slot of this._unplaced) if (!this._held.has(slot)) slot.style.visibility = "";
         this._unplaced.clear();
       }
       return;
