@@ -9,6 +9,7 @@ import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { useHTML } from "../src/composables/use-html.js";
+import { RENDERER_HTML_PLUGIN_NAME } from "../src/extension.js";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
 import type { HTMLRendererHandle } from "../src/html-handle.js";
 import { closeSessions, LAYERS, openSession, spawnAt } from "./support/host.js";
@@ -55,6 +56,21 @@ async function openGame(physicsHz = 60, layer = "hud") {
   const [html] = session.handle.engine.run(() => withCleanup(() => useHTML(layer, "enemy")));
   html.mount("<b>e</b>");
   return { session, html, time: session.handle.engine.time };
+}
+
+/** A handle on the slot of the element. */
+function handleOf(session: Session): HTMLRendererHandle {
+  const [html] = session.handle.engine.run(() => withCleanup(() => useHTML("hud", "enemy")));
+  return html;
+}
+
+/** Install the renderer in a session opened without it: after the listeners or the hold of the test. */
+async function installRenderer(session: Session): Promise<void> {
+  const { engine } = session.handle;
+  await engine.use(RenderHostPlugin({ container: session.container }));
+  await engine.use(ScreenPlugin({ sizeProvider: MockSizeProvider({ width: 800, height: 600 }) }));
+  await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
+  await session.handle.advance(1, DT);
 }
 
 /** Follow an actor spawned now at `x`, `y`: it has no pose yet. */
@@ -113,6 +129,59 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
       expectNeverAway([look(session), ...(await pictures(session, 6, SHORT))]);
     },
   );
+
+  it("a scene change whose async onEnter spawns then awaits: at the origin during the await, hidden at the end, then at its place", async () => {
+    const session = await openSession({}, true, physicsHz, { scenes: true });
+    const { engine } = session.handle;
+    const Coin = defineActor(() => {
+      const id = useEntityId();
+      useTransform();
+      const html = useHTML("hud", "enemy");
+      onStart(() => {
+        html.mount("<b>e</b>");
+        html.follow(id);
+      });
+    });
+    let load = (): void => {};
+    const loaded = new Promise<void>((done) => {
+      load = done;
+    });
+    let spawned = (): void => {};
+    const entered = new Promise<void>((done) => {
+      spawned = done;
+    });
+    const Level = defineScene("Level", () => {});
+    const Next = defineScene("Next", () => {
+      const coins = useActor(Coin);
+      onEnter(async () => {
+        coins.spawn({ at: [300, 200] });
+        spawned();
+        await loaded;
+      });
+    });
+    await startScenes(
+      engine,
+      (registry) => {
+        registry.register(Level);
+        registry.register(Next);
+      },
+      "Level",
+    );
+    await session.handle.advance(3, DT);
+    // The look of the first moment after the last hold ends: no render ran in between.
+    let atRelease = "";
+    engine.hooks.hook("engine:resume", () => {
+      atRelease ||= look(session);
+    });
+    const change = engine.run(() => useScenes()).replace("Next");
+    await entered;
+    expect(engine.time.simulationHoldReasons).toEqual(["navigation"]);
+    expect([look(session), ...(await pictures(session, 3))]).toEqual([ORIGIN, ORIGIN, ORIGIN, ORIGIN]);
+    load();
+    expect((await change).ok).toBe(true);
+    expect(atRelease).toBe(HIDDEN);
+    expectNeverAway([look(session), ...(await pictures(session, 6, SHORT))]);
+  });
 
   it("follow in a hold: shown at once, hidden at once at the release, then at the pose", async () => {
     const { session, html, time } = await openGame(physicsHz);
@@ -297,14 +366,93 @@ describe("in a hold", () => {
     const session = await openSession({}, false);
     const { engine } = session.handle;
     const release = engine.time.holdSimulation();
-    await engine.use(RenderHostPlugin({ container: session.container }));
-    await engine.use(ScreenPlugin({ sizeProvider: MockSizeProvider({ width: 800, height: 600 }) }));
-    await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
-    await session.handle.advance(1, DT);
-    const [html] = engine.run(() => withCleanup(() => useHTML("hud", "enemy")));
-    followNew(session, html);
+    await installRenderer(session);
+    followNew(session, handleOf(session));
     expect(look(session)).toBe(ORIGIN);
     release();
     expect(look(session)).toBe(HIDDEN);
+  });
+
+  it("a listener that ran before the renderer takes a new hold at the resume: the element stays shown", async () => {
+    const session = await openSession({}, false);
+    const { engine } = session.handle;
+    let last = (): void => {};
+    let taken = false;
+    // Registered first, so the renderer hears the pause of the new hold, then the end of the old one.
+    engine.hooks.hook("engine:resume", () => {
+      if (taken) return;
+      taken = true;
+      last = engine.time.holdSimulation("dialog");
+    });
+    await installRenderer(session);
+    const html = handleOf(session);
+    const release = engine.time.holdSimulation();
+    followNew(session, html);
+    release();
+    expect(engine.time.simulationPaused).toBe(true);
+    expect([look(session), ...(await pictures(session, 2))]).toEqual([ORIGIN, ORIGIN, ORIGIN]);
+    last();
+    expect(look(session)).toBe(HIDDEN);
+  });
+
+  it("two handles on one slot: a place the game wrote through one stays shown at the release", async () => {
+    const { session, html, time } = await openGame();
+    const other = handleOf(session);
+    const release = time.holdSimulation();
+    followNew(session, html);
+    other.syncWorldPosition(10, 20);
+    release();
+    expect(look(session)).toBe("translate(10px, 20px)");
+    const seen = await pictures(session, 3);
+    expect(seen.filter((one) => one !== "translate(10px, 20px)" && one !== POSE)).toEqual([]);
+    expect(seen.at(-1)).toBe(POSE);
+  });
+
+  it("follow(other) in the hold: shown, hidden at the release, then at the pose of the other", async () => {
+    const { session, html, time } = await openGame();
+    const release = time.holdSimulation();
+    followNew(session, html);
+    followNew(session, html, 70, 80);
+    expect([look(session), ...(await pictures(session, 2))]).toEqual([ORIGIN, ORIGIN, ORIGIN]);
+    release();
+    expect(look(session)).toBe(HIDDEN);
+    expectNeverAway(await pictures(session, 3), "translate(70px, 80px)");
+  });
+
+  it("unmount then mount in the hold: the new slot stays shown, a new follow waits again at the release", async () => {
+    const { session, html, time } = await openGame();
+    const release = time.holdSimulation();
+    followNew(session, html);
+    html.unmount();
+    expect(look(session)).toBe("absent");
+    html.mount("<b>e</b>");
+    expect(await pictures(session, 1)).toEqual([ORIGIN]);
+    followNew(session, html, 70, 80);
+    expect(look(session)).toBe(ORIGIN);
+    release();
+    expect(look(session)).toBe(HIDDEN);
+    expectNeverAway(await pictures(session, 3), "translate(70px, 80px)");
+  });
+
+  it("the renderer removed then installed again: the old one hears no hold, the new one does", async () => {
+    const { session, html, time } = await openGame();
+    const { engine } = session.handle;
+    const errors: unknown[] = [];
+    engine.hooks.hook("engine:error", (event) => void errors.push(event));
+    followNew(session, html);
+    const old = session.container.querySelector('[data-gwen-slot="enemy"]');
+    if (!(old instanceof HTMLElement)) throw new Error("no slot");
+    await engine.unuse(RENDERER_HTML_PLUGIN_NAME);
+    time.holdSimulation()();
+    const release = time.holdSimulation();
+    expect(old.style.visibility).toBe(HIDDEN);
+    await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
+    await session.handle.advance(1, DT);
+    followNew(session, handleOf(session));
+    expect(look(session)).toBe(ORIGIN);
+    release();
+    expect(look(session)).toBe(HIDDEN);
+    expectNeverAway(await pictures(session, 3));
+    expect(errors).toEqual([]);
   });
 });
