@@ -83,6 +83,41 @@ hud.follow(entityId)
 
 Only the translation is applied. Offset the content with CSS. A `syncWorldPosition` on a following handle is overwritten at the next render.
 
+The slot is hidden from the call of `follow` until the actor has its first pose. An actor spawned in the middle of a game is never drawn at (0, 0). `setVisible(false)` keeps it hidden after the first pose. `syncWorldPosition` gives a place at once, and the slot is shown there. An entity with no 2D transform node cannot get a pose: its slot is shown, not placed, from the first render. The same hiding applies when a handle that a pose placed follows a new actor with no pose yet. A place written by the game stays shown. Under a pause that holds the simulation (`holdSimulation`), an actor spawned there stays hidden until the simulation goes on.
+
+---
+
+## A pooled actor
+
+A pooled actor given back to its pool is not unmounted: its element stays drawn where it was. Hide it in `onDisable` and show it again in `onEnable`.
+
+```ts build
+import {
+  defineActor,
+  defineActorPool,
+  onDisable,
+  onEnable,
+  onStart,
+  useEntityId,
+} from '@gwenjs/core/actor'
+import { useHTML } from '@gwenjs/renderer-html'
+
+export const Bullet = defineActor(() => {
+  const id = useEntityId()
+  const html = useHTML('world', String(id))
+  onStart(() => {
+    html.mount('<div class="bullet"></div>')
+    html.follow(id)
+  })
+  onDisable(() => html.setVisible(false))
+  onEnable(() => html.setVisible(true))
+})
+
+export const BulletPool = defineActorPool(Bullet, { size: 32 })
+```
+
+On its first life, the element is hidden until the actor has a pose, as for any `follow`.
+
 ---
 
 ## unmount()

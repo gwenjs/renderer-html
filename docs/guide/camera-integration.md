@@ -43,7 +43,8 @@ for what does not move in the world.
 
 **Module system (`gwen.config.ts`):**
 
-```ts
+```ts build
+import { defineConfig } from '@gwenjs/app'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
@@ -135,12 +136,14 @@ Viewports are declared in `gwen.config.ts` under the `viewports` key — GWEN
 registers them automatically at startup, before any renderer plugin runs. You do
 not configure viewports in `HTMLRendererPlugin`.
 
-```ts
+```ts build
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import camera2d from '@gwenjs/camera2d/module'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/camera2d', rendererHtml],
+  modules: [camera2d, rendererHtml],
   viewports: {
     main: { x: 0, y: 0, width: 1, height: 1 },
   },
@@ -161,13 +164,15 @@ bind a camera to a viewport, see the
 
 Bind each layer to its viewport using `viewportId` in `HTMLLayerDef`:
 
-```ts
+```ts build
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import camera2d from '@gwenjs/camera2d/module'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
   modules: [
-    '@gwenjs/camera2d',
+    camera2d,
     rendererHtml({
       layers: {
         world_p1: { order: 10,  coordinate: 'world', viewportId: 'p1' },
@@ -216,13 +221,15 @@ export const LayoutSystem = defineSystem('LayoutSystem', () => {
 Use `layerTemplates` to create layers automatically for each viewport added at
 runtime. The `{id}` placeholder in the key is replaced by the viewport ID:
 
-```ts
+```ts build
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import camera2d from '@gwenjs/camera2d/module'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
   modules: [
-    '@gwenjs/camera2d',
+    camera2d,
     rendererHtml({
       layers: {
         overlay: { order: 200 }, // global fullscreen layer

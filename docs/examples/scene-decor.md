@@ -22,15 +22,12 @@ rendererHtml({
 
 ## Scene
 
-```ts
-import { defineScene } from '@gwenjs/core'
+```ts build
+import { defineScene, onEnter } from '@gwenjs/core/scene'
 import { useHTML } from '@gwenjs/renderer-html'
 
-export const ForestScene = defineScene({
-  name: 'Forest',
-  systems: [TreeSystem, AmbientSystem],
-
-  async onEnter() {
+export const ForestScene = defineScene('Forest', () => {
+  onEnter(() => {
     const sky = useHTML('background', 'forest-sky')
     sky.mount(`
       <div class="forest-bg">
@@ -40,16 +37,21 @@ export const ForestScene = defineScene({
       </div>
     `)
     // sky.unmount() is registered automatically — no onExit cleanup needed
-  },
+  })
 })
 ```
 
 ## CSS
 
+A slot has no size. A child with `inset: 0` directly in a slot draws 0 x 0. Give the root of the decor its size. Remove the 8 px margin of the page too: see [Page margin](/guide/getting-started#page-margin).
+
 ```css
 .forest-bg {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
   overflow: hidden;
 }
 

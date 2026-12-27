@@ -83,6 +83,41 @@ hud.follow(entityId)
 
 Seule la translation est appliquée. Décalez le contenu en CSS. Un `syncWorldPosition` sur un handle qui suit une entité est écrasé au rendu suivant.
 
+Le slot est caché dès l'appel de `follow`, jusqu'à la première pose de l'acteur. Un acteur créé en pleine partie n'est jamais dessiné en (0, 0). `setVisible(false)` le garde caché après la première pose. `syncWorldPosition` donne une place tout de suite, et le slot est montré là. Une entité sans noeud de transform 2D ne peut pas avoir de pose : son slot est montré, non placé, dès le premier rendu. Le même masquage vaut quand un handle placé par une pose suit un nouvel acteur qui n'a pas encore de pose. Une place écrite par le jeu reste montrée. Sous une pause qui retient la simulation (`holdSimulation`), un acteur créé là reste caché jusqu'à la reprise de la simulation.
+
+---
+
+## Un acteur poolé
+
+Un acteur poolé rendu à son pool n'est pas démonté : son élément reste dessiné où il était. Cachez-le dans `onDisable` et montrez-le de nouveau dans `onEnable`.
+
+```ts build
+import {
+  defineActor,
+  defineActorPool,
+  onDisable,
+  onEnable,
+  onStart,
+  useEntityId,
+} from '@gwenjs/core/actor'
+import { useHTML } from '@gwenjs/renderer-html'
+
+export const Bullet = defineActor(() => {
+  const id = useEntityId()
+  const html = useHTML('world', String(id))
+  onStart(() => {
+    html.mount('<div class="bullet"></div>')
+    html.follow(id)
+  })
+  onDisable(() => html.setVisible(false))
+  onEnable(() => html.setVisible(true))
+})
+
+export const BulletPool = defineActorPool(Bullet, { size: 32 })
+```
+
+À sa première vie, l'élément est caché jusqu'à ce que l'acteur ait une pose, comme pour tout `follow`.
+
 ---
 
 ## unmount()
