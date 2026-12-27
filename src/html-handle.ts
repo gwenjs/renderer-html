@@ -23,6 +23,9 @@ import { mountWithAdapters, type ContentAdapterHost } from "./content-adapters.j
 import type { HTMLLayer } from "./html-layer.js";
 import { blockSlot, type BlockTarget, type SlotBlock } from "./scene-block.js";
 
+/** Scratch sample of `follow`: it asks whether an entity already has a pose. */
+const PROBE: TransformSample2D = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
+
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
 /** The game has an overlay or a `keepAlive` scene: a scope can be covered or asleep. */
 const SCOPED =
@@ -40,12 +43,16 @@ export interface HTMLRendererHandle extends HTMLHandle {
    * translation is applied. The handle is written as `translate(x px, y px)` like
    * `syncWorldPosition`, and only when the pose or the slot element changed.
    *
+   * The slot is hidden (`visibility`) from the call until the entity has its first pose, a
+   * `syncWorldPosition` gives it a place, or the entity has no 2D transform node. It is hidden
+   * too when the last place came from a pose and the new entity has none yet. A place the game
+   * wrote stays shown. `setVisible` is not touched.
+   *
    * `follow(null)`, `follow(otherEntity)` and `unmount()` release the entity. A destroyed entity
    * stops the writes.
    *
    * A manual `syncWorldPosition` on a following handle is overwritten at the next render when it
-   * differs from the pose. `follow` after `unmount()` is accepted: the next render creates the
-   * slot again.
+   * differs from the pose. `follow` after `unmount()` is accepted: the call creates the slot again.
    *
    * @param entity - The entity to follow, or `null` to stop following.
    * @throws {GwenError} `CORE:TRANSFORM_REF_INVALID` when `entity` is not alive or the engine
@@ -89,6 +96,9 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private _placedSlot: HTMLElement | undefined;
   private _placedX = 0;
   private _placedY = 0;
+  /** The followed entity and its slot while the slot is hidden until the first pose. */
+  private _waitEntity: EntityId | undefined;
+  private _waitSlot: HTMLDivElement | undefined;
   /**
    * The scope that called `useHTML` ended (`useHTML` writes it): every call is a no-op from then on.
    * `declare`: no field is emitted, a handle that is never released pays nothing.
@@ -206,7 +216,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
 
   syncWorldPosition(x: number, y: number): void {
     if (this._dead) return this._released("syncWorldPosition");
-    this._place(this._slot(), x, y);
+    this._place(this._slot(), x, y, false);
   }
 
   follow(entity: EntityId | null): void {
@@ -226,6 +236,19 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
     if (next === undefined || following === undefined) return;
     this._ref = next;
     following.followers.add(this);
+    // Nothing is drawn at a wrong place before the first pose, whatever the next paint is: a slot
+    // with no place, or one that a pose placed and whose new entity has no pose yet, is hidden.
+    // A place the game wrote stays shown.
+    const slot = this._slot();
+    const by = this._layer.placeOf(slot);
+    if (
+      entity !== null &&
+      (by === undefined || (by && reader !== undefined && !reader.read(next, PROBE)))
+    ) {
+      this._layer.hold(slot);
+      this._waitEntity = entity;
+      this._waitSlot = slot;
+    }
   }
 
   /**
@@ -236,24 +259,43 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   syncPose(sample: TransformSample2D): void {
     const reader = this._following?.reader;
     if (reader === undefined || this._ref === undefined) return;
-    if (!reader.read(this._ref, sample)) return;
-    const slot = this._slot();
-    if (this._placedSlot === slot && this._placedX === sample.x && this._placedY === sample.y)
+    if (!reader.read(this._ref, sample)) {
+      // `has` tells "not yet" (a node, no pose yet or dormant) from "never": show the slot as before.
+      if (this._waitEntity !== undefined && !reader.has(this._waitEntity)) this._stopWaiting();
       return;
-    this._place(slot, sample.x, sample.y);
+    }
+    const slot = this._slot();
+    // A wait ends on a pose, even one equal to the last place: `_place` stops it.
+    if (
+      this._waitSlot === undefined &&
+      this._placedSlot === slot &&
+      this._placedX === sample.x &&
+      this._placedY === sample.y
+    )
+      return;
+    this._place(slot, sample.x, sample.y, true);
   }
 
-  private _place(slot: HTMLElement, x: number, y: number): void {
+  private _place(slot: HTMLDivElement, x: number, y: number, byPose: boolean): void {
     slot.style.transform = `translate(${x}px, ${y}px)`;
     slot.style.position = "absolute";
     slot.style.top = "0";
     slot.style.left = "0";
+    this._layer.setPlace(slot, byPose);
     this._placedSlot = slot;
     this._placedX = x;
     this._placedY = y;
+    if (this._waitSlot !== undefined) this._stopWaiting();
+  }
+
+  private _stopWaiting(): void {
+    if (this._waitSlot !== undefined) this._layer.unhold(this._waitSlot);
+    this._waitEntity = undefined;
+    this._waitSlot = undefined;
   }
 
   private _stopFollowing(): void {
+    this._stopWaiting();
     const ref = this._ref;
     if (ref === undefined) return;
     this._following?.reader?.release(ref);
