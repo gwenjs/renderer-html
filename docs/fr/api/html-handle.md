@@ -83,7 +83,9 @@ hud.follow(entityId)
 
 Seule la translation est appliquée. Décalez le contenu en CSS. Un `syncWorldPosition` sur un handle qui suit une entité est écrasé au rendu suivant.
 
-Le slot est caché dès l'appel de `follow`, jusqu'à la première pose de l'acteur. Un acteur créé en pleine partie n'est jamais dessiné en (0, 0). `setVisible(false)` le garde caché après la première pose. `syncWorldPosition` donne une place tout de suite, et le slot est montré là. Une entité sans noeud de transform 2D ne peut pas avoir de pose : son slot est montré, non placé, dès le premier rendu. Le même masquage vaut quand un handle placé par une pose suit un nouvel acteur qui n'a pas encore de pose. Une place écrite par le jeu reste montrée. Sous une pause qui retient la simulation (`holdSimulation`), un acteur créé là reste caché jusqu'à la reprise de la simulation.
+Le slot est caché dès l'appel de `follow`, jusqu'à la première pose de l'acteur. Un acteur créé en pleine partie n'est jamais dessiné en (0, 0). `setVisible(false)` le garde caché après la première pose. `syncWorldPosition` donne une place tout de suite, et le slot est montré là. Une entité sans noeud de transform 2D ne peut pas avoir de pose : son slot est montré, non placé, dès le premier rendu. Le même masquage vaut quand un handle placé par une pose suit un nouvel acteur qui n'a pas encore de pose. Une place écrite par le jeu reste montrée.
+
+Pendant que la simulation est retenue (un overlay modal, un changement de scène, `holdSimulation`), aucune pose n'est enregistrée. Un slot dont l'acteur n'a pas de pose est alors montré à l'origine de son layer, il n'est pas caché pendant toute la pause. Un handle réutilisé est montré à sa dernière place. À la fin de la pause, le slot est caché jusqu'à la pose, puis il est montré à la place de son acteur. Pour le placer pendant la pause, appelez `syncWorldPosition`.
 
 ---
 
@@ -116,7 +118,7 @@ export const Bullet = defineActor(() => {
 export const BulletPool = defineActorPool(Bullet, { size: 32 })
 ```
 
-À sa première vie, l'élément est caché jusqu'à ce que l'acteur ait une pose, comme pour tout `follow`.
+À sa première vie, l'élément attend la pose de l'acteur, comme pour tout `follow`.
 
 ---
 

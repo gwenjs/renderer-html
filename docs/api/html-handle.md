@@ -83,7 +83,9 @@ hud.follow(entityId)
 
 Only the translation is applied. Offset the content with CSS. A `syncWorldPosition` on a following handle is overwritten at the next render.
 
-The slot is hidden from the call of `follow` until the actor has its first pose. An actor spawned in the middle of a game is never drawn at (0, 0). `setVisible(false)` keeps it hidden after the first pose. `syncWorldPosition` gives a place at once, and the slot is shown there. An entity with no 2D transform node cannot get a pose: its slot is shown, not placed, from the first render. The same hiding applies when a handle that a pose placed follows a new actor with no pose yet. A place written by the game stays shown. Under a pause that holds the simulation (`holdSimulation`), an actor spawned there stays hidden until the simulation goes on.
+The slot is hidden from the call of `follow` until the actor has its first pose. An actor spawned in the middle of a game is never drawn at (0, 0). `setVisible(false)` keeps it hidden after the first pose. `syncWorldPosition` gives a place at once, and the slot is shown there. An entity with no 2D transform node cannot get a pose: its slot is shown, not placed, from the first render. The same hiding applies when a handle that a pose placed follows a new actor with no pose yet. A place written by the game stays shown.
+
+While the simulation is held (a modal overlay, a scene change, `holdSimulation`), no pose is stored. A slot whose actor has no pose is then shown at the origin of its layer, not hidden for the whole hold. A reused handle is shown at its last place. When the hold ends, the slot is hidden until the pose, then it is shown at the place of its actor. To place it during the hold, call `syncWorldPosition`.
 
 ---
 
@@ -116,7 +118,7 @@ export const Bullet = defineActor(() => {
 export const BulletPool = defineActorPool(Bullet, { size: 32 })
 ```
 
-On its first life, the element is hidden until the actor has a pose, as for any `follow`.
+On its first life, the element waits for the pose of the actor, as for any `follow`.
 
 ---
 
