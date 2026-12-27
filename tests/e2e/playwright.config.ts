@@ -15,11 +15,12 @@ export default defineConfig({
   reporter: [["list"]],
   use: { baseURL: "http://127.0.0.1:4181", trace: "retain-on-failure" },
   // app-shop (a modal pause) on 4181, the base URL; app-town (a keepAlive scene) on 4182;
-  // app-freeze (a freezing modal) on 4183.
+  // app-freeze (a freezing modal) on 4183; app-follow (spawned actors with a followed element) on 4184.
   webServer: [
     ["app-shop", 4181],
     ["app-town", 4182],
     ["app-freeze", 4183],
+    ["app-follow", 4184],
   ].map(([fixture, port]) => ({
     command: `node scripts/e2e-fixture.mjs serve ${fixture} ${port}`,
     cwd: root,
