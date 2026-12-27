@@ -259,13 +259,17 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   /**
    * Hide the slot while it waits for a pose. In a hold the wait has no end in sight, so the slot is
    * shown, not placed. An entity that has a pose is placed by the next render: hidden until then.
+   * A place the game wrote through another handle of the slot stays shown.
    * Called when a hold starts or ends too: the page can be painted before the next render.
    * @internal
    */
   syncWait(): void {
     const slot = this._waitSlot;
     if (slot === undefined || this._ref === undefined) return;
-    if (this._following?.paused && !this._following.reader?.read(this._ref, PROBE)) {
+    if (
+      this._layer.placeOf(slot) === false ||
+      (this._following?.paused && !this._following.reader?.read(this._ref, PROBE))
+    ) {
       this._layer.unhold(slot);
     } else this._layer.hold(slot);
   }
