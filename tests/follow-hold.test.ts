@@ -419,7 +419,7 @@ describe("in a hold", () => {
     expectNeverAway(await pictures(session, 3), "translate(70px, 80px)");
   });
 
-  it("unmount then mount in the hold: the new slot stays shown, a new follow waits again at the release", async () => {
+  it("unmount then mount in the hold: the new slot is shown, a new follow waits again at the release", async () => {
     const { session, html, time } = await openGame();
     const release = time.holdSimulation();
     followNew(session, html);
@@ -432,6 +432,16 @@ describe("in a hold", () => {
     release();
     expect(look(session)).toBe(HIDDEN);
     expectNeverAway(await pictures(session, 3), "translate(70px, 80px)");
+  });
+
+  it("unmount then mount in the hold, with no new follow: shown for good, never placed by the old actor", async () => {
+    const { session, html, time } = await openGame();
+    const release = time.holdSimulation();
+    followNew(session, html);
+    html.unmount();
+    html.mount("<b>e</b>");
+    release();
+    expect([look(session), ...(await pictures(session, 3))]).toEqual([ORIGIN, ORIGIN, ORIGIN, ORIGIN]);
   });
 
   it("the renderer removed then installed again: the old one hears no hold, the new one does", async () => {
