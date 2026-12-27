@@ -10,8 +10,9 @@ pnpm add @gwenjs/renderer-html
 
 Add the module in `gwen.config.ts`. At minimum declare one layer:
 
-```ts
+```ts build
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
@@ -27,6 +28,27 @@ export default defineConfig({
 ```
 
 Each key becomes a named `<div>` container inserted by `LayerManager` in z-index order.
+
+## Page margin
+
+The browser puts an 8 px margin around the page. The world is shifted by 8 px and the page scrolls. Remove the margin with `globalCss`:
+
+```ts build
+import { defineConfig } from '@gwenjs/app'
+import rendererHtml from '@gwenjs/renderer-html/module'
+
+export default defineConfig({
+  globalCss: ['./src/styles/reset.css'],
+  modules: [rendererHtml({ layers: { hud: { order: 100 } } })],
+})
+```
+
+```css
+/* src/styles/reset.css */
+body {
+  margin: 0;
+}
+```
 
 ## Basic usage
 

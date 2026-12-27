@@ -44,7 +44,8 @@ au-dessus de 60 Hz. Il reste juste pour ce qui ne bouge pas dans le monde.
 
 **Système de modules (`gwen.config.ts`) :**
 
-```ts
+```ts build
+import { defineConfig } from '@gwenjs/app'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
@@ -138,12 +139,14 @@ au centre du viewport.
 Les viewports sont déclarés dans `gwen.config.ts` sous la clé `viewports` — GWEN
 les enregistre automatiquement au démarrage, avant l'exécution de tout plugin renderer.
 
-```ts
+```ts build
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import camera2d from '@gwenjs/camera2d/module'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
-  modules: ['@gwenjs/camera2d', rendererHtml],
+  modules: [camera2d, rendererHtml],
   viewports: {
     main: { x: 0, y: 0, width: 1, height: 1 },
   },
@@ -163,13 +166,15 @@ Pour plus d'informations sur les layouts de viewports, l'API dynamique
 
 Liez chaque layer à son viewport via `viewportId` dans `HTMLLayerDef` :
 
-```ts
+```ts build
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import camera2d from '@gwenjs/camera2d/module'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
   modules: [
-    '@gwenjs/camera2d',
+    camera2d,
     rendererHtml({
       layers: {
         world_p1: { order: 10,  coordinate: 'world', viewportId: 'p1' },
@@ -214,13 +219,15 @@ Utilisez `layerTemplates` pour créer des layers automatiquement pour chaque vie
 ajouté à l'exécution. Le placeholder `{id}` dans la clé est remplacé par l'identifiant
 du viewport :
 
-```ts
+```ts build
 // gwen.config.ts
+import { defineConfig } from '@gwenjs/app'
+import camera2d from '@gwenjs/camera2d/module'
 import rendererHtml from '@gwenjs/renderer-html/module'
 
 export default defineConfig({
   modules: [
-    '@gwenjs/camera2d',
+    camera2d,
     rendererHtml({
       layers: {
         overlay: { order: 200 },
