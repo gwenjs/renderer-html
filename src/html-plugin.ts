@@ -126,6 +126,12 @@ export const HTMLRendererPlugin = definePlugin(
           });
         }
 
+        // The live value, not the hook: a listener that ran before may have changed the hold.
+        const syncHold = (): void => service.pauseFollowers(full.time.simulationPaused);
+        engine.hooks.hook("engine:pause", syncHold);
+        engine.hooks.hook("engine:resume", syncHold);
+        syncHold();
+
         host = engine.inject("layerManager");
         host.register(service);
 
