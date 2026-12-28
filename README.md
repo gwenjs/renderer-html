@@ -66,7 +66,7 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 ## API
 
 - `HTMLRendererPlugin`, `HTMLRendererPluginOptions` — the plugin (it renders in the `engine:render` hook)
-- `RendererHtmlModuleOptions` — the options of `rendererHtml({ ... })` (the default export of `@gwenjs/renderer-html/module`) in `gwen.config.ts`
+- `RendererHtmlModuleOptions` — the options of `rendererHtml({ ... })` (the default export of `@gwenjs/renderer-html/module`) in `gwen.config.ts`; exported by `./module` too, for a kit that brings this module
 - `HTMLRenderer`, `HTMLRendererOptions`, `HTMLRendererService` — the service behind `renderer:html`
 - `HTMLLayerDef`, `HTMLLayerTemplate` — layer declarations
 - `useHTML()` — a handle on a named layer, from an actor, a system or a scene

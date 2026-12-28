@@ -49,10 +49,13 @@ import type { HTMLRendererOptions } from "./html-renderer-service.js";
 /** Options of {@link HTMLRendererPlugin}. The DOM root is the one of the render host. */
 export type HTMLRendererPluginOptions = HTMLRendererOptions;
 
-/** The serializable part of the options: the argument of `rendererHtml({ ... })` in `gwen.config.ts`. */
-export type RendererHtmlModuleOptions = Partial<
+/**
+ * The serializable part of the options: the argument of `rendererHtml({ ... })` in `gwen.config.ts`.
+ * An interface: the declarations of a kit that returns a call name it, and not what it is made of.
+ */
+export interface RendererHtmlModuleOptions extends Partial<
   Pick<HTMLRendererPluginOptions, "layers" | "layerTemplates" | "viewportId" | "freezeCoveredUi">
->;
+> {}
 
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
 /** Module flag of `htmlFreezeCovered`, declared in `module.ts`: no define means on. */

@@ -23,6 +23,8 @@ import { defineGwenModule } from "@gwenjs/kit/module";
 import type { RendererHtmlModuleOptions } from "./html-plugin.js";
 import { validateRendererHtmlOptions } from "./options.js";
 
+export type { RendererHtmlModuleOptions };
+
 export default defineGwenModule<RendererHtmlModuleOptions>({
   meta: {
     name: "@gwenjs/renderer-html",
