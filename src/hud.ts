@@ -17,14 +17,14 @@ type Corner = Parameters<HudEntry["useHudText"]>[1];
 
 const LAYER = "gwen:hud";
 
-/** `:where` weighs nothing: a rule with a selector, outside `@layer`, wins in any sheet. */
+/** `:where` weighs nothing: a rule of some specificity, outside `@layer`, wins in any sheet. */
 const STYLE =
   ":where([data-gwen-hud]){font:22px monospace;white-space:pre;color:#fff;" +
   "text-shadow:1px 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,0 0 3px #000}";
 
 /** What the texts of one renderer share. */
 interface Shelf {
-  readonly layer: HTMLLayer | undefined;
+  layer: HTMLLayer | undefined;
   readonly corners: Record<Corner, HTMLElement>;
   /** How many texts were made: the key of the next one in the layer. */
   made: number;
@@ -45,15 +45,15 @@ function shelfOf(engine: ReturnType<typeof useEngine>): Shelf {
     return el;
   };
   const corners = { "top-left": corner("left"), "top-right": corner("right") };
+  const shelf: Shelf = { layer: undefined, corners, made: 0 };
+  shelves.set(layers, shelf);
   // Bound to a viewport that does not exist: with none, the layer would go away with the first one.
-  const layer = addEntryLayer(engine, layers, LAYER, { order: 100, viewportId: LAYER });
-  if (layer !== undefined) {
+  addEntryLayer(engine, layers, LAYER, { order: 100, viewportId: LAYER }, (layer) => {
     layer.element.style.position = "absolute";
     layer.element.style.inset = "0";
     layer.element.append(sheet, ...Object.values(corners));
-  }
-  const shelf = { layer, corners, made: 0 };
-  shelves.set(layers, shelf);
+    shelf.layer = layer;
+  });
   return shelf;
 }
 

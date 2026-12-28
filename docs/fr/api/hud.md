@@ -30,7 +30,7 @@ Appelez-la dans la factory d'un acteur, d'un système ou d'une scène : `useHudT
 
 ## Style
 
-Blanc avec un contour sombre, 22px monospace : il se lit sur tous les fonds. Le style par défaut n'a aucun poids : une règle de votre jeu avec un sélecteur gagne, où que soit votre feuille. Deux règles perdent : une règle dans un `@layer`, et une règle sur `*` seul dans une feuille placée avant.
+Blanc avec un contour sombre, 22px monospace : il se lit sur tous les fonds. Le style par défaut n'a aucun poids : une règle normale de votre jeu gagne, où que soit votre feuille. Deux règles perdent : une règle dans un `@layer`, et une règle sans spécificité (`*`, `:where(...)`) dans une feuille placée avant.
 
 ```css
 [data-gwen-hud='score'] {
@@ -40,7 +40,7 @@ Blanc avec un contour sombre, 22px monospace : il se lit sur tous les fonds. Le 
 
 ## Le layer
 
-Le renderer crée un layer écran, `gwen:hud`, au premier texte. Son ordre est 100 : un layer de votre jeu d'ordre supérieur passe devant, un layer d'ordre inférieur passe derrière. Un layer déclaré à l'ordre 100 passe derrière aussi.
+Le renderer crée un layer écran, `gwen:hud`, au premier texte. Son ordre est 100 : un layer de votre jeu d'ordre supérieur passe devant, un layer d'ordre inférieur passe derrière. Un layer de `layers` à l'ordre 100 passe derrière aussi. Un layer de `layerTemplates` à l'ordre 100 peut passer devant : donnez-lui un autre ordre.
 
 Les textes sont fixés à l'écran, pas à un viewport : avec deux viewports ou aucun, ils restent dans les coins de l'écran entier.
 
