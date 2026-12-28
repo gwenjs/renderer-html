@@ -23,7 +23,7 @@ import { mountWithAdapters, type ContentAdapterHost } from "./content-adapters.j
 import type { HTMLLayer } from "./html-layer.js";
 import { blockSlot, type BlockTarget, type SlotBlock } from "./scene-block.js";
 
-/** Scratch sample of `follow` and `syncWait`: it asks whether an entity already has a pose. */
+/** Scratch sample of `follow`: it asks whether an entity already has a pose. */
 const PROBE: TransformSample2D = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
 
 const DEV = typeof __GWEN_DEV__ !== "undefined" ? __GWEN_DEV__ : true;
@@ -48,8 +48,9 @@ export interface HTMLRendererHandle extends HTMLHandle {
    * too when the last place came from a pose and the new entity has none yet. A place the game
    * wrote stays shown. `setVisible` is not touched.
    *
-   * No pose is committed while the simulation is held (`engine.time.simulationPaused`): a slot whose
-   * entity has no pose is then shown, not placed, and hidden again when the hold ends.
+   * The same while the simulation is held (`engine.time.simulationPaused`): the pose of a new entity
+   * comes on the next frame. The slot then stays there until the hold ends, even if the transform
+   * moves.
    *
    * `follow(null)`, `follow(otherEntity)` and `unmount()` release the entity. A destroyed entity
    * stops the writes.
@@ -74,8 +75,6 @@ export interface HTMLRendererHandle extends HTMLHandle {
 export interface HandleFollowing {
   readonly reader: TransformReader2D | undefined;
   readonly followers: Set<HTMLHandleImpl>;
-  /** The simulation is held: no pose is committed. */
-  paused: boolean;
 }
 
 /**
@@ -101,7 +100,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private _placedSlot: HTMLElement | undefined;
   private _placedX = 0;
   private _placedY = 0;
-  /** The followed entity and its slot while the slot waits for the first pose. */
+  /** The followed entity and its slot while the slot is hidden until the first pose. */
   private _waitEntity: EntityId | undefined;
   private _waitSlot: HTMLDivElement | undefined;
   /**
@@ -250,28 +249,10 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
       entity !== null &&
       (by === undefined || (by && reader !== undefined && !reader.read(next, PROBE)))
     ) {
+      this._layer.hold(slot);
       this._waitEntity = entity;
       this._waitSlot = slot;
-      this.syncWait();
     }
-  }
-
-  /**
-   * Hide the slot while it waits for a pose. In a hold the wait has no end in sight, so the slot is
-   * shown, not placed. An entity that has a pose is placed by the next render: hidden until then.
-   * A place the game wrote through another handle of the slot stays shown.
-   * Called when a hold starts or ends too: the page can be painted before the next render.
-   * @internal
-   */
-  syncWait(): void {
-    const slot = this._waitSlot;
-    if (slot === undefined || this._ref === undefined) return;
-    if (
-      this._layer.placeOf(slot) === false ||
-      (this._following?.paused && !this._following.reader?.read(this._ref, PROBE))
-    ) {
-      this._layer.unhold(slot);
-    } else this._layer.hold(slot);
   }
 
   /**
