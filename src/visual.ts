@@ -68,7 +68,7 @@ function shelfOf(engine: Engine): Shelf {
     hooks.hook("viewport:remove", () => lost().forEach((one) => one.html.follow(null)));
     hooks.hook("viewport:add", back);
   };
-  if (layer?.element.parentElement) ready();
+  if (engine.frameCount > 0) ready();
   else {
     // At the end of the first frame, not painted yet, the renderer has its hooks and its layers.
     const stop = hooks.hook("renderer-html:frame", () => {
@@ -119,7 +119,7 @@ function useLook<L extends VisualStyle>(
   // One pixel, which `paint` stretches: the browser rounds a `width` to its grid before the zoom.
   el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
   let now = look;
-  // At the start only in dev, when the code of an actor that waits in its pool is replaced.
+  // At the start only in dev, for a hot replace. An actor with no component never reads as dormant.
   let pooled = scope?.state === "dormant" || isEntityDormant(engine, entity);
 
   const reveal = (): void => html.setVisible(now.visible !== false && !pooled);
