@@ -1,12 +1,22 @@
-// A followed element while the simulation is held (#56): no pose can come, so it is drawn as before.
+// A followed element while the simulation is held (#56): a new actor is hidden, then at its own place from the next picture.
 // Real engine, real scenes, real render host, real plugin (happy-dom).
 import { afterEach, describe, expect, it } from "vitest";
 import { withCleanup } from "#gwen/core";
-import { defineActor, onStart, useActor, useEntityId, useTransform } from "#gwen/actor";
-import { defineScene, onEnter, useScenes } from "#gwen/scene";
+import {
+  defineActor,
+  defineActorPool,
+  onStart,
+  useActor,
+  useActorPool,
+  useEntityId,
+  useTransform,
+} from "#gwen/actor";
+import { defineScene, onEnter, useScenes, useSystem } from "#gwen/scene";
+import { defineSystem, onUpdate } from "#gwen/system";
 import { startScenes } from "@gwenjs/core/testing";
 import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
+import { entityIndex } from "@gwenjs/schema";
 import type { EntityId } from "@gwenjs/schema";
 import { useHTML } from "../src/composables/use-html.js";
 import { RENDERER_HTML_PLUGIN_NAME } from "../src/extension.js";
@@ -49,18 +59,22 @@ function expectNeverAway(seen: readonly string[], pose = POSE): void {
   expect(seen.at(-1)).toBe(pose);
 }
 
-/**
- * Temporary, until gwen#2007 is in every gwen build: an actor made in a hold has its own place from the next picture,
- * before that it kept the `old` look for the whole hold. Every look is one of the two, and never `old` after `place`.
- */
-function expectOldThenPlace(seen: readonly string[], place = POSE, old = ORIGIN): void {
-  const first = seen.indexOf(place);
-  expect(seen).toEqual(seen.map((_, at) => (first === -1 || at < first ? old : place)));
+/** Every look is the pose: never hidden, never at another place. */
+function expectPlaced(seen: readonly string[], pose = POSE): void {
+  expect(seen).toEqual(seen.map(() => pose));
 }
 
-/** Temporary (gwen#2007): the look at the release. Placed in the hold, it stays there; if not, it waits hidden. */
-function lookAtRelease(held: readonly string[], place = POSE): string {
-  return held.at(-1) === place ? place : HIDDEN;
+/** An actor that mounts the element in `layer` and follows itself. */
+function defineShot(layer: string) {
+  return defineActor(() => {
+    const id = useEntityId();
+    useTransform();
+    const html = useHTML(layer, "enemy");
+    onStart(() => {
+      html.mount("<b>e</b>");
+      html.follow(id);
+    });
+  });
 }
 
 /** A mounted element of a running game. It follows nothing yet. */
@@ -107,19 +121,11 @@ async function inUpdate(session: Session, run: () => void): Promise<string> {
 
 describe.each([60, 0])("physicsHz %i", (physicsHz) => {
   it.each(["hud", "world"])(
-    "modal, followed by an actor spawned in its onEnter, %s layer: shown from the first picture, never away after the close",
+    "modal, followed by an actor spawned in its onEnter, %s layer: at its place from the first picture, and after the close",
     async (layer) => {
       const session = await openSession({}, true, physicsHz, { scenes: true });
       const { engine } = session.handle;
-      const Shot = defineActor(() => {
-        const id = useEntityId();
-        useTransform();
-        const html = useHTML(layer, "enemy");
-        onStart(() => {
-          html.mount("<b>e</b>");
-          html.follow(id);
-        });
-      });
+      const Shot = defineShot(layer);
       let shoot = (): void => {};
       // The handle of the scene below: its actor outlives the modal.
       const Level = defineScene("Level", () => {
@@ -137,25 +143,17 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
       );
       await session.handle.advance(3, DT);
       expect((await engine.run(() => useScenes()).push("Pause")).ok).toBe(true);
-      expectOldThenPlace(await pictures(session, 3));
+      expectPlaced(await pictures(session, 3));
       expect((await engine.run(() => useScenes()).back()).ok).toBe(true);
       // The page can be painted here, before the next render.
-      expectNeverAway([look(session), ...(await pictures(session, 6, SHORT))]);
+      expectPlaced([look(session), ...(await pictures(session, 6, SHORT))]);
     },
   );
 
-  it("a scene change whose async onEnter spawns then awaits: at the origin during the await, hidden at the end, then at its place", async () => {
+  it("a scene change whose async onEnter spawns then awaits: at its place from the next picture, during the await, at its end and after", async () => {
     const session = await openSession({}, true, physicsHz, { scenes: true });
     const { engine } = session.handle;
-    const Coin = defineActor(() => {
-      const id = useEntityId();
-      useTransform();
-      const html = useHTML("hud", "enemy");
-      onStart(() => {
-        html.mount("<b>e</b>");
-        html.follow(id);
-      });
-    });
+    const Coin = defineShot("hud");
     let load = (): void => {};
     const loaded = new Promise<void>((done) => {
       load = done;
@@ -190,52 +188,46 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
     const change = engine.run(() => useScenes()).replace("Next");
     await entered;
     expect(engine.time.simulationHoldReasons).toEqual(["navigation"]);
-    expect(look(session)).toBe(ORIGIN);
-    const held = await pictures(session, 3);
-    expectOldThenPlace(held);
+    expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 3));
     load();
     expect((await change).ok).toBe(true);
-    expect(atRelease).toBe(lookAtRelease(held));
-    expectNeverAway([look(session), ...(await pictures(session, 6, SHORT))]);
+    expect(atRelease).toBe(POSE);
+    expectPlaced([look(session), ...(await pictures(session, 6, SHORT))]);
   });
 
-  it("follow in a hold: shown at once, hidden at once at the release, then at the pose", async () => {
+  it("follow in a hold: hidden at once, at the pose from the next picture, still there at the release", async () => {
     const { session, html, time } = await openGame(physicsHz);
     const release = time.holdSimulation();
     followNew(session, html);
-    expect(look(session)).toBe(ORIGIN);
-    const held = await pictures(session, 3);
-    expectOldThenPlace(held);
+    expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 3));
     release();
-    expect(look(session)).toBe(lookAtRelease(held));
-    expectNeverAway(await pictures(session, 6, SHORT));
+    expectPlaced([look(session), ...(await pictures(session, 6, SHORT))]);
   });
 
-  it("a hold taken while the element waits: shown at once, then it waits again", async () => {
+  it("a hold taken while the element waits: still hidden, at the pose from the next picture, still there at the release", async () => {
     const { session, html, time } = await openGame(physicsHz);
     followNew(session, html);
     expect(look(session)).toBe(HIDDEN);
     const release = time.holdSimulation();
-    expect(look(session)).toBe(ORIGIN);
-    const held = await pictures(session, 2);
-    expectOldThenPlace(held);
+    expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 2));
     release();
-    expect(look(session)).toBe(lookAtRelease(held));
-    expectNeverAway(await pictures(session, 6, SHORT));
+    expectPlaced([look(session), ...(await pictures(session, 6, SHORT))]);
   });
 
-  it("a hold released in an update: no picture at the origin after it", async () => {
+  it("a hold released in an update: at the pose before it, in its picture and after", async () => {
     const { session, html, time } = await openGame(physicsHz);
     const release = time.holdSimulation();
     followNew(session, html);
-    const held = await pictures(session, 1);
-    expectOldThenPlace(held);
-    // The pass that releases began held: it commits nothing, its picture has no new pose.
-    expect(await inUpdate(session, release)).toBe(lookAtRelease(held));
-    expectNeverAway(await pictures(session, 3));
+    expectPlaced(await pictures(session, 1));
+    // The pass that releases began held: it commits nothing, its picture keeps the pose of the hold.
+    expect(await inUpdate(session, release)).toBe(POSE);
+    expectPlaced(await pictures(session, 3));
   });
 
-  it("a hold taken in an update after the follow: at the pose, before and after the release", async () => {
+  it("a hold taken in an update after the follow: hidden in that picture, at the pose from the next one, before and after the release", async () => {
     const { session, html, time } = await openGame(physicsHz);
     let release = (): void => {};
     let taken = "";
@@ -244,12 +236,12 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
       release = time.holdSimulation();
       taken = look(session);
     });
-    expect(taken).toBe(ORIGIN);
-    // The pass did not begin held: its commit still comes, or the next one after the release.
-    const held = [first, ...(await pictures(session, 2))];
-    expect(held.filter((one) => one !== ORIGIN && one !== POSE)).toEqual([]);
+    expect(taken).toBe(HIDDEN);
+    // Spawned in the update of this picture, after its poses: the place comes with the next one.
+    expect(first).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 2));
     release();
-    expectNeverAway([look(session), ...(await pictures(session, 3))]);
+    expectPlaced([look(session), ...(await pictures(session, 3))]);
   });
 
   it("a hold taken and released in an update: no picture at the origin", async () => {
@@ -267,15 +259,17 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
 });
 
 describe("in a hold", () => {
-  it("two holds: the element waits again at the last release only", async () => {
+  it("two holds: hidden until the next picture, then the end of one or both changes nothing", async () => {
     const { session, html, time } = await openGame();
     const first = time.holdSimulation();
     const second = time.holdSimulation("dialog");
     followNew(session, html);
-    first();
-    expect(look(session)).toBe(ORIGIN);
-    second();
     expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 1));
+    first();
+    expect(look(session)).toBe(POSE);
+    second();
+    expect(look(session)).toBe(POSE);
   });
 
   it("setVisible(false) stays hidden in the hold, at the release and at the pose", async () => {
@@ -290,27 +284,27 @@ describe("in a hold", () => {
     expect(look(session)).toBe(POSE);
   });
 
-  it("setVisible(true) in the hold does not show the element away after the release", async () => {
+  it("setVisible(true) in the hold does not show the element before its pose", async () => {
     const { session, html, time } = await openGame();
     html.setVisible(false);
     const release = time.holdSimulation();
     followNew(session, html);
     html.setVisible(true);
-    expect(look(session)).toBe(ORIGIN);
+    expect(look(session)).toBe(HIDDEN);
     release();
     expectNeverAway([look(session), ...(await pictures(session, 3))]);
   });
 
-  it("a reused handle is drawn at its last place in the hold, never there after it", async () => {
+  it("a reused handle is never at its last place in the hold: hidden, then at its new actor", async () => {
     const { session, html, time } = await openGame();
     followNew(session, html);
     expect((await pictures(session, 3)).at(-1)).toBe(POSE);
     const release = time.holdSimulation();
     followNew(session, html, 70, 80);
-    expect(look(session)).toBe(POSE);
-    expectOldThenPlace(await pictures(session, 2), "translate(70px, 80px)", POSE);
+    expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 2), "translate(70px, 80px)");
     release();
-    expectNeverAway([look(session), ...(await pictures(session, 3))], "translate(70px, 80px)");
+    expectPlaced([look(session), ...(await pictures(session, 3))], "translate(70px, 80px)");
   });
 
   it("an actor that already has a pose: hidden until the next picture, which draws it there", async () => {
@@ -368,33 +362,35 @@ describe("in a hold", () => {
     followNew(session, html);
     const release = time.holdSimulation();
     expect(look(session)).toBe(HIDDEN);
-    const held = await pictures(session, 1);
-    expectOldThenPlace(held);
+    expectPlaced(await pictures(session, 1));
     release();
-    expect(look(session)).toBe(lookAtRelease(held));
+    expect(look(session)).toBe(POSE);
   });
 
-  it("two engines: the hold of one does not show the element of the other", async () => {
+  it("two engines: a picture of the one held does not show the element of the other", async () => {
     const a = await openGame();
     const b = await openGame();
     followNew(a.session, a.html);
     followNew(b.session, b.html);
     a.time.holdSimulation();
-    expect([look(a.session), look(b.session)]).toEqual([ORIGIN, HIDDEN]);
+    expect([look(a.session), look(b.session)]).toEqual([HIDDEN, HIDDEN]);
+    expectPlaced(await pictures(a.session, 1));
+    expect(look(b.session)).toBe(HIDDEN);
   });
 
-  it("a renderer installed in a hold knows it", async () => {
+  it("a renderer installed in a hold: hidden, then at the pose from the next picture", async () => {
     const session = await openSession({}, false);
     const { engine } = session.handle;
     const release = engine.time.holdSimulation();
     await installRenderer(session);
     followNew(session, handleOf(session));
-    expect(look(session)).toBe(ORIGIN);
-    release();
     expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 1));
+    release();
+    expect(look(session)).toBe(POSE);
   });
 
-  it("a listener that ran before the renderer takes a new hold at the resume: the element stays shown", async () => {
+  it("a listener that ran before the renderer takes a new hold at the resume: hidden, then at the pose in the new hold and after", async () => {
     const session = await openSession({}, false);
     const { engine } = session.handle;
     let last = (): void => {};
@@ -411,40 +407,36 @@ describe("in a hold", () => {
     followNew(session, html);
     release();
     expect(engine.time.simulationPaused).toBe(true);
-    expect(look(session)).toBe(ORIGIN);
-    const held = await pictures(session, 2);
-    expectOldThenPlace(held);
+    expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 2));
     last();
-    expect(look(session)).toBe(lookAtRelease(held));
+    expect(look(session)).toBe(POSE);
   });
 
-  it("two handles on one slot: a place the game wrote through one stays shown at the release", async () => {
+  it("two handles on one slot: the one that waits keeps it hidden until its pose, as outside a hold", async () => {
     const { session, html, time } = await openGame();
     const other = handleOf(session);
     const release = time.holdSimulation();
     followNew(session, html);
     other.syncWorldPosition(10, 20);
+    expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 2));
     release();
-    expect(look(session)).toBe("translate(10px, 20px)");
-    const seen = await pictures(session, 3);
-    expect(seen.filter((one) => one !== "translate(10px, 20px)" && one !== POSE)).toEqual([]);
-    expect(seen.at(-1)).toBe(POSE);
+    expectPlaced([look(session), ...(await pictures(session, 3))]);
   });
 
-  it("follow(other) in the hold: shown, hidden at the release, then at the pose of the other", async () => {
+  it("follow(other) in the hold: hidden, then at the pose of the other, in the hold and after", async () => {
     const { session, html, time } = await openGame();
     const release = time.holdSimulation();
     followNew(session, html);
     followNew(session, html, 70, 80);
-    expect(look(session)).toBe(ORIGIN);
-    const held = await pictures(session, 2);
-    expectOldThenPlace(held, "translate(70px, 80px)");
+    expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 2), "translate(70px, 80px)");
     release();
-    expect(look(session)).toBe(lookAtRelease(held, "translate(70px, 80px)"));
-    expectNeverAway(await pictures(session, 3), "translate(70px, 80px)");
+    expectPlaced([look(session), ...(await pictures(session, 3))], "translate(70px, 80px)");
   });
 
-  it("unmount then mount in the hold: the new slot is shown, a new follow waits again at the release", async () => {
+  it("unmount then mount in the hold: the new slot is shown, a new follow hides it until its pose", async () => {
     const { session, html, time } = await openGame();
     const release = time.holdSimulation();
     followNew(session, html);
@@ -453,10 +445,10 @@ describe("in a hold", () => {
     html.mount("<b>e</b>");
     expect(await pictures(session, 1)).toEqual([ORIGIN]);
     followNew(session, html, 70, 80);
-    expect(look(session)).toBe(ORIGIN);
-    release();
     expect(look(session)).toBe(HIDDEN);
-    expectNeverAway(await pictures(session, 3), "translate(70px, 80px)");
+    expectPlaced(await pictures(session, 2), "translate(70px, 80px)");
+    release();
+    expect(look(session)).toBe("translate(70px, 80px)");
   });
 
   it("unmount then mount in the hold, with no new follow: shown for good, never placed by the old actor", async () => {
@@ -469,7 +461,7 @@ describe("in a hold", () => {
     expect([look(session), ...(await pictures(session, 3))]).toEqual([ORIGIN, ORIGIN, ORIGIN, ORIGIN]);
   });
 
-  it("the renderer removed then installed again: the old one hears no hold, the new one does", async () => {
+  it("the renderer removed then installed again: the old one shows nothing, the new one places its element", async () => {
     const { session, html, time } = await openGame();
     const { engine } = session.handle;
     const errors: unknown[] = [];
@@ -484,10 +476,133 @@ describe("in a hold", () => {
     await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
     await session.handle.advance(1, DT);
     followNew(session, handleOf(session));
-    expect(look(session)).toBe(ORIGIN);
-    release();
     expect(look(session)).toBe(HIDDEN);
-    expectNeverAway(await pictures(session, 3));
+    expectPlaced(await pictures(session, 1));
+    release();
+    expectPlaced([look(session), ...(await pictures(session, 3))]);
     expect(errors).toEqual([]);
   });
+});
+
+/** The place of the second life of a pooled actor. */
+const SECOND = "translate(70px, 80px)";
+
+/** A running game with a pool of one actor that mounts the element and follows itself. */
+async function openPool(physicsHz: number) {
+  const game = await openGame(physicsHz);
+  const { engine } = game.session.handle;
+  const Shot = defineShot("hud");
+  const Shots = defineActorPool(Shot, { size: 1 });
+  await engine.use(Shot.plugin);
+  await engine.use(Shots.plugin);
+  return { ...game, pool: engine.run(() => useActorPool(Shots)) };
+}
+
+describe.each([60, 0])("made in a hold, physicsHz %i", (physicsHz) => {
+  it.each(["hud", "world"])(
+    "spawned in the own update of a modal, %s layer: hidden for one picture, then at its place while the menu is open",
+    async (layer) => {
+      const session = await openSession({}, true, physicsHz, { scenes: true });
+      const { engine } = session.handle;
+      const Shot = defineShot(layer);
+      let spawned = false;
+      const Menu = defineSystem("menu", () => {
+        const shots = useActor(Shot);
+        onUpdate(() => {
+          if (!spawned) shots.spawn({ at: [300, 200] });
+          spawned = true;
+        });
+      });
+      const Level = defineScene("Level", () => {});
+      const Pause = defineScene("Pause", () => void useSystem(Menu()), { overlay: "modal" });
+      await startScenes(
+        engine,
+        (registry) => {
+          registry.register(Level);
+          registry.register(Pause);
+        },
+        "Level",
+      );
+      await session.handle.advance(3, DT);
+      expect((await engine.run(() => useScenes()).push("Pause")).ok).toBe(true);
+      expect(await pictures(session, 4)).toEqual([HIDDEN, POSE, POSE, POSE]);
+      expect(engine.time.simulationHoldReasons).toEqual(["overlay"]);
+    },
+  );
+
+  it("under a parent: hidden for one picture, then at its world place", async () => {
+    const { session, html, time } = await openGame(physicsHz);
+    const parent = spawnAt(session, 100, 50);
+    await session.handle.advance(3, DT);
+    time.holdSimulation();
+    const first = await inUpdate(session, () => {
+      const id = spawnAt(session, 20, 5);
+      const wasm = session.handle.bridge.engine();
+      wasm.set_entity_parent(entityIndex(id), entityIndex(parent), false);
+      html.follow(id);
+    });
+    expect(first).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 2), "translate(120px, 55px)");
+  });
+
+  it("an actor whose own place is the origin is seen: hidden for one picture, then placed at 0, 0", async () => {
+    const { session, html, time } = await openGame(physicsHz);
+    time.holdSimulation();
+    expect(await inUpdate(session, () => followNew(session, html, 0, 0))).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 2), "translate(0px, 0px)");
+  });
+
+  it("follow(null) then syncWorldPosition moves the element in the hold, and it stays there after", async () => {
+    const { session, html, time } = await openGame(physicsHz);
+    const release = time.holdSimulation();
+    followNew(session, html);
+    expect(look(session)).toBe(HIDDEN);
+    expectPlaced(await pictures(session, 1));
+    html.follow(null);
+    html.syncWorldPosition(10, 20);
+    expectPlaced([look(session), ...(await pictures(session, 2))], "translate(10px, 20px)");
+    release();
+    expectPlaced([look(session), ...(await pictures(session, 2))], "translate(10px, 20px)");
+  });
+
+  it("a pooled actor given back before the hold, then followed: hidden in the hold and after, as outside a hold", async () => {
+    const { session, html, time, pool } = await openPool(physicsHz);
+    const id = pool.acquire({ at: [300, 200] });
+    await session.handle.advance(2, DT);
+    pool.release(id);
+    await session.handle.advance(2, DT);
+    const release = time.holdSimulation();
+    html.unmount();
+    html.mount("<b>e</b>");
+    html.follow(id);
+    expect(await pictures(session, 3)).toEqual([HIDDEN, HIDDEN, HIDDEN]);
+    release();
+    expect(await pictures(session, 3)).toEqual([HIDDEN, HIDDEN, HIDDEN]);
+  });
+
+  it("a pooled actor taken again in the hold: hidden while it is given back, at its new place on the next picture", async () => {
+    const { session, html, time, pool } = await openPool(physicsHz);
+    const id = pool.acquire({ at: [300, 200] });
+    await session.handle.advance(2, DT);
+    pool.release(id);
+    await session.handle.advance(2, DT);
+    const release = time.holdSimulation();
+    html.unmount();
+    html.mount("<b>e</b>");
+    html.follow(id);
+    expect(await pictures(session, 2)).toEqual([HIDDEN, HIDDEN]);
+    expect(pool.acquire({ at: [70, 80] })).toBe(id);
+    expectPlaced(await pictures(session, 3), SECOND);
+    release();
+    expectPlaced([look(session), ...(await pictures(session, 3))], SECOND);
+  });
+});
+
+it("physicsHz 60, a pooled actor made then given back in the hold before a picture: hidden in the hold and after", async () => {
+  const { session, time, pool } = await openPool(60);
+  const release = time.holdSimulation();
+  pool.release(pool.acquire({ at: [300, 200] }));
+  expect(await pictures(session, 3)).toEqual([HIDDEN, HIDDEN, HIDDEN]);
+  release();
+  expect(await pictures(session, 3)).toEqual([HIDDEN, HIDDEN, HIDDEN]);
 });

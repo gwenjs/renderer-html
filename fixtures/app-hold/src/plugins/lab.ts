@@ -7,6 +7,8 @@ export interface HoldLab {
   back(): Promise<NavigationResult>;
   /** Spawns a coin owned by the level, so it outlives the modal. The level writes it. */
   spawn?: () => void;
+  /** Where the menu spawns its coin: in its `onEnter`, or in its first update. @default "enter" */
+  where: "enter" | "update";
 }
 
 declare global {
@@ -19,6 +21,7 @@ export default definePlugin(() => ({
   name: "hold:lab",
   setup(engine) {
     window.holdLab = {
+      where: "enter",
       pause: () => engine.inject("scenes").push("pause"),
       back: () => engine.inject("scenes").back(),
     };
