@@ -7,7 +7,7 @@
  * `node scripts/e2e-fixture.mjs serve <fixture> <port>`: build, then serve on 127.0.0.1 (the
  * Playwright web server).
  */
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { gwen } from "@gwenjs/vite";
@@ -28,6 +28,9 @@ try {
   mkdirSync(join(appRoot, "node_modules/@gwenjs"), { recursive: true });
   rmSync(link, { force: true });
   symlinkSync(root, link, "dir");
+  // The packages a fixture installs, beside this one.
+  const kits = join(appRoot, "kits");
+  if (existsSync(kits)) cpSync(kits, join(appRoot, "node_modules"), { recursive: true });
   await build({
     root: appRoot,
     configFile: false,
