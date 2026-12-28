@@ -140,6 +140,22 @@ describe("useHudText", () => {
   });
 });
 
+/** The layers of the page from the back to the front: by `z-index`, then by place in the page. */
+function painted({ container }: Session): string[] {
+  return [...container.querySelectorAll<HTMLElement>("[data-gwen-layer]")]
+    .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
+    .map((el) => el.dataset.gwenLayer?.replace("renderer:html:", "") ?? "");
+}
+
+describe("the layer of the texts", () => {
+  it("is behind a layer of a higher order, and in front of one declared at the same order", async () => {
+    const session = await openSession({ layers: { over: { order: 101 }, same: { order: 100 } } });
+    await spawn(session, "score", "top-left", "1");
+    await session.handle.advance(1, STEP);
+    expect(painted(session)).toEqual(["same", "gwen:hud", "over"]);
+  });
+});
+
 describe("a text made while the game runs", () => {
   it("is in a layer that covers the screen, like one made before the first frame", async () => {
     const places = [];

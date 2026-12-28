@@ -4,23 +4,36 @@
  */
 
 import { onCleanup, useEngine } from "#gwen/core";
+import { GwenContextError, GwenContextErrorCodes } from "@gwenjs/kit";
 import type { HudEntry } from "@gwenjs/schema";
+import "./augment.js";
 import { addEntryLayer, followOwner } from "./entry-layer.js";
+import type { HTMLLayer } from "./html-layer.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type { HudEntry } from "@gwenjs/schema";
 
 type Corner = Parameters<HudEntry["useHudText"]>[1];
 
-/** `:where` weighs nothing: any rule of the game wins, whatever the order of the sheets. */
+const LAYER = "gwen:hud";
+
+/** `:where` weighs nothing: a rule with a selector, outside `@layer`, wins in any sheet. */
 const STYLE =
   ":where([data-gwen-hud]){font:22px monospace;white-space:pre;color:#fff;" +
   "text-shadow:1px 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,0 0 3px #000}";
 
-/** The two corners of each renderer, by the `layers` record of its service. */
-const shelves = new WeakMap<object, Record<Corner, HTMLElement>>();
+/** What the texts of one renderer share. */
+interface Shelf {
+  readonly layer: HTMLLayer | undefined;
+  readonly corners: Record<Corner, HTMLElement>;
+  /** How many texts were made: the key of the next one in the layer. */
+  made: number;
+}
 
-function cornersOf(engine: ReturnType<typeof useEngine>): Record<Corner, HTMLElement> {
+/** By the `layers` record of the service. */
+const shelves = new WeakMap<object, Shelf>();
+
+function shelfOf(engine: ReturnType<typeof useEngine>): Shelf {
   const { layers } = engine.inject("renderer:html");
   const known = shelves.get(layers);
   if (known !== undefined) return known;
@@ -32,14 +45,16 @@ function cornersOf(engine: ReturnType<typeof useEngine>): Record<Corner, HTMLEle
     return el;
   };
   const corners = { "top-left": corner("left"), "top-right": corner("right") };
-  shelves.set(layers, corners);
-  const layer = addEntryLayer(engine, layers, "gwen:hud", { order: 100 });
+  // Bound to a viewport that does not exist: with none, the layer would go away with the first one.
+  const layer = addEntryLayer(engine, layers, LAYER, { order: 100, viewportId: LAYER });
   if (layer !== undefined) {
     layer.element.style.position = "absolute";
     layer.element.style.inset = "0";
     layer.element.append(sheet, ...Object.values(corners));
   }
-  return corners;
+  const shelf = { layer, corners, made: 0 };
+  shelves.set(layers, shelf);
+  return shelf;
 }
 
 /**
@@ -48,11 +63,25 @@ function cornersOf(engine: ReturnType<typeof useEngine>): Record<Corner, HTMLEle
  */
 export const useHudText: HudEntry["useHudText"] = (name, corner) => {
   const engine = useEngine("useHudText");
-  const el = document.createElement("div");
-  onCleanup(() => el.remove());
+  let drop = (): void => {};
+  try {
+    onCleanup(() => drop());
+  } catch (cause) {
+    // The error of `onCleanup` names a function that the game did not call.
+    throw new GwenContextError(GwenContextErrorCodes.OUTSIDE_CLEANUP_CONTEXT, "useHudText", {
+      hint: "Call it in the factory of an actor, a system or a scene: the text goes away with it.",
+      cause,
+    });
+  }
+  const shelf = shelfOf(engine);
+  const key = String(shelf.made++);
+  // A slot of the layer, so that the stats count it, but placed by its corner.
+  const el = shelf.layer?.allocate(key) ?? document.createElement("div");
+  drop = () => shelf.layer?.release(key);
+  el.style.cssText = "";
   el.dataset.gwenHud = name;
   // `display`, not `visibility`: a hidden text keeps no empty line in the corner.
   followOwner(engine, (shown) => void (el.style.display = shown ? "" : "none"));
-  cornersOf(engine)[corner].append(el);
+  shelf.corners[corner].append(el);
   return { set: (text) => void (el.textContent = text) };
 };

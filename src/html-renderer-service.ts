@@ -95,8 +95,8 @@ export interface HTMLRendererOptions {
 }
 
 /**
- * For `./visual`, by the `layers` record of the service: how to add its layer, and the hooks of the
- * plugin, which go away with it. Not members: a service written by hand against the type still fits.
+ * For `./visual` and `./hud`, by the `layers` record of the service: how to add their layer, and the
+ * hooks of the plugin, which go away with it. Not members: a service written by hand still fits.
  * @internal
  */
 export const layerAdders = new WeakMap<object, (name: string, def: HTMLLayerDef) => HTMLLayer>();
@@ -118,7 +118,7 @@ export const HTMLRenderer = defineRendererService<
     syncFollowers(): void;
     /** The read-only view of the layer `name`, or `undefined` when there is no such layer. */
     layerView(name: string): HtmlLayerView | undefined;
-    /** The names of the static layers as declared, then of the added ones (templates, `gwen:visual`). */
+    /** The static layers as declared, then the added ones (templates, `gwen:visual`, `gwen:hud`). */
     layerNames(): readonly string[];
     /**
      * Apply the orthographic camera transform to all layers whose resolved

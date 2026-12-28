@@ -9,6 +9,7 @@
 import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine } from "#gwen/core";
 import type { BoxLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
+import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
 import { addEntryLayer, followOwner } from "./entry-layer.js";
 import type { HTMLRendererHandle } from "./html-handle.js";
