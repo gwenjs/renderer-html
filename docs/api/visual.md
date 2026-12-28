@@ -42,4 +42,4 @@ With several viewports, the boxes are in one of them: the `viewportId` of the [o
 
 ## Cost
 
-A game that does not import this entry pays nothing. A box that does not move costs no write. Measured in Chromium on a fast desktop (Apple M4 Max), main thread per picture: 1,000 boxes that move take 2.7 ms, and 5,000 take 12.9 ms, most of the 16.7 ms of a picture at 60 Hz. Sorted by `y`, when they pass each other all the time: 6.0 ms for 1,000, but 116 ms for 5,000. The elements are sorted once per picture, and only a box that passes another one is moved in the page.
+A game that does not import this entry pays less than 100 bytes, and no time. A box that does not move costs no write. Measured in Chromium on a fast desktop (Apple M4 Max), main thread per picture: 1,000 boxes that move take 2.7 ms, and 5,000 take 12.9 ms, most of the 16.7 ms of a picture at 60 Hz. Sorted by `y`, when they pass each other all the time: 6.0 ms for 1,000, but 116 ms for 5,000. The elements are sorted once per picture, and only a box that passes another one is moved in the page.

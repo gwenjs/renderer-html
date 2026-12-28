@@ -31,6 +31,7 @@ import {
   type HTMLRendererHandle,
 } from "./html-handle.js";
 import type {
+  HookBusBase,
   IGwenLogger,
   TransformReader2D,
   TransformSample2D,
@@ -94,11 +95,13 @@ export interface HTMLRendererOptions {
 }
 
 /**
- * How `./visual` adds its layer to a renderer, by the `layers` record of its service. Not a member
- * of the service: one written by hand against the public type still fits.
+ * For `./visual`, by the `layers` record of the service: how to add its layer, and the hooks of the
+ * plugin, which go away with it. Not members: a service written by hand against the type still fits.
  * @internal
  */
 export const layerAdders = new WeakMap<object, (name: string, def: HTMLLayerDef) => HTMLLayer>();
+/** @internal */
+export const pluginHooks = new WeakMap<object, HookBusBase>();
 
 export const HTMLRenderer = defineRendererService<
   HTMLRendererOptions,
@@ -115,7 +118,7 @@ export const HTMLRenderer = defineRendererService<
     syncFollowers(): void;
     /** The read-only view of the layer `name`, or `undefined` when there is no such layer. */
     layerView(name: string): HtmlLayerView | undefined;
-    /** The layer names: the static layers in declaration order, then the template layers. */
+    /** The names of the static layers as declared, then of the added ones (templates, `gwen:visual`). */
     layerNames(): readonly string[];
     /**
      * Apply the orthographic camera transform to all layers whose resolved

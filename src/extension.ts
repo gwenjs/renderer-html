@@ -54,7 +54,7 @@ export interface HtmlContentAdapter {
 export interface RendererHtmlExtensionService extends GwenExtensionService {
   /** The layer `name`, or `undefined` when the renderer has no such layer. */
   layer(name: string): HtmlLayerView | undefined;
-  /** The names of the layers, in declaration order, template layers after the static ones. */
+  /** The names of the static layers as declared, then of the added ones (templates, `gwen:visual`). */
   layerNames(): readonly string[];
   /** A handle on slot `slotKey` of the layer `layer`. Throws `RENDERER:UNKNOWN_LAYER` for an unknown layer. */
   allocateHandle(layer: string, slotKey: string): HTMLHandle;

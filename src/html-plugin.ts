@@ -43,7 +43,7 @@ import { createFreezer } from "./freeze.js";
 import { RENDERER_HTML_EXTENSION_API, RENDERER_HTML_PLUGIN_NAME } from "./extension.js";
 import type { HtmlContentAdapter } from "./extension.js";
 import { validateRendererHtmlOptions } from "./options.js";
-import { HTMLRenderer } from "./html-renderer-service.js";
+import { HTMLRenderer, pluginHooks } from "./html-renderer-service.js";
 import type { HTMLRendererOptions } from "./html-renderer-service.js";
 
 /** Options of {@link HTMLRendererPlugin}. The DOM root is the one of the render host. */
@@ -98,6 +98,7 @@ export const HTMLRendererPlugin = definePlugin(
           log,
         });
 
+        pluginHooks.set(service.layers, engine.hooks);
         engine.provide("renderer:html", service);
         engine.provide("renderer-html:extension", {
           extensionApi: RENDERER_HTML_EXTENSION_API,

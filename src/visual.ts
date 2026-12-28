@@ -13,7 +13,7 @@ import type { BoxLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
 import type { HTMLRendererHandle } from "./html-handle.js";
-import { layerAdders } from "./html-renderer-service.js";
+import { layerAdders, pluginHooks } from "./html-renderer-service.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type { BoxLook, HexColor, VisualHandle, VisualStyle } from "@gwenjs/schema";
@@ -57,17 +57,20 @@ function shelfOf(engine: Engine): Shelf {
     layer.element.style.pointerEvents = "none";
     engine.hooks.callHook("renderer-html:layer-added", layer.view);
   }
-  engine.hooks.hook("renderer-html:frame", () => arrange(shelf));
+  const hooks = pluginHooks.get(layers) ?? engine.hooks;
+  hooks.hook("renderer-html:frame", () => arrange(shelf));
   /** The looks whose slot left the page with its viewport. */
   const lost = (): Drawn[] => shelf.looks.filter((one) => !one.el.parentElement?.parentElement);
   // At the end of the first frame, before the browser paints it, the layers are in the page and the
   // renderer has registered its own viewport hooks: the ones below run after them. This layer goes
   // under the layers of order 0 of the game.
-  const ready = engine.hooks.hook("renderer-html:frame", () => {
+  const ready = hooks.hook("renderer-html:frame", () => {
     ready();
+    const back = (): void => lost().forEach((one) => one.show());
+    back();
     layer?.element.parentElement?.prepend(layer.element);
-    engine.hooks.hook("viewport:remove", () => lost().forEach((one) => one.html.follow(null)));
-    engine.hooks.hook("viewport:add", () => lost().forEach((one) => one.show()));
+    hooks.hook("viewport:remove", () => lost().forEach((one) => one.html.follow(null)));
+    hooks.hook("viewport:add", back);
   });
   return shelf;
 }
@@ -111,7 +114,7 @@ function useLook<L extends VisualStyle>(
   // One pixel, which `paint` stretches: the browser rounds a `width` to its grid before the zoom.
   el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
   let now = look;
-  let pooled = scope?.state === "dormant";
+  let pooled = false;
 
   const reveal = (): void => html.setVisible(now.visible !== false && !pooled);
   const write = (): void => {
