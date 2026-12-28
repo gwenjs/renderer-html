@@ -6,6 +6,8 @@ import { defineActor, defineActorPool, definePrefab, useActor, useActorPool, use
 import { defineScene, onEnter, useScenes } from "#gwen/scene";
 import { getCurrentScope } from "@gwenjs/kit";
 import { hotReplaceActor, startScenes } from "@gwenjs/core/testing";
+import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
+import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { useBox } from "../src/visual.js";
 import { useHTML } from "../src/composables/use-html.js";
@@ -227,6 +229,25 @@ describe("the life of a box", () => {
       engine.inject("viewportManager").remove("main");
       engine.inject("viewportManager").set("main", FULL);
     });
+    await session.handle.advance(2, STEP);
+    expect(shown(session)).toEqual(["#100"]);
+  });
+
+  it("made in engine:init between the render host and the renderer, it survives a viewport that comes back", async () => {
+    const session = await openSession({}, false);
+    const { engine } = session.handle;
+    await engine.use(RenderHostPlugin({ container: session.container }));
+    await engine.use(ScreenPlugin({ sizeProvider: MockSizeProvider({ width: 800, height: 600 }) }));
+    const Early = defineActor(() => void useBox({ ...SIZE, color: "#100" }));
+    await engine.use(Early.plugin);
+    engine.hooks.hook("engine:init", () => {
+      engine.run(() => withCleanup(() => useActor(Early).spawn({ at: [0, 0] })));
+    });
+    await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
+    await session.handle.advance(2, STEP);
+    expect(shown(session)).toEqual(["#100"]);
+    engine.inject("viewportManager").remove("main");
+    engine.inject("viewportManager").set("main", FULL);
     await session.handle.advance(2, STEP);
     expect(shown(session)).toEqual(["#100"]);
   });
