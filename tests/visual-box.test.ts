@@ -5,6 +5,7 @@ import { defineComponent, Types, withCleanup } from "#gwen/core";
 import { defineActor, defineActorPool, definePrefab, useActor, useActorPool, useEntityId } from "#gwen/actor";
 import { defineScene, onEnter, useScenes } from "#gwen/scene";
 import { getCurrentScope } from "@gwenjs/kit";
+import { hotReplaceActor } from "@gwenjs/core/hmr";
 import { startScenes } from "@gwenjs/core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { useBox } from "../src/visual.js";
@@ -261,7 +262,7 @@ async function level(above: { overlay: "modal" } | Record<never, never>) {
   const session = await openSession({}, true, undefined, { scenes: true });
   await session.handle.advance(1, STEP);
   const Tag = defineComponent({ name: "Tag", schema: { on: Types.bool } });
-  const Shot = defineActor(definePrefab([Tag]), () => {
+  const Shot = defineActor("Shot", definePrefab([Tag]), () => {
     useBox({ ...SIZE, color: "#100" });
   });
   const Shots = defineActorPool(Shot, { size: 1 });
@@ -283,7 +284,7 @@ async function level(above: { overlay: "modal" } | Record<never, never>) {
   const { pool, shot } = held;
   if (pool === undefined || shot === undefined) throw new Error("Level did not run");
   const nav = session.handle.engine.run(() => useScenes());
-  return { session, nav, pool, shot, after: async () => (await session.handle.advance(2, STEP), shown(session)) };
+  return { session, nav, pool, shot, Shot, after: async () => (await session.handle.advance(2, STEP), shown(session)) };
 }
 
 describe("a box whose actor does not run", () => {
@@ -335,6 +336,17 @@ describe("a box whose actor does not run", () => {
     await after();
     await nav.push("Above");
     expect(await after()).toEqual([]);
+  });
+
+  it("is not drawn when its code is replaced in dev while the actor waits in its pool", async () => {
+    const { pool, shot, Shot, after } = await level({});
+    pool.release(shot);
+    expect(await after()).toEqual([]);
+    const Next = defineActor("Shot", definePrefab([]), () => void useBox({ ...SIZE, color: "#200" }));
+    expect(await hotReplaceActor(Shot, Next)).toMatchObject({ status: "applied", count: 1 });
+    expect(await after()).toEqual([]);
+    pool.acquire();
+    expect(await after()).toEqual(["#200"]);
   });
 
   it("is not drawn while its scene sleeps, and is drawn when the scene wakes", async () => {
