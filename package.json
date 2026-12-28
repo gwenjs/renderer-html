@@ -31,6 +31,10 @@
     "./visual": {
       "types": "./dist/visual.d.ts",
       "import": "./dist/visual.js"
+    },
+    "./hud": {
+      "types": "./dist/hud.d.ts",
+      "import": "./dist/hud.js"
     }
   },
   "scripts": {

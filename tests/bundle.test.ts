@@ -39,6 +39,7 @@ describe("the bundle of a game", () => {
     ["@gwenjs/renderer-html", "useHTML"],
     ["@gwenjs/renderer-html/extension", "RENDERER_HTML_PLUGIN_NAME"],
     ["@gwenjs/renderer-html/visual", "useBox"],
+    ["@gwenjs/renderer-html/hud", "useHudText"],
   ])("an empty game that imports %s and does not use it is the empty game", async (entry, name) => {
     const imported = `import { ${name} } from "${entry}";\n${EMPTY_GAME}`;
     expect(await bundleOf(imported)).toBe(await bundleOf(EMPTY_GAME));
@@ -50,16 +51,14 @@ describe("the bundle of a game", () => {
     expect(await bundleOf(used)).toContain("useHTML");
   });
 
-  it("a game that runs the renderer without @gwenjs/renderer-html/visual holds no code of that entry", async () => {
-    const game = `import { HTMLRendererPlugin, useHTML } from "@gwenjs/renderer-html";
-console.log(HTMLRendererPlugin, useHTML);
-`;
-    const drawing = `import { useBox } from "@gwenjs/renderer-html/visual";
-console.log(useBox);
-${game}`;
-    // What only the entry writes: the name of its layer, the style of a box, the name in its errors.
-    const marks = ["gwen:visual", "transform-origin:0 0", "useBox"];
-    const [without, all] = [await bundleOf(game), await bundleOf(drawing)];
+  it.each([
+    // What only the entry writes: the name of its layer, its style, the name in its errors.
+    ["visual", "useBox", ["gwen:visual", "transform-origin:0 0", "useBox"]],
+    ["hud", "useHudText", ["gwen:hud", "data-gwen-hud", "useHudText"]],
+  ])("a game that runs the renderer without @gwenjs/renderer-html/%s holds no code of that entry", async (entry, name, marks) => {
+    const game = `import { HTMLRendererPlugin, useHTML } from "@gwenjs/renderer-html";\nconsole.log(HTMLRendererPlugin, useHTML);\n`;
+    const showing = `import { ${name} } from "@gwenjs/renderer-html/${entry}";\nconsole.log(${name});\n${game}`;
+    const [without, all] = [await bundleOf(game), await bundleOf(showing)];
     expect(marks.map((mark) => [all.includes(mark), without.includes(mark)])).toEqual(marks.map(() => [true, false]));
   });
 });

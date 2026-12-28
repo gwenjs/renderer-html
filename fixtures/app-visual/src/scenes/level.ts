@@ -1,7 +1,7 @@
 import { useActor } from "#gwen/actor";
 import { defineScene, onEnter } from "#gwen/scene";
 import { Drawn } from "../actors/box.js";
-import { Coin } from "arcade-kit";
+import { Coin, score } from "arcade-kit";
 
 const RED = "#f00";
 const LIME = "#0f0";
@@ -10,6 +10,7 @@ const BLUE = "#00f";
 export const Level = defineScene("level", () => {
   const drawn = useActor(Drawn);
   const coins = useActor(Coin);
+  score();
   onEnter(() => {
     // The default anchor is the centre. This one has no transform: it is at (0, 0).
     drawn.spawn({ looks: [{ w: 40, h: 20, color: RED }] });
