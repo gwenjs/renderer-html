@@ -88,25 +88,43 @@ describe("useHudText", () => {
     expect([shown(one).left, shown(two).left]).toEqual([["score=1"], ["score=2"]]);
   });
 
-  it("comes back with a viewport that went away", async () => {
+  it("stays shown when a viewport goes away, the first one or the last one", async () => {
     const session = await openSession();
     const { hud } = await spawn(session, "score", "top-left", "1");
+    const viewports = session.handle.engine.inject("viewportManager");
+    viewports.set("map", { x: 0.5, y: 0, width: 0.5, height: 1 });
     await session.handle.advance(1, STEP);
     const layer = session.container.querySelector<HTMLElement>('[data-gwen-layer$="gwen:hud"]');
-    const viewports = session.handle.engine.inject("viewportManager");
-    viewports.remove("main");
-    expect(layer?.style.display).toBe("none");
-    hud.set("2");
-    viewports.set("main", { x: 0, y: 0, width: 1, height: 1 });
-    await session.handle.advance(1, STEP);
-    expect(layer?.style.display).toBe("");
-    expect(shown(session).left).toEqual(["score=2"]);
+    for (const [viewport, text] of [["main", "2"], ["map", "3"]] as const) {
+      viewports.remove(viewport);
+      hud.set(text);
+      await session.handle.advance(1, STEP);
+      expect(layer?.style.display).toBe("");
+      expect(shown(session).left).toEqual([`score=${text}`]);
+    }
   });
 
-  it("called with no owner, it throws and puts nothing in the page", async () => {
+  it("called with no owner, it throws under its own name and puts nothing in the page", async () => {
     const session = await openSession();
-    expect(() => session.handle.engine.run(() => useHudText("score", "top-left"))).toThrow(/onCleanup/);
-    expect(session.container.querySelector("[data-gwen-hud]")).toBeNull();
+    const call = () => session.handle.engine.run(() => useHudText("score", "top-left"));
+    expect(call).toThrow(
+      expect.objectContaining({ code: "CORE:OUTSIDE_CLEANUP_CONTEXT", composable: "useHudText" }),
+    );
+    expect(session.container.querySelector("[data-gwen-layer$='gwen:hud']")).toBeNull();
+  });
+
+  it("each text counts for one node in the stats of the renderer, until it goes away", async () => {
+    const session = await openSession();
+    const { engine } = session.handle;
+    const nodes = async () => {
+      await session.handle.advance(1, STEP);
+      return engine.inject("layerManager").getStats().renderers["renderer:html"]?.layers["gwen:hud"]?.domNodes;
+    };
+    const { despawn } = await spawn(session, "score", "top-left", "1");
+    await spawn(session, "score", "top-right", "2");
+    expect(await nodes()).toBe(2);
+    despawn();
+    expect(await nodes()).toBe(1);
   });
 
   it("the layer is above the ones of the boxes and takes no click, and an extension is told", async () => {

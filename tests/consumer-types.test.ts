@@ -13,8 +13,8 @@ export function read(service: GwenProvides["renderer:html"]): void {
 }
 `;
 
-/** The diagnostics of a consumer file compiled in a program whose only package root is dist/index.d.ts. */
-function consumerDiagnostics(): string[] {
+/** The diagnostics of a consumer file compiled in a program whose only package root is dist/<entry>.d.ts. */
+function consumerDiagnostics(entry: string): string[] {
   const cache = path.join(root, "node_modules/.cache");
   mkdirSync(cache, { recursive: true });
   const dir = mkdtempSync(path.join(cache, "consumer-types-"));
@@ -22,7 +22,7 @@ function consumerDiagnostics(): string[] {
     const file = path.join(dir, "consumer.ts");
     writeFileSync(file, SAMPLE);
     const program = ts.createProgram({
-      rootNames: [file, path.join(root, "dist/index.d.ts")],
+      rootNames: [file, path.join(root, `dist/${entry}.d.ts`)],
       options: {
         target: ts.ScriptTarget.ES2022,
         module: ts.ModuleKind.ESNext,
@@ -96,7 +96,7 @@ describe("renderer-html declarations for a consumer", () => {
     expect(text).toMatch(/make: \(\) => .*RendererHtmlModuleOptions/);
   });
 
-  it("type renderer:html from the built dist/index.d.ts alone", () => {
-    expect(consumerDiagnostics()).toEqual([]);
+  it.each(["index", "visual", "hud"])("type renderer:html from the built dist/%s.d.ts alone", (entry) => {
+    expect(consumerDiagnostics(entry)).toEqual([]);
   });
 });
