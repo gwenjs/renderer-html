@@ -128,10 +128,9 @@ Template layers are created by `instantiateTemplates(viewportId, region)`:
 2. `viewportId` is injected automatically into the layer definition.
 3. The layer element is appended to the root container.
 4. An initial `applyTransform(0, 0, 1, ...)` positions the layer before the first frame.
-5. The layer is registered in both `htmlLayers` (service registry) and `_templateLayers`
-   (for cleanup tracking).
+5. The layer is registered in `htmlLayers` (service registry).
 
-Template layer names are grouped by viewport in `_templateLayersByViewport` so that
+Template layers are grouped by viewport in `_templateLayersByViewport` so that
 `destroyTemplateLayers(viewportId)` can clean up exactly the layers created for that viewport.
 
 ## Logging

@@ -196,10 +196,8 @@ export const HTMLRenderer = defineRendererService<
   let _container: HTMLElement | undefined;
   /** First viewport ID seen by any service method — used as global fallback for layers with no explicit binding. */
   let _firstViewportId: string | undefined;
-  /** Layers created from templates, keyed by layer name. */
-  const _templateLayers = new Map<string, HTMLLayer>();
-  /** Template layer names grouped by the viewport ID that created them. */
-  const _templateLayersByViewport = new Map<string, string[]>();
+  /** The template layers, grouped by the viewport ID that created them. */
+  const _templateLayersByViewport = new Map<string, readonly HtmlLayerView[]>();
 
   /**
    * Resolve which viewport a layer is bound to using the three-level priority chain:
@@ -239,6 +237,19 @@ export const HTMLRenderer = defineRendererService<
     }
   }
 
+  /** Add the layer `name` to the running renderer and put its element in the page. */
+  function addLayer(name: string, def: HTMLLayerDef): HTMLLayer {
+    const layer = new HTMLLayer(name, def, opts.log);
+    // Mirror the styling LayerManager applies to static layers:
+    // z-index from order and pointer-events none on screen layers.
+    layer.element.style.zIndex = String(def.order);
+    if (def.coordinate !== "world") layer.element.style.pointerEvents = "none";
+    _container?.appendChild(layer.element);
+    htmlLayers.set(name, layer);
+    layerRegistry[name] = def;
+    return layer;
+  }
+
   return {
     name: "renderer:html",
     layers: layerRegistry,
@@ -249,7 +260,6 @@ export const HTMLRenderer = defineRendererService<
     unmount: () => {
       for (const layer of htmlLayers.values()) layer.element.remove();
       htmlLayers.clear();
-      _templateLayers.clear();
       _templateLayersByViewport.clear();
       _container = undefined;
     },
@@ -328,46 +338,28 @@ export const HTMLRenderer = defineRendererService<
       instantiateTemplates(viewportId: string, region: ViewportRegion): readonly HtmlLayerView[] {
         if (!opts.layerTemplates) return [];
         if (_templateLayersByViewport.has(viewportId)) return []; // already instantiated for this viewport
-        const names: string[] = [];
         const views: HtmlLayerView[] = [];
         for (const [pattern, def] of Object.entries(opts.layerTemplates)) {
           const name = pattern.replace("{id}", viewportId);
-          const layerDef: HTMLLayerDef = { ...def, viewportId };
-          const layer = new HTMLLayer(name, layerDef, opts.log);
-          // Mirror the styling LayerManager applies to static layers:
-          // z-index from order and pointer-events none on screen layers.
-          layer.element.style.zIndex = String(layerDef.order);
-          if (layerDef.coordinate !== "world") {
-            layer.element.style.pointerEvents = "none";
-          }
-          if (_container) _container.appendChild(layer.element);
-          htmlLayers.set(name, layer);
-          layerRegistry[name] = layerDef;
-          _templateLayers.set(name, layer);
-          names.push(name);
+          const layer = addLayer(name, { ...def, viewportId });
           views.push(layer.view);
           opts.log?.debug("template layer instantiated", { name, viewportId });
           // Apply an initial clip (camera at origin, zoom 1) so the layer is
           // positioned correctly before the first engine:render frame.
           layer.applyTransform(0, 0, 1, containerW, containerH, region);
         }
-        _templateLayersByViewport.set(viewportId, names);
+        _templateLayersByViewport.set(viewportId, views);
         return views;
       },
 
       destroyTemplateLayers(viewportId: string): readonly string[] {
-        const names = _templateLayersByViewport.get(viewportId) ?? [];
         const removed: string[] = [];
-        for (const name of names) {
-          const layer = _templateLayers.get(name);
-          if (layer) {
-            layer.element.remove();
-            htmlLayers.delete(name);
-            delete layerRegistry[name];
-            _templateLayers.delete(name);
-            removed.push(name);
-            opts.log?.debug("template layer destroyed", { name, viewportId });
-          }
+        for (const { name, element } of _templateLayersByViewport.get(viewportId) ?? []) {
+          element.remove();
+          htmlLayers.delete(name);
+          delete layerRegistry[name];
+          removed.push(name);
+          opts.log?.debug("template layer destroyed", { name, viewportId });
         }
         _templateLayersByViewport.delete(viewportId);
         return removed;
