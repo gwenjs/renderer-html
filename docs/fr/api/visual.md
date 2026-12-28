@@ -34,6 +34,19 @@ Appelez-la dans la factory d'un acteur. Un acteur peut avoir plusieurs boîtes. 
 - La boîte bouge, tourne et change d'échelle avec la pose dessinée de son acteur. Un acteur sans transform est en `(0, 0)` : le centre de l'écran quand il n'y a pas de caméra.
 - Rien n'est dessiné tant que l'acteur attend dans son pool ou que sa scène dort. Sous une scène modale, la boîte reste dessinée. Elle disparaît avec son acteur.
 
+## Dans un kit
+
+Un paquet qui dessine importe `useBox` depuis `#gwen/visual` et ne nomme aucun renderer. Le build le relie à celui-ci dès que le jeu liste son module : il n'y a rien à régler. Quand un autre module listé dessine aussi `#gwen/visual`, le jeu choisit :
+
+```ts
+export default defineConfig({
+  modules: [rendererHtml(), rendererThree()],
+  contracts: { visual: '@gwenjs/renderer-html' },
+})
+```
+
+`useImage` et `preloadImage` ne sont pas encore dans ce renderer : un fichier qui les importe ne se construit pas avec lui.
+
 ## Le layer
 
 Le renderer crée un layer monde, `gwen:visual`, à la première boîte. Son ordre est 0, et il est sous les layers d'ordre 0 que vous déclarez. Un layer d'ordre négatif est derrière les boîtes. Les boîtes ne reçoivent aucun clic.

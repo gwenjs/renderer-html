@@ -30,6 +30,8 @@ export default defineGwenModule<RendererHtmlModuleOptions>({
     name: "@gwenjs/renderer-html",
     configKey: "rendererHtml",
   },
+  // A package that imports `#gwen/visual` draws with this renderer. Data only: the build reads it.
+  implements: { visual: "@gwenjs/renderer-html/visual" },
   validate: validateRendererHtmlOptions,
   // A declaration, not a bare name: a bare name would turn the feature on in every build.
   features: [

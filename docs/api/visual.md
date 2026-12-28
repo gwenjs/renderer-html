@@ -34,6 +34,19 @@ Call it in the factory of an actor. One actor can have several boxes. `set` chan
 - The box moves, turns and scales with the drawn pose of its actor. An actor with no transform is at `(0, 0)`: the centre of the screen when there is no camera.
 - Nothing is drawn while the actor waits in its pool or its scene sleeps. Under a modal scene it stays drawn. The box goes away with its actor.
 
+## In a kit
+
+A package that draws imports `useBox` from `#gwen/visual` and names no renderer. The build links it to this one as soon as the game lists its module: there is nothing to set. When another listed module draws `#gwen/visual` too, the game chooses:
+
+```ts
+export default defineConfig({
+  modules: [rendererHtml(), rendererThree()],
+  contracts: { visual: '@gwenjs/renderer-html' },
+})
+```
+
+`useImage` and `preloadImage` are not in this renderer yet: a file that imports them does not build with it.
+
 ## The layer
 
 The renderer makes one world layer, `gwen:visual`, at the first box. Its order is 0, and it is under the layers of order 0 that you declare. A layer with a negative order is behind the boxes. The boxes take no click.
