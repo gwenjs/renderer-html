@@ -8,7 +8,7 @@ Un plugin de jeu peut ajouter un comportement à `@gwenjs/renderer-html` sans to
 |---|---|
 | `renderer-html:extension` | Le service qu'une extension lit dans `setup` : `layer(name)`, `layerNames()`, `allocateHandle(layer, slot)`, `contentAdapters`. |
 | `renderer-html:frame` | Hook émis une fois par rendu, après le flush et les transformations de caméra. Charge : `HtmlFrame` (`frameCount`). |
-| `renderer-html:layer-added`, `renderer-html:layer-removed` | Hooks émis quand un layer de gabarit apparaît ou disparaît. |
+| `renderer-html:layer-added`, `renderer-html:layer-removed` | Hooks émis quand un layer de gabarit apparaît ou disparaît. Le premier est émis aussi pour le layer de [`useBox()`](/fr/api/visual). |
 | `contentAdapters` | Un registre de `HtmlContentAdapter` : rend un contenu qui n'est ni une chaîne ni un élément (un arbre JSX, par exemple). |
 
 La version de l'entrée est `RENDERER_HTML_EXTENSION_API` : `{ major: 1, minor: 0 }`. Une extension l'écrit en littéraux, pour que le numéro pour lequel elle a été construite soit figé dans son propre build.

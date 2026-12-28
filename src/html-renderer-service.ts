@@ -93,6 +93,13 @@ export interface HTMLRendererOptions {
   log?: IGwenLogger;
 }
 
+/**
+ * How `./visual` adds its layer to a renderer, by the `layers` record of its service. Not a member
+ * of the service: one written by hand against the public type still fits.
+ * @internal
+ */
+export const layerAdders = new WeakMap<object, (name: string, def: HTMLLayerDef) => HTMLLayer>();
+
 export const HTMLRenderer = defineRendererService<
   HTMLRendererOptions,
   {
@@ -249,6 +256,7 @@ export const HTMLRenderer = defineRendererService<
     layerRegistry[name] = def;
     return layer;
   }
+  layerAdders.set(layerRegistry, addLayer);
 
   return {
     name: "renderer:html",
