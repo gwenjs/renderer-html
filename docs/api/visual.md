@@ -53,7 +53,7 @@ export default defineConfig({
 
 ## The layer
 
-The renderer makes one world layer, `gwen:visual`, at the first box. Its order is 0, and it is under the layers of order 0 that you declare. A layer with a negative order is behind the boxes. The boxes take no click.
+The renderer makes one world layer, `gwen:visual`, at the first box. Its order is 1, and it is under the layers of order 1 that you declare. A layer of order 0 or less is behind the boxes, like the scene of a canvas renderer at order 0, its default. The boxes take no click.
 
 With several viewports, the boxes are in one of them: the `viewportId` of the [options](/api/options), else the first one.
 

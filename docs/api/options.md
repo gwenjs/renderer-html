@@ -16,7 +16,7 @@ interface HTMLRendererPluginOptions {
 
 ## layers
 
-**Required.** At least one layer must be declared.
+With no `layers`, the renderer has one: `main`, at order 1. So it starts beside a canvas renderer such as `@gwenjs/renderer-three`, whose scene is at order 0 by default, and the HTML is over the scene. When you give `layers`, declare at least one.
 
 Each entry is an `HTMLLayerDef` — a `LayerDef` with an optional `viewportId` field
 that binds the layer to a specific viewport.

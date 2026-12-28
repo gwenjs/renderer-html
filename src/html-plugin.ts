@@ -63,7 +63,8 @@ declare const __GWEN_HTML_FREEZE_COVERED__: boolean | undefined;
 const FREEZE =
   typeof __GWEN_HTML_FREEZE_COVERED__ !== "undefined" ? __GWEN_HTML_FREEZE_COVERED__ : true;
 
-const DEFAULTS: HTMLRendererPluginOptions = { layers: { main: { order: 0 } } };
+/** Over the scene of a canvas renderer, at order 0 by default: a canvas layer cannot share its order. */
+const DEFAULTS: HTMLRendererPluginOptions = { layers: { main: { order: 1 } } };
 
 export const HTMLRendererPlugin = definePlugin(
   {
