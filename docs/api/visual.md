@@ -36,16 +36,20 @@ Call it in the factory of an actor. One actor can have several boxes. `set` chan
 
 ## In a kit
 
-A package that draws imports `useBox` from `#gwen/visual` and names no renderer. The build links it to this one as soon as the game lists its module: there is nothing to set. When another listed module draws `#gwen/visual` too, the game chooses:
+A package that draws imports `useBox` from `#gwen/visual` and names no renderer. The build links it to this one as soon as the game lists its module: there is nothing to set. When another listed module implements `#gwen/visual` too, the game must choose. Without a choice its config is refused, even when nothing imports the entry:
 
 ```ts
+import { defineConfig } from '@gwenjs/app'
+import rendererHtml from '@gwenjs/renderer-html/module'
+import otherRenderer from '@my-scope/other-renderer/module'
+
 export default defineConfig({
-  modules: [rendererHtml(), rendererThree()],
+  modules: [rendererHtml(), otherRenderer()],
   contracts: { visual: '@gwenjs/renderer-html' },
 })
 ```
 
-`useImage` and `preloadImage` are not in this renderer yet: a file that imports them does not build with it.
+`useImage` and `preloadImage` are not in this renderer yet: a game does not build when one of its files, or of its packages, imports them.
 
 ## The layer
 
