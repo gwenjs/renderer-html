@@ -7,7 +7,7 @@
  */
 
 import { onDisable, onEnable, useEntityId } from "#gwen/actor";
-import { onCleanup, useEngine } from "#gwen/core";
+import { isEntityDormant, onCleanup, useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import type { BoxLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
@@ -61,17 +61,22 @@ function shelfOf(engine: Engine): Shelf {
   hooks.hook("renderer-html:frame", () => arrange(shelf));
   /** The looks whose slot left the page with its viewport. */
   const lost = (): Drawn[] => shelf.looks.filter((one) => !one.el.parentElement?.parentElement);
-  // At the end of the first frame, before the browser paints it, the layers are in the page and the
-  // renderer has registered its own viewport hooks: the ones below run after them. This layer goes
-  // under the layers of order 0 of the game.
-  const ready = hooks.hook("renderer-html:frame", () => {
-    ready();
-    const back = (): void => lost().forEach((one) => one.show());
-    back();
+  const back = (): void => lost().forEach((one) => one.show());
+  // Under the layers of order 0 of the game, and viewport hooks that run after the renderer's.
+  const ready = (): void => {
     layer?.element.parentElement?.prepend(layer.element);
     hooks.hook("viewport:remove", () => lost().forEach((one) => one.html.follow(null)));
     hooks.hook("viewport:add", back);
-  });
+  };
+  if (layer?.element.parentElement) ready();
+  else {
+    // At the end of the first frame, not painted yet, the renderer has its hooks and its layers.
+    const stop = hooks.hook("renderer-html:frame", () => {
+      stop();
+      ready();
+      back();
+    });
+  }
   return shelf;
 }
 
@@ -114,7 +119,8 @@ function useLook<L extends VisualStyle>(
   // One pixel, which `paint` stretches: the browser rounds a `width` to its grid before the zoom.
   el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
   let now = look;
-  let pooled = scope?.state === "dormant";
+  // At the start only in dev, when the code of an actor that waits in its pool is replaced.
+  let pooled = scope?.state === "dormant" || isEntityDormant(engine, entity);
 
   const reveal = (): void => html.setVisible(now.visible !== false && !pooled);
   const write = (): void => {
