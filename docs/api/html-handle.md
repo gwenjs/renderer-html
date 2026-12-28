@@ -85,7 +85,7 @@ Only the translation is applied. Offset the content with CSS. A `syncWorldPositi
 
 The slot is hidden from the call of `follow` until the actor has its first pose. An actor spawned in the middle of a game is never drawn at (0, 0). `setVisible(false)` keeps it hidden after the first pose. `syncWorldPosition` gives a place at once, and the slot is shown there. An entity with no 2D transform node cannot get a pose: its slot is shown, not placed, from the first render. The same hiding applies when a handle that a pose placed follows a new actor with no pose yet. A place written by the game stays shown.
 
-While the simulation is held (a modal overlay, a scene change, `holdSimulation`), no pose is stored. A slot whose actor has no pose is then shown at the origin of its layer, not hidden for the whole hold. A reused handle is shown at its last place. When the hold ends, the slot is hidden until the pose, then it is shown at the place of its actor. To place it during the hold, call `syncWorldPosition`.
+While the simulation is held (a modal overlay, a scene change, `holdSimulation`), the slot of a new actor is hidden until its pose too. The pose comes on the next picture. The slot is then shown at the place of the actor until the hold ends, even if its transform moves. To move the slot during the hold, call `follow(null)`, then `syncWorldPosition`.
 
 ---
 
