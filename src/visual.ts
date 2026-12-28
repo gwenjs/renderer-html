@@ -114,7 +114,7 @@ function useLook<L extends VisualStyle>(
   // One pixel, which `paint` stretches: the browser rounds a `width` to its grid before the zoom.
   el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
   let now = look;
-  let pooled = false;
+  let pooled = scope?.state === "dormant";
 
   const reveal = (): void => html.setVisible(now.visible !== false && !pooled);
   const write = (): void => {
