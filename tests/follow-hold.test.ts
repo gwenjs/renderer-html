@@ -49,6 +49,20 @@ function expectNeverAway(seen: readonly string[], pose = POSE): void {
   expect(seen.at(-1)).toBe(pose);
 }
 
+/**
+ * Temporary, until gwen#2007 is in every gwen build: an actor made in a hold has its own place from the next picture,
+ * before that it kept the `old` look for the whole hold. Every look is one of the two, and never `old` after `place`.
+ */
+function expectOldThenPlace(seen: readonly string[], place = POSE, old = ORIGIN): void {
+  const first = seen.indexOf(place);
+  expect(seen).toEqual(seen.map((_, at) => (first === -1 || at < first ? old : place)));
+}
+
+/** Temporary (gwen#2007): the look at the release. Placed in the hold, it stays there; if not, it waits hidden. */
+function lookAtRelease(held: readonly string[], place = POSE): string {
+  return held.at(-1) === place ? place : HIDDEN;
+}
+
 /** A mounted element of a running game. It follows nothing yet. */
 async function openGame(physicsHz = 60, layer = "hud") {
   const session = await openSession({}, true, physicsHz);
@@ -123,7 +137,7 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
       );
       await session.handle.advance(3, DT);
       expect((await engine.run(() => useScenes()).push("Pause")).ok).toBe(true);
-      expect(await pictures(session, 3)).toEqual([ORIGIN, ORIGIN, ORIGIN]);
+      expectOldThenPlace(await pictures(session, 3));
       expect((await engine.run(() => useScenes()).back()).ok).toBe(true);
       // The page can be painted here, before the next render.
       expectNeverAway([look(session), ...(await pictures(session, 6, SHORT))]);
@@ -176,10 +190,12 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
     const change = engine.run(() => useScenes()).replace("Next");
     await entered;
     expect(engine.time.simulationHoldReasons).toEqual(["navigation"]);
-    expect([look(session), ...(await pictures(session, 3))]).toEqual([ORIGIN, ORIGIN, ORIGIN, ORIGIN]);
+    expect(look(session)).toBe(ORIGIN);
+    const held = await pictures(session, 3);
+    expectOldThenPlace(held);
     load();
     expect((await change).ok).toBe(true);
-    expect(atRelease).toBe(HIDDEN);
+    expect(atRelease).toBe(lookAtRelease(held));
     expectNeverAway([look(session), ...(await pictures(session, 6, SHORT))]);
   });
 
@@ -188,9 +204,10 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
     const release = time.holdSimulation();
     followNew(session, html);
     expect(look(session)).toBe(ORIGIN);
-    expect(await pictures(session, 3)).toEqual([ORIGIN, ORIGIN, ORIGIN]);
+    const held = await pictures(session, 3);
+    expectOldThenPlace(held);
     release();
-    expect(look(session)).toBe(HIDDEN);
+    expect(look(session)).toBe(lookAtRelease(held));
     expectNeverAway(await pictures(session, 6, SHORT));
   });
 
@@ -200,9 +217,10 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
     expect(look(session)).toBe(HIDDEN);
     const release = time.holdSimulation();
     expect(look(session)).toBe(ORIGIN);
-    expect(await pictures(session, 2)).toEqual([ORIGIN, ORIGIN]);
+    const held = await pictures(session, 2);
+    expectOldThenPlace(held);
     release();
-    expect(look(session)).toBe(HIDDEN);
+    expect(look(session)).toBe(lookAtRelease(held));
     expectNeverAway(await pictures(session, 6, SHORT));
   });
 
@@ -210,9 +228,10 @@ describe.each([60, 0])("physicsHz %i", (physicsHz) => {
     const { session, html, time } = await openGame(physicsHz);
     const release = time.holdSimulation();
     followNew(session, html);
-    expect(await pictures(session, 1)).toEqual([ORIGIN]);
-    // The pass that releases began held: it commits nothing, its picture has no pose.
-    expect(await inUpdate(session, release)).toBe(HIDDEN);
+    const held = await pictures(session, 1);
+    expectOldThenPlace(held);
+    // The pass that releases began held: it commits nothing, its picture has no new pose.
+    expect(await inUpdate(session, release)).toBe(lookAtRelease(held));
     expectNeverAway(await pictures(session, 3));
   });
 
@@ -288,7 +307,8 @@ describe("in a hold", () => {
     expect((await pictures(session, 3)).at(-1)).toBe(POSE);
     const release = time.holdSimulation();
     followNew(session, html, 70, 80);
-    expect([look(session), ...(await pictures(session, 2))]).toEqual([POSE, POSE, POSE]);
+    expect(look(session)).toBe(POSE);
+    expectOldThenPlace(await pictures(session, 2), "translate(70px, 80px)", POSE);
     release();
     expectNeverAway([look(session), ...(await pictures(session, 3))], "translate(70px, 80px)");
   });
@@ -348,9 +368,10 @@ describe("in a hold", () => {
     followNew(session, html);
     const release = time.holdSimulation();
     expect(look(session)).toBe(HIDDEN);
-    expect(await pictures(session, 1)).toEqual([ORIGIN]);
+    const held = await pictures(session, 1);
+    expectOldThenPlace(held);
     release();
-    expect(look(session)).toBe(HIDDEN);
+    expect(look(session)).toBe(lookAtRelease(held));
   });
 
   it("two engines: the hold of one does not show the element of the other", async () => {
@@ -390,9 +411,11 @@ describe("in a hold", () => {
     followNew(session, html);
     release();
     expect(engine.time.simulationPaused).toBe(true);
-    expect([look(session), ...(await pictures(session, 2))]).toEqual([ORIGIN, ORIGIN, ORIGIN]);
+    expect(look(session)).toBe(ORIGIN);
+    const held = await pictures(session, 2);
+    expectOldThenPlace(held);
     last();
-    expect(look(session)).toBe(HIDDEN);
+    expect(look(session)).toBe(lookAtRelease(held));
   });
 
   it("two handles on one slot: a place the game wrote through one stays shown at the release", async () => {
@@ -413,9 +436,11 @@ describe("in a hold", () => {
     const release = time.holdSimulation();
     followNew(session, html);
     followNew(session, html, 70, 80);
-    expect([look(session), ...(await pictures(session, 2))]).toEqual([ORIGIN, ORIGIN, ORIGIN]);
+    expect(look(session)).toBe(ORIGIN);
+    const held = await pictures(session, 2);
+    expectOldThenPlace(held, "translate(70px, 80px)");
     release();
-    expect(look(session)).toBe(HIDDEN);
+    expect(look(session)).toBe(lookAtRelease(held, "translate(70px, 80px)"));
     expectNeverAway(await pictures(session, 3), "translate(70px, 80px)");
   });
 
