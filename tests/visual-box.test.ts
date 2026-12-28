@@ -1,6 +1,6 @@
 // `./visual`: `useBox`, the box of `#gwen/visual` (#62). What Chromium paints is in tests/e2e/visual.pw.ts.
 // Real engine and real WASM, real render host, real plugin, real pools and scenes (happy-dom).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { defineComponent, Types, withCleanup } from "#gwen/core";
 import { defineActor, defineActorPool, definePrefab, useActor, useActorPool, useEntityId } from "#gwen/actor";
 import { defineScene, onEnter, useScenes } from "#gwen/scene";
@@ -113,13 +113,13 @@ describe("the order of the boxes", () => {
   });
 });
 
-/** A session, and how many writes the renderer said it lost: made in a layer whose viewport is gone. */
+/** A session, what the renderer said, and how many writes it said it lost: made in a layer whose viewport is gone. */
 async function logging() {
   const logged: string[] = [];
   const session = await openSession({}, true, undefined, {
     logger: { providers: [{ handle: ({ message }) => void logged.push(message) }], minLevel: "warn" },
   });
-  return { session, lost: () => logged.filter((message) => message.includes("suspended layer")).length };
+  return { session, said: () => logged, lost: () => logged.filter((message) => message.includes("suspended layer")).length };
 }
 
 describe("the life of a box", () => {
@@ -296,6 +296,26 @@ describe("the life of a box", () => {
     await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
     engine.inject("viewportManager").set("main", FULL);
     expect(lost()).toBe(0);
+  });
+
+  it("a file that arrives when its actor is gone writes nothing, so nothing is said", async () => {
+    // The page of the unit tests has no decoder: the file arrives when the test says it.
+    let arrive = (): void => {};
+    const file = new Promise<void>((done) => (arrive = done));
+    const decode = vi.spyOn(HTMLImageElement.prototype, "decode").mockReturnValue(file);
+    try {
+      const { session, said } = await logging();
+      const { despawn } = await spawn(session, () => useImage({ image: { ...FILE, url: "/hero.png" } }));
+      await session.handle.advance(2, STEP);
+      despawn();
+      await session.handle.advance(2, STEP);
+      const before = [...said()];
+      arrive();
+      await session.handle.advance(2, STEP);
+      expect(said()).toEqual(before);
+    } finally {
+      decode.mockRestore();
+    }
   });
 
   it("outside the factory of an actor, the error names the function", async () => {
