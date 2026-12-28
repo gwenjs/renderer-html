@@ -23,6 +23,7 @@ export default defineConfig({
         module: resolve(__dirname, 'src/module.ts'),
         extension: resolve(__dirname, 'src/extension.ts'),
         visual: resolve(__dirname, 'src/visual.ts'),
+        hud: resolve(__dirname, 'src/hud.ts'),
       },
       formats: ['es'],
     },

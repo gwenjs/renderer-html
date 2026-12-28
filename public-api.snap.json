@@ -47,5 +47,13 @@
       "VisualHandle",
       "VisualStyle"
     ]
+  },
+  "./hud": {
+    "values": [
+      "useHudText"
+    ],
+    "types": [
+      "HudEntry"
+    ]
   }
 }
