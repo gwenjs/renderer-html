@@ -49,4 +49,17 @@ describe("the bundle of a game", () => {
     const used = `import { useHTML } from "@gwenjs/renderer-html";\nconsole.log(useHTML);\n`;
     expect(await bundleOf(used)).toContain("useHTML");
   });
+
+  it("a game that runs the renderer without @gwenjs/renderer-html/visual holds no code of that entry", async () => {
+    const game = `import { HTMLRendererPlugin, useHTML } from "@gwenjs/renderer-html";
+console.log(HTMLRendererPlugin, useHTML);
+`;
+    const drawing = `import { useBox } from "@gwenjs/renderer-html/visual";
+console.log(useBox);
+${game}`;
+    // What only the entry writes: the name of its layer, the style of a box, the name in its errors.
+    const marks = ["gwen:visual", "transform-origin:0 0", "useBox"];
+    const [without, all] = [await bundleOf(game), await bundleOf(drawing)];
+    expect(marks.map((mark) => [all.includes(mark), without.includes(mark)])).toEqual(marks.map(() => [true, false]));
+  });
 });
