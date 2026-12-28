@@ -50,6 +50,13 @@ export async function openSession(
   return session;
 }
 
+/** The layers of the page from the back to the front: by `z-index`, then by place in the page. */
+export function painted({ container }: Session): string[] {
+  return [...container.querySelectorAll<HTMLElement>("[data-gwen-layer]")]
+    .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
+    .map((el) => el.dataset.gwenLayer?.replace("renderer:html:", "") ?? "");
+}
+
 /** Dispose every engine and remove every container the test opened. */
 export async function closeSessions(): Promise<void> {
   const sessions = open.splice(0).reverse();

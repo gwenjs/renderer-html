@@ -8,7 +8,7 @@ import { defineSystem } from "#gwen/system";
 import { startScenes } from "@gwenjs/core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { useHudText } from "../src/hud.js";
-import { closeSessions, openSession } from "./support/host.js";
+import { closeSessions, openSession, painted } from "./support/host.js";
 import type { Session } from "./support/host.js";
 
 afterEach(closeSessions);
@@ -139,13 +139,6 @@ describe("useHudText", () => {
     expect(told).toEqual(["gwen:hud"]);
   });
 });
-
-/** The layers of the page from the back to the front: by `z-index`, then by place in the page. */
-function painted({ container }: Session): string[] {
-  return [...container.querySelectorAll<HTMLElement>("[data-gwen-layer]")]
-    .sort((a, b) => Number(a.style.zIndex) - Number(b.style.zIndex))
-    .map((el) => el.dataset.gwenLayer?.replace("renderer:html:", "") ?? "");
-}
 
 describe("the layer of the texts", () => {
   it("is behind a layer of a higher order, and in front of one declared at the same order", async () => {

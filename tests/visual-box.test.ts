@@ -13,7 +13,7 @@ import { useBox } from "../src/visual.js";
 import { useHTML } from "../src/composables/use-html.js";
 import { RENDERER_HTML_PLUGIN_NAME } from "../src/extension.js";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
-import { closeSessions, LAYERS, openSession } from "./support/host.js";
+import { closeSessions, LAYERS, openSession, painted } from "./support/host.js";
 import type { Session } from "./support/host.js";
 
 afterEach(closeSessions);
@@ -425,18 +425,16 @@ describe("a box whose actor does not run", () => {
 });
 
 describe("the layer of the boxes", () => {
-  it("belongs to the renderer: under the layers of order 0 of the game, and it takes no click", async () => {
-    const session = await openSession({ layers: { main: { order: 0 } } });
+  it("belongs to the renderer: over a layer of order 0 of the game, under one of order 1, and it takes no click", async () => {
+    const session = await openSession({ layers: { back: { order: 0 }, main: { order: 1 } } });
     await spawn(session, () => {
       useBox({ ...SIZE, color: "#100" });
       useHTML("main", "ui").mount("<b>ui</b>");
     });
     await session.handle.advance(2, STEP);
+    expect(painted(session)).toEqual(["back", "gwen:visual", "main"]);
     const layers = [...session.container.querySelectorAll<HTMLElement>("[data-gwen-layer]")];
-    expect(layers.map(({ dataset, style }) => [dataset.gwenLayer, style.zIndex, style.pointerEvents])).toEqual([
-      ["renderer:html:gwen:visual", "0", "none"],
-      ["renderer:html:main", "0", "none"],
-    ]);
+    expect(layers.map(({ style }) => style.pointerEvents)).toEqual(["none", "none", "none"]);
   });
 
   it("is made at the first box, and an extension is told", async () => {
