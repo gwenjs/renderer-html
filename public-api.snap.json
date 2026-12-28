@@ -39,11 +39,15 @@
   },
   "./visual": {
     "values": [
-      "useBox"
+      "preloadImage",
+      "useBox",
+      "useImage"
     ],
     "types": [
+      "AssetRef",
       "BoxLook",
       "HexColor",
+      "ImageLook",
       "VisualHandle",
       "VisualStyle"
     ]

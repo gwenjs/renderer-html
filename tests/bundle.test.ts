@@ -32,6 +32,8 @@ async function bundleOf(source: string): Promise<string> {
   return built.output.map((file) => (file.type === "chunk" ? file.code : file.fileName)).join("\n");
 }
 
+/** A game that uses `name` of `./visual`. */
+const drawing = (name: string) => `import { ${name} } from "@gwenjs/renderer-html/visual";\nconsole.log(${name});\n`;
 const EMPTY_GAME = 'console.log("empty game");\n';
 
 describe("the bundle of a game", () => {
@@ -39,6 +41,7 @@ describe("the bundle of a game", () => {
     ["@gwenjs/renderer-html", "useHTML"],
     ["@gwenjs/renderer-html/extension", "RENDERER_HTML_PLUGIN_NAME"],
     ["@gwenjs/renderer-html/visual", "useBox"],
+    ["@gwenjs/renderer-html/visual", "useImage"],
     ["@gwenjs/renderer-html/hud", "useHudText"],
   ])("an empty game that imports %s and does not use it is the empty game", async (entry, name) => {
     const imported = `import { ${name} } from "${entry}";\n${EMPTY_GAME}`;
@@ -49,6 +52,12 @@ describe("the bundle of a game", () => {
   it("a game that uses useHTML holds the code of the renderer", async () => {
     const used = `import { useHTML } from "@gwenjs/renderer-html";\nconsole.log(useHTML);\n`;
     expect(await bundleOf(used)).toContain("useHTML");
+  });
+
+  it("a game that draws boxes alone holds no code of the pictures", async () => {
+    const marks = ["feColorMatrix", "toDataURL", "is not drawn"];
+    const [box, image] = [await bundleOf(drawing("useBox")), await bundleOf(drawing("useImage"))];
+    expect(marks.map((mark) => [image.includes(mark), box.includes(mark)])).toEqual(marks.map(() => [true, false]));
   });
 
   it.each([

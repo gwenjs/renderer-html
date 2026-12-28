@@ -9,7 +9,8 @@ import { hotReplaceActor, startScenes } from "@gwenjs/core/testing";
 import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
 import type { EntityId } from "@gwenjs/schema";
-import { useBox } from "../src/visual.js";
+import { preloadImage, useBox, useImage } from "../src/visual.js";
+import type { HexColor } from "../src/visual.js";
 import { useHTML } from "../src/composables/use-html.js";
 import { RENDERER_HTML_PLUGIN_NAME } from "../src/extension.js";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
@@ -20,6 +21,7 @@ afterEach(closeSessions);
 
 const STEP = 1 / 60;
 const SIZE = { w: 10, h: 10 } as const;
+const FILE = { kind: "image", key: "file", url: "data:image/png;base64," } as const;
 const FULL = { x: 0, y: 0, width: 1, height: 1 };
 type Box = ReturnType<typeof useBox>;
 
@@ -296,9 +298,27 @@ describe("the life of a box", () => {
     expect(lost()).toBe(0);
   });
 
-  it("outside the factory of an actor, the error names useBox", async () => {
+  it("outside the factory of an actor, the error names the function", async () => {
     const session = await openSession();
-    expect(() => session.handle.engine.run(() => useBox({ ...SIZE, color: "#100" }))).toThrow(/useBox/);
+    const { engine } = session.handle;
+    expect(() => engine.run(() => useBox({ ...SIZE, color: "#100" }))).toThrow(/useBox/);
+    expect(() => engine.run(() => useImage({ image: FILE }))).toThrow(/useImage/);
+    expect(() => preloadImage(FILE)).toThrow(/preloadImage/);
+  });
+
+  it("a colour that is not one throws in development, at the start and on a set, and changes nothing", async () => {
+    const session = await openSession();
+    const wrong: HexColor = "#12";
+    const invalid = expect.objectContaining({ code: "RENDERER:COLOR_INVALID" });
+    const { drawn } = await spawn(session, () => {
+      expect(() => useBox({ ...SIZE, color: wrong })).toThrow(invalid);
+      expect(() => useImage({ image: FILE, tint: wrong })).toThrow(invalid);
+      return { box: useBox({ ...SIZE, color: "#100" }), image: useImage({ image: FILE, order: 1 }) };
+    });
+    expect(() => drawn.box.set({ color: wrong })).toThrow(invalid);
+    expect(() => drawn.image.set({ tint: wrong })).toThrow(invalid);
+    await session.handle.advance(2, STEP);
+    expect(shown(session)).toEqual(["#100", ""]);
   });
 });
 
