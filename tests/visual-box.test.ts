@@ -5,8 +5,7 @@ import { defineComponent, Types, withCleanup } from "#gwen/core";
 import { defineActor, defineActorPool, definePrefab, useActor, useActorPool, useEntityId } from "#gwen/actor";
 import { defineScene, onEnter, useScenes } from "#gwen/scene";
 import { getCurrentScope } from "@gwenjs/kit";
-import { hotReplaceActor } from "@gwenjs/core/hmr";
-import { startScenes } from "@gwenjs/core/testing";
+import { hotReplaceActor, startScenes } from "@gwenjs/core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { useBox } from "../src/visual.js";
 import { useHTML } from "../src/composables/use-html.js";
@@ -220,6 +219,31 @@ describe("the life of a box", () => {
     expect(shown(session)).toEqual(["#100"]);
   });
 
+  it("a viewport that goes away and comes back while the engine starts shows the box", async () => {
+    const session = await openSession();
+    const { engine } = session.handle;
+    await spawn(session, () => useBox({ ...SIZE, color: "#100" }));
+    engine.hooks.hook("engine:init", () => {
+      engine.inject("viewportManager").remove("main");
+      engine.inject("viewportManager").set("main", FULL);
+    });
+    await session.handle.advance(2, STEP);
+    expect(shown(session)).toEqual(["#100"]);
+  });
+
+  it("made before its viewport goes away, it waits for it, and no write is lost", async () => {
+    const { session, lost } = await logging();
+    await session.handle.advance(1, STEP);
+    await spawn(session, () => useBox({ ...SIZE, color: "#100" }));
+    const viewports = session.handle.engine.inject("viewportManager");
+    viewports.remove("main");
+    await session.handle.advance(2, STEP);
+    expect(lost()).toBe(0);
+    viewports.set("main", FULL);
+    await session.handle.advance(2, STEP);
+    expect(shown(session)).toEqual(["#100"]);
+  });
+
   it("a renderer that is replaced lets go of its boxes, and the next one draws its own", async () => {
     const session = await openSession();
     const { engine } = session.handle;
@@ -329,6 +353,26 @@ describe("a box whose actor does not run", () => {
     expect(seen).toEqual([["#100"], [], ["#100"]]);
   });
 
+  it("is not drawn when its code is replaced in dev while the game pauses its scope", async () => {
+    const session = await openSession();
+    const { engine } = session.handle;
+    const scopes: ReturnType<typeof getCurrentScope>[] = [];
+    const paused = (color: "#100" | "#200") =>
+      defineActor("Paused", definePrefab([]), () => {
+        scopes.push(getCurrentScope());
+        useBox({ ...SIZE, color });
+      });
+    const Old = paused("#100");
+    await engine.use(Old.plugin);
+    engine.run(() => withCleanup(() => useActor(Old).spawn({ at: [0, 0] })));
+    scopes[0]?.pause();
+    expect(await hotReplaceActor(Old, paused("#200"))).toMatchObject({ count: 1 });
+    await session.handle.advance(2, STEP);
+    expect(shown(session)).toEqual([]);
+    scopes[1]?.resume();
+    expect(shown(session)).toEqual(["#200"]);
+  });
+
   it("released before the modal scene opens, it stays away", async () => {
     const { nav, pool, shot, after } = await level({ overlay: "modal" });
     expect(await after()).toEqual(["#100"]);
@@ -338,9 +382,10 @@ describe("a box whose actor does not run", () => {
     expect(await after()).toEqual([]);
   });
 
-  it("is not drawn when its code is replaced in dev while the actor waits in its pool", async () => {
-    const { pool, shot, Shot, after } = await level({});
+  it.each(["alone", "under a modal scene"])("is not drawn when its code is replaced in dev while the actor waits in its pool, %s", async (where) => {
+    const { nav, pool, shot, Shot, after } = await level({ overlay: "modal" });
     pool.release(shot);
+    if (where !== "alone") await nav.push("Above");
     expect(await after()).toEqual([]);
     const Next = defineActor("Shot", definePrefab([]), () => void useBox({ ...SIZE, color: "#200" }));
     expect(await hotReplaceActor(Shot, Next)).toMatchObject({ status: "applied", count: 1 });
