@@ -24,7 +24,7 @@ Call it in the factory of an actor. One actor can have several boxes. `set` chan
 | `w`, `h`  | required     | Size in world units. At camera zoom 1, one unit is one CSS pixel. |
 | `color`   | required     | `#rgb` or `#rrggbb`. |
 | `round`   | `false`      | Draws an ellipse in the box. |
-| `anchor`  | `[0.5, 0.5]` | The point of the box put on the actor, from 0 to 1. |
+| `anchor`  | `[0.5, 0.5]` | The point of the box put on the actor: `[0, 0]` is its top left corner, `[1, 1]` its bottom right one. Any other number is a point out of the box. |
 | `order`   | `0`          | Higher is in front. 0.5 is between 0 and 1. At the same order, the box made last is in front. |
 | `opacity` | `1`          | From 0 to 1. |
 | `visible` | `true`       | `false` hides the box. |
@@ -64,7 +64,7 @@ It has `anchor`, `order`, `opacity` and `visible` like a box, and these fields. 
 - With `repeat`, a side you never give is that of one copy. The first copy is in the top left corner of the box, and the last ones are cut at its edge: a box smaller than a copy shows one copy, cut. With `frame`, the part is repeated, not the file.
 - Nothing is drawn until the file is there. Then the picture shows with the `frame`, the size and the flip it has now. A `set` of another `image` that is not loaded hides the old one at once.
 - `preloadImage` loads a file before it is drawn: with `onPreload`, the first frame of the scene shows it. Neither function reads what `@gwenjs/assets` loaded.
-- A file that cannot be loaded gives `RENDERER:IMAGE_LOAD_FAILED`: `preloadImage` rejects with it, and `useImage` draws nothing and sends it to `engine.errors`, once for each load, however many actors show the file. An actor that is gone, or a stopped engine, sends nothing.
+- A file that cannot be loaded gives `RENDERER:IMAGE_LOAD_FAILED`: `preloadImage` rejects with it, and `useImage` draws nothing and sends it to `engine.errors`, once for each load, however many actors show the file. An actor that is gone, or a stopped engine, sends nothing. A picture that failed does not ask again by itself: give it another `image`, or spawn the actor again.
 - A server of another origin must send `Access-Control-Allow-Origin`. The browser asks for such a file twice: once for its pixels, once for CSS.
 
 ## Rules
@@ -96,4 +96,4 @@ With several viewports, the boxes are in one of them: the `viewportId` of the [o
 
 ## Cost
 
-A game that does not import this entry pays less than 100 bytes, and no time. A box that does not move costs no write. Measured in Chromium on a fast desktop (Apple M4 Max), main thread per picture: 1,000 boxes that move take 2.7 ms, and 5,000 take 12.9 ms, most of the 16.7 ms of a picture at 60 Hz. Sorted by `y`, when they pass each other all the time: 6.0 ms for 1,000, but 116 ms for 5,000. The elements are sorted once per picture, and only a box that passes another one is moved in the page.
+A game that does not import this entry pays less than 100 bytes, and no time. A box that does not move costs no write. Measured in Chromium on a fast desktop (Apple M4 Max), main thread per picture: 1,000 boxes that move take 2.7 ms, and 5,000 take 12.9 ms, most of the 16.7 ms of a picture at 60 Hz. Sorted by `y`, when they pass each other all the time: 6.0 ms for 1,000, but 116 ms for 5,000. The elements are sorted once per picture, and only a box that passes another one is moved in the page. Pictures cost about the same: 2.4 ms for 1,000 that move, 12.2 ms for 5,000. For 1,000, it is 3.9 ms when each one also changes its `frame` ten times a second, and 3.1 ms when each one has a `tint`, which is one SVG filter per picture. With `frame` and `repeat`, each new part of a file is cut and encoded once: this time is not measured.
