@@ -9,7 +9,7 @@ const PAGES = [
   { page: "examples/scene-decor.md", blocks: 1 },
   { page: "guide/camera-integration.md", blocks: 4 },
   { page: "guide/getting-started.md", blocks: 2 },
-  { page: "api/html-handle.md", blocks: 1 },
+  { page: "api/html-handle.md", blocks: 2 },
 ] as const;
 const LANGS = ["docs", "docs/fr"] as const;
 const VIRTUAL = path.join(root, "tests/docs/.virtual");
@@ -34,13 +34,14 @@ describe("the examples of the docs build", () => {
     }
   });
 
-  it("the pages name the cures: globalCss and a link to it, onDisable and onEnable for a pooled element, holdSimulation", () => {
+  it("the pages name the cures: globalCss and a link to it, onDisable and onEnable for a pooled element, holdSimulation, a label that does not turn", () => {
     for (const lang of LANGS) {
       expect(readText(`${lang}/guide/getting-started.md`), lang).toContain("globalCss");
       const handle = readText(`${lang}/api/html-handle.md`);
       expect(handle, lang).toContain("onDisable(() => html.setVisible(false))");
       expect(handle, lang).toContain("onEnable(() => html.setVisible(true))");
       expect(handle, lang).toContain("holdSimulation");
+      expect(handle, lang).toContain("onRender(() => label.syncWorldPosition(transform.world.x, transform.world.y))");
       expect(readText(`${lang}/examples/scene-decor.md`), lang).toMatch(
         /\]\(\/(fr\/)?guide\/getting-started#(page-margin|marge-de-la-page)\)/,
       );
@@ -57,7 +58,7 @@ describe("the examples of the docs build", () => {
         });
       }
     }
-    // The camera2d shim and the 2 x 8 blocks: a page that loses its blocks fails here too, not by compiling nothing.
+    // The camera2d shim and the 2 x 9 blocks: a page that loses its blocks fails here too, not by compiling nothing.
     expect(sources.size).toBe(1 + 2 * PAGES.reduce((total, { blocks }) => total + blocks, 0));
     const options: ts.CompilerOptions = {
       strict: true,
