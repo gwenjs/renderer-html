@@ -72,6 +72,7 @@ The label turns and scales with the enemy. For one that stays straight, see [An 
 - `HTMLRenderer`, `HTMLRendererOptions`, `HTMLRendererService` — the service behind `renderer:html`
 - `HTMLLayerDef`, `HTMLLayerTemplate` — layer declarations
 - `useHTML()` — a handle on a named layer, from an actor, a system or a scene
+- `useBox()` from `@gwenjs/renderer-html/visual` — a box of one colour at the pose of an actor, with no HTML and no layer to declare: [useBox()](https://gwenjs.github.io/renderer-html/api/visual). The entry exports its types too: `BoxLook`, `HexColor`, `VisualHandle`, `VisualStyle`
 - `HTMLRendererHandle` — the handle type: an `HTMLHandle` plus `follow(entity)`, which places, turns and scales the handle at the interpolated pose of an entity read through `transform:2d`
 
 ## Extending
@@ -80,7 +81,7 @@ The `./extension` entry (`@gwenjs/renderer-html/extension`) is the only entry an
 
 - `layer(name)` and `layerNames()` read the layers as `HtmlLayerView` (name, coordinate, viewport, element); `allocateHandle(layer, slot)` mounts into one.
 - `contentAdapters` is a registry of `HtmlContentAdapter`: the first adapter that accepts content that is neither a string nor an element renders it, before `renderFn`. An adapter that throws is reported on `engine.errors` as `RENDERER_HTML:CONTENT_ADAPTER_FAILED` and removed.
-- `RendererHtmlHooks` declares `renderer-html:frame` (an `HtmlFrame`, once per render after the flush and the camera transforms), `renderer-html:layer-added` (an `HtmlLayerView`) and `renderer-html:layer-removed` (a name), the last two for template layers. The hooks are emitted without `await` (as `@gwenjs/input` does): a listener registered by game code (outside a plugin) that throws, synchronously or asynchronously, gives an unhandled rejection and the listeners registered after it are skipped for that event, whereas a listener registered in a plugin `setup` is reported on `engine.errors` with the plugin as its target.
+- `RendererHtmlHooks` declares `renderer-html:frame` (an `HtmlFrame`, once per render after the flush and the camera transforms), `renderer-html:layer-added` (an `HtmlLayerView`) and `renderer-html:layer-removed` (a name), the last two for template layers; the first one also for the layer of `./visual`, at its first box. The hooks are emitted without `await` (as `@gwenjs/input` does): a listener registered by game code (outside a plugin) that throws, synchronously or asynchronously, gives an unhandled rejection and the listeners registered after it are skipped for that event, whereas a listener registered in a plugin `setup` is reported on `engine.errors` with the plugin as its target.
 
 The guide [Extending renderer-html](https://gwenjs.github.io/renderer-html/guide/extending) walks through a complete extension, `examples/fx-extension`, compiled and run by the test suite.
 

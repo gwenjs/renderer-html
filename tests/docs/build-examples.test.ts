@@ -10,6 +10,7 @@ const PAGES = [
   { page: "guide/camera-integration.md", blocks: 4 },
   { page: "guide/getting-started.md", blocks: 2 },
   { page: "api/html-handle.md", blocks: 2 },
+  { page: "api/visual.md", blocks: 1 },
 ] as const;
 const LANGS = ["docs", "docs/fr"] as const;
 const VIRTUAL = path.join(root, "tests/docs/.virtual");
@@ -58,7 +59,7 @@ describe("the examples of the docs build", () => {
         });
       }
     }
-    // The camera2d shim and the 2 x 9 blocks: a page that loses its blocks fails here too, not by compiling nothing.
+    // The camera2d shim and the 2 x 10 blocks: a page that loses its blocks fails here too, not by compiling nothing.
     expect(sources.size).toBe(1 + 2 * PAGES.reduce((total, { blocks }) => total + blocks, 0));
     const options: ts.CompilerOptions = {
       strict: true,
@@ -72,6 +73,7 @@ describe("the examples of the docs build", () => {
       paths: {
         "@gwenjs/renderer-html": [path.join(root, "src/index.ts")],
         "@gwenjs/renderer-html/module": [path.join(root, "src/module.ts")],
+        "@gwenjs/renderer-html/visual": [path.join(root, "src/visual.ts")],
         "@gwenjs/camera2d/module": [CAMERA2D],
       },
     };

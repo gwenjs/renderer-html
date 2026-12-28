@@ -8,7 +8,7 @@ import type { HtmlFrame, HtmlLayerView } from "./extension.js";
 export const RendererHtmlHooks = defineHooks({
   /** Fired once per render, after the layers are flushed and the camera transforms applied. */
   "renderer-html:frame": (_frame: HtmlFrame): void => undefined,
-  /** Fired when a template layer is created for a viewport. Static layers fire nothing. */
+  /** Fired when a template layer is created for a viewport, and for the layer of `./visual`. Static layers fire nothing. */
   "renderer-html:layer-added": (_layer: HtmlLayerView): void => undefined,
   /** Fired when a template layer is removed with its viewport. */
   "renderer-html:layer-removed": (_name: string): void => undefined,
