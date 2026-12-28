@@ -85,7 +85,7 @@ Seule la translation est appliquée. Décalez le contenu en CSS. Un `syncWorldPo
 
 Le slot est caché dès l'appel de `follow`, jusqu'à la première pose de l'acteur. Un acteur créé en pleine partie n'est jamais dessiné en (0, 0). `setVisible(false)` le garde caché après la première pose. `syncWorldPosition` donne une place tout de suite, et le slot est montré là. Une entité sans noeud de transform 2D ne peut pas avoir de pose : son slot est montré, non placé, dès le premier rendu. Le même masquage vaut quand un handle placé par une pose suit un nouvel acteur qui n'a pas encore de pose. Une place écrite par le jeu reste montrée.
 
-Pendant que la simulation est retenue (un overlay modal, un changement de scène, `holdSimulation`), aucune pose n'est enregistrée. Un slot dont l'acteur n'a pas de pose est alors montré à l'origine de son layer, il n'est pas caché pendant toute la pause. Un handle réutilisé est montré à sa dernière place. À la fin de la pause, le slot est caché jusqu'à la pose, puis il est montré à la place de son acteur. Pour le placer pendant la pause, appelez `syncWorldPosition`.
+Pendant que la simulation est retenue (un overlay modal, un changement de scène, `holdSimulation`), le slot d'un nouvel acteur est caché jusqu'à sa pose, là aussi. La pose arrive à l'image suivante. Le slot est alors montré à la place de l'acteur jusqu'à la fin de la pause, même si son transform bouge. Pour déplacer le slot pendant la pause, appelez `follow(null)`, puis `syncWorldPosition`.
 
 ---
 
