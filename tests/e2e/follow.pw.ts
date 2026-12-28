@@ -119,6 +119,29 @@ test("a slow start (the .wasm answers 700 ms late) still draws the bullet at its
   expect(away(rows)).toEqual([]);
 });
 
+test("the element of a turned and scaled actor is turned and scaled about the actor, under a parent too", async ({
+  page,
+}) => {
+  await ownTheClock(page);
+  await page.setViewportSize(VIEWPORT);
+  await page.goto(FOLLOW);
+  await page.waitForFunction(() => (window.__pending?.() ?? 0) > 0, null, { polling: 50 });
+  const boxes = await page.evaluate(
+    async (centre) => {
+      for (let frame = 0; frame < 10; frame += 1) await window.__frame?.(1000 / 60);
+      return [...document.querySelectorAll<HTMLElement>("[data-bar]")].map((bar) => {
+        const { x, y, width, height } = bar.getBoundingClientRect();
+        const at = [x + width / 2 - centre.x, y + height / 2 - centre.y].map(Math.round);
+        return `${bar.dataset.bar} ${Math.round(width)}x${Math.round(height)}@${at.join(",")}`;
+      });
+    },
+    { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 },
+  );
+  // The bar is 40 x 10: twice as long, then turned by 90 degrees. The child is 60 units along its parent.
+  // The corner of the bar in the flow is on its actor, at (-100, -100): it hangs from there.
+  expect(boxes).toEqual(["turned 10x80@-200,0", "child 10x80@-200,120", "flow 10x80@-105,-60"]);
+});
+
 for (const { physicsHz, url, where, hidden } of [
   { physicsHz: 60, url: "http://127.0.0.1:4185/", where: "enter", hidden: 0 },
   { physicsHz: 0, url: "http://127.0.0.1:4186/", where: "enter", hidden: 0 },

@@ -31,3 +31,16 @@ function shot(kind: string, y: number): () => void {
 export const Bullet = defineActor(shot("bullet", 200));
 export const Pooled = defineActor(shot("pooled", -200));
 export const PooledPool = defineActorPool(Pooled, { size: 2 });
+
+/** A 40 x 10 bar, which the scene spawns turned and scaled: centred on its actor, or in the flow of its slot. */
+export const Bar = defineActor((props: { name: string; flow?: true }) => {
+  const centred = props.flow ? "" : "position:absolute;left:-20px;top:-5px;";
+  const id = useEntityId();
+  const html = useHTML("world", String(id));
+  onStart(() => {
+    html.mount(
+      `<div data-bar="${props.name}" style="${centred}width:40px;height:10px;background:blue"></div>`,
+    );
+    html.follow(id);
+  });
+});
