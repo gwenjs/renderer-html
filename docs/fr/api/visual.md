@@ -36,16 +36,20 @@ Appelez-la dans la factory d'un acteur. Un acteur peut avoir plusieurs boîtes. 
 
 ## Dans un kit
 
-Un paquet qui dessine importe `useBox` depuis `#gwen/visual` et ne nomme aucun renderer. Le build le relie à celui-ci dès que le jeu liste son module : il n'y a rien à régler. Quand un autre module listé dessine aussi `#gwen/visual`, le jeu choisit :
+Un paquet qui dessine importe `useBox` depuis `#gwen/visual` et ne nomme aucun renderer. Le build le relie à celui-ci dès que le jeu liste son module : il n'y a rien à régler. Quand un autre module listé implémente aussi `#gwen/visual`, le jeu doit choisir. Sans ce choix, sa config est refusée, même si rien n'importe l'entrée :
 
 ```ts
+import { defineConfig } from '@gwenjs/app'
+import rendererHtml from '@gwenjs/renderer-html/module'
+import otherRenderer from '@my-scope/other-renderer/module'
+
 export default defineConfig({
-  modules: [rendererHtml(), rendererThree()],
+  modules: [rendererHtml(), otherRenderer()],
   contracts: { visual: '@gwenjs/renderer-html' },
 })
 ```
 
-`useImage` et `preloadImage` ne sont pas encore dans ce renderer : un fichier qui les importe ne se construit pas avec lui.
+`useImage` et `preloadImage` ne sont pas encore dans ce renderer : un jeu ne se construit pas quand un de ses fichiers, ou de ses paquets, les importe.
 
 ## Le layer
 
