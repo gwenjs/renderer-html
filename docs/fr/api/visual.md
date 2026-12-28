@@ -1,6 +1,6 @@
-# useBox()
+# useBox() et useImage()
 
-Dessine une boîte d'une couleur à la pose d'un acteur. Vous n'écrivez pas de HTML et ne déclarez pas de layer.
+`useBox` dessine une boîte d'une couleur à la pose d'un acteur, et [`useImage`](#useimage) une image. Vous n'écrivez pas de HTML et ne déclarez pas de layer.
 
 ```ts build
 import { defineActor, useTransform } from '@gwenjs/core/actor'
@@ -29,14 +29,53 @@ Appelez-la dans la factory d'un acteur. Un acteur peut avoir plusieurs boîtes. 
 | `opacity` | `1`          | De 0 à 1. |
 | `visible` | `true`       | `false` cache la boîte. |
 
+## useImage()
+
+```ts build
+import { defineActor } from '@gwenjs/core/actor'
+import { defineScene, onPreload } from '@gwenjs/core/scene'
+import { preloadImage, useImage } from '@gwenjs/renderer-html/visual'
+
+const SHEET = { kind: 'image', key: 'hero', url: '/hero.png' } as const
+
+export const Hero = defineActor(() => {
+  const body = useImage({ image: SHEET, frame: [0, 0, 16, 24], h: 48, pixelated: true })
+  body.set({ frame: [16, 0, 16, 24], flipX: true })
+})
+
+export const Level = defineScene('level', () => {
+  onPreload(() => preloadImage(SHEET))
+})
+```
+
+Elle a `anchor`, `order`, `opacity` et `visible` comme une boîte, et ces champs. Seul `image` est requis.
+
+| Champ            | Sens |
+|------------------|------|
+| `image`          | La référence du fichier : `kind`, `key` et `url`. |
+| `frame`          | `[x, y, w, h]`, le morceau à dessiner, en pixels du fichier. |
+| `w`, `h`         | Taille en unités du monde. Un côté jamais donné suit l'autre, et `set` le recalcule. |
+| `repeat`         | `[w, h]` en unités du monde : remplit la boîte de copies de cette taille. |
+| `flipX`, `flipY` | Retourne l'image, copies comprises. La boîte ne bouge pas. |
+| `tint`           | `#rgb` ou `#rrggbb` : multiplie les couleurs. `undefined` l'enlève. |
+| `pixelated`      | Garde des pixels nets. Fixé pour la vie de l'image. |
+
+- Sans `w` ni `h`, la taille est celle du `frame`, ou du fichier entier : une unité pour un pixel. Avec un seul côté, l'autre garde les proportions.
+- Avec `repeat`, un côté jamais donné est celui d'une copie. La première copie est dans le coin en haut à gauche de la boîte, et les dernières sont coupées à son bord : une boîte plus petite qu'une copie montre une copie, coupée. Avec `frame`, c'est le morceau qui se répète, pas le fichier.
+- Rien n'est dessiné tant que le fichier n'est pas là. Ensuite l'image s'affiche avec le `frame`, la taille et le retournement du moment. Un `set` d'une autre `image` pas encore chargée cache l'ancienne tout de suite.
+- `preloadImage` charge un fichier avant de le dessiner : avec `onPreload`, la première image de la scène le montre. Aucune des deux fonctions ne lit ce que `@gwenjs/assets` a chargé.
+- Un fichier qui ne charge pas donne `RENDERER:IMAGE_LOAD_FAILED` : `preloadImage` rejette avec cette erreur, et `useImage` ne dessine rien et l'envoie à `engine.errors`, une fois par chargement, quel que soit le nombre d'acteurs qui montrent le fichier. Un acteur disparu, ou un moteur arrêté, n'envoie rien.
+- Un serveur d'une autre origine doit envoyer `Access-Control-Allow-Origin`. Le navigateur demande un tel fichier deux fois : une fois pour ses pixels, une fois pour le CSS.
+
 ## Règles
 
+- En développement, une couleur qui n'est pas `#rgb` ou `#rrggbb` lève `RENDERER:COLOR_INVALID`.
 - La boîte bouge, tourne et change d'échelle avec la pose dessinée de son acteur. Un acteur sans transform est en `(0, 0)` : le centre de l'écran quand il n'y a pas de caméra.
 - Rien n'est dessiné tant que l'acteur attend dans son pool ou que sa scène dort. Sous une scène modale, la boîte reste dessinée. Elle disparaît avec son acteur.
 
 ## Dans un kit
 
-Un paquet qui dessine importe `useBox` depuis `#gwen/visual` et ne nomme aucun renderer. Le build le relie à celui-ci dès que le jeu liste son module : il n'y a rien à régler. Quand un autre module listé implémente aussi `#gwen/visual`, le jeu doit choisir. Sans ce choix, sa config est refusée, même si rien n'importe l'entrée :
+Un paquet qui dessine importe `useBox`, `useImage` et `preloadImage` depuis `#gwen/visual` et ne nomme aucun renderer. Le build le relie à celui-ci dès que le jeu liste son module : il n'y a rien à régler. Quand un autre module listé implémente aussi `#gwen/visual`, le jeu doit choisir. Sans ce choix, sa config est refusée, même si rien n'importe l'entrée :
 
 ```ts
 import { defineConfig } from '@gwenjs/app'
@@ -49,11 +88,9 @@ export default defineConfig({
 })
 ```
 
-`useImage` et `preloadImage` ne sont pas encore dans ce renderer : un jeu ne se construit pas quand un de ses fichiers, ou de ses paquets, les importe.
-
 ## Le layer
 
-Le renderer crée un layer monde, `gwen:visual`, à la première boîte. Son ordre est 1, et il est sous les layers d'ordre 1 que vous déclarez. Un layer d'ordre 0 ou moins est derrière les boîtes, comme la scène d'un renderer canvas à l'ordre 0, sa valeur par défaut. Les boîtes ne reçoivent aucun clic.
+Le renderer crée un layer monde, `gwen:visual`, à la première boîte ou image. Son ordre est 1, et il est sous les layers d'ordre 1 que vous déclarez. Un layer d'ordre 0 ou moins est derrière les boîtes, comme la scène d'un renderer canvas à l'ordre 0, sa valeur par défaut. Les boîtes ne reçoivent aucun clic.
 
 Avec plusieurs viewports, les boîtes sont dans un seul : le `viewportId` des [options](/fr/api/options), sinon le premier.
 

@@ -30,7 +30,7 @@ export default defineGwenModule<RendererHtmlModuleOptions>({
     name: "@gwenjs/renderer-html",
     configKey: "rendererHtml",
   },
-  // What the `#gwen` entries can link to, `useBox` alone for the first. Data only: the build reads it.
+  // What the `#gwen` entries can link to. Data only: the build reads it.
   implements: { visual: "@gwenjs/renderer-html/visual", hud: "@gwenjs/renderer-html/hud" },
   validate: validateRendererHtmlOptions,
   // A declaration, not a bare name: a bare name would turn the feature on in every build.

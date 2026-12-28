@@ -1,6 +1,6 @@
 /**
- * @file `@gwenjs/renderer-html/visual`: the boxes a game asks for, whatever the renderer, drawn as
- * elements. The types and the rules are those of `#gwen/visual` (`@gwenjs/schema`).
+ * @file `@gwenjs/renderer-html/visual`: the boxes and the pictures a game asks for, whatever the
+ * renderer, drawn as elements. The types and the rules are those of `#gwen/visual` (`@gwenjs/schema`).
  *
  * The elements live in one world layer that belongs to the renderer: it is made at the first look,
  * under every layer of order 1 or more that the game declares, over the scene of a canvas renderer at order 0.
@@ -8,7 +8,9 @@
 
 import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine } from "#gwen/core";
-import type { BoxLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
+import { checkHexColor, pictureOf, RendererErrorCodes } from "@gwenjs/renderer-core";
+import type { Picture } from "@gwenjs/renderer-core";
+import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
 import { addEntryLayer, followOwner } from "./entry-layer.js";
@@ -165,16 +167,148 @@ function useLook<L extends VisualStyle>(
 
 /** Draws a box of one colour at the pose of the actor. Call it in the factory of the actor. */
 export const useBox: VisualEntry["useBox"] = (look) => {
+  checkHexColor(look.color);
   const set = useLook<BoxLook>("useBox", { ...look }, (el, now) => {
     const [x, y] = now.anchor ?? [0.5, 0.5];
     el.style.transform = `scale(${now.w}, ${now.h}) translate(${-x}px, ${-y}px)`;
     el.style.background = now.color;
     el.style.borderRadius = now.round ? "50%" : "";
   });
-  return { set: (change) => set(change) };
+  return {
+    set(change) {
+      if (change.color !== undefined) checkHexColor(change.color);
+      set(change);
+    },
+  };
 };
 
-/** Draws nothing yet. */
-export const useImage: VisualEntry["useImage"] = () => ({ set() {} });
-/** Loads nothing yet. */
-export const preloadImage: VisualEntry["preloadImage"] = async () => {};
+/** The loads that failed and are told: ten actors that show one file give one error. */
+const told = new WeakSet<Picture>();
+
+/** Parts of a file, by `frame`, each as a file: CSS repeats a whole picture only. */
+const cuts = new WeakMap<HTMLImageElement, Map<string, string>>();
+
+function cutOf(source: HTMLImageElement, frame: NonNullable<ImageLook["frame"]>): string {
+  const known = cuts.get(source) ?? new Map<string, string>();
+  cuts.set(source, known);
+  const cut = known.get(frame.join());
+  if (cut !== undefined) return cut;
+  const canvas = document.createElement("canvas");
+  const [x, y, w, h] = frame;
+  canvas.width = w;
+  canvas.height = h;
+  canvas.getContext("2d")?.drawImage(source, x, y, w, h, 0, 0, w, h);
+  const url = canvas.toDataURL();
+  known.set(frame.join(), url);
+  return url;
+}
+
+/** The element is laid out in pixels of the file, and `scale` gives it its size in the world. */
+function paintImage({ style }: HTMLElement, now: ImageLook, source: HTMLImageElement): void {
+  const { frame, repeat } = now;
+  const { naturalWidth, naturalHeight } = source;
+  const [x, y, fw, fh] = frame ?? [0, 0, naturalWidth, naturalHeight];
+  // A side never given: that of one copy, else the ratio of the part, else its size.
+  const w = now.w ?? repeat?.[0] ?? (now.h === undefined ? fw : (now.h * fw) / fh);
+  const h = now.h ?? repeat?.[1] ?? (now.w === undefined ? fh : (now.w * fh) / fw);
+  const [copyW, copyH] = repeat ?? [w, h];
+  const across = repeat ? (w / copyW) * fw : fw;
+  const down = repeat ? (h / copyH) * fh : fh;
+  const [ax, ay] = now.anchor ?? [0.5, 0.5];
+  const left = (now.flipX ? 1 - ax : -ax) * across;
+  const top = (now.flipY ? 1 - ay : -ay) * down;
+  style.width = `${across}px`;
+  style.height = `${down}px`;
+  style.transform =
+    `scale(${copyW / fw}, ${copyH / fh}) translate(${left}px, ${top}px) ` +
+    `scale(${now.flipX ? -1 : 1}, ${now.flipY ? -1 : 1})`;
+  const cut = frame && repeat ? cutOf(source, frame) : undefined;
+  style.backgroundImage = `url(${JSON.stringify(cut ?? now.image.url)})`;
+  style.backgroundPosition = cut ? "0 0" : `${-x}px ${-y}px`;
+  style.backgroundSize = cut ? `${fw}px ${fh}px` : `${naturalWidth}px ${naturalHeight}px`;
+  style.backgroundRepeat = repeat ? "repeat" : "no-repeat";
+}
+
+let tints = 0;
+
+/** Multiply the colours of `el` by a filter it holds: no second picture to wait for, as a mask has. */
+function paintTint(el: HTMLElement, tint: HexColor | undefined): void {
+  if (tint === undefined) {
+    el.style.filter = "";
+    return;
+  }
+  if (el.firstElementChild === null) {
+    const id = `gwen-tint-${tints++}`;
+    el.innerHTML =
+      `<svg width="0" height="0" style="position:absolute"><filter id="${id}" x="0" y="0" width="1" ` +
+      `height="1" color-interpolation-filters="sRGB"><feColorMatrix/></filter></svg>`;
+  }
+  const digits = tint.length === 4 ? tint.replace(/\w/g, "$&$&") : tint;
+  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(digits.slice(at, at + 2), 16) / 255);
+  const matrix = `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`;
+  el.querySelector("feColorMatrix")?.setAttribute("values", matrix);
+  el.style.filter = `url(#${el.querySelector("filter")?.id})`;
+}
+
+/**
+ * Draws a picture, or a part of it, at the pose of the actor. Call it in the factory of the actor.
+ * Nothing is drawn until the file is there. A file that cannot be loaded is told on `engine.errors`.
+ */
+export const useImage: VisualEntry["useImage"] = (look) => {
+  if (look.tint !== undefined) checkHexColor(look.tint);
+  const engine = useEngine("useImage");
+  let picture: Picture | undefined;
+  let url = "";
+  let gone = false;
+  const load = (now: ImageLook): Picture => {
+    const asked = pictureOf(engine, now.image);
+    url = now.image.url;
+    if (asked.source !== undefined) return asked;
+    asked.ready.then(
+      () => {
+        if (picture === asked && !gone) set({ image: now.image });
+      },
+      (error: unknown) => {
+        if (gone || told.has(asked)) return;
+        told.add(asked);
+        const message = `The picture "${now.image.url}" is not drawn.`;
+        const code = RendererErrorCodes.IMAGE_LOAD_FAILED;
+        engine.errors.emit({ level: "error", code, message, error });
+      },
+    );
+    return asked;
+  };
+  const set = useLook<ImageLook>("useImage", { ...look }, (el, now) => {
+    if (picture === undefined || now.image.url !== url) picture = load(now);
+    if (look.pixelated) el.style.imageRendering = "pixelated";
+    if (picture.source === undefined) {
+      el.style.backgroundImage = "none";
+      return;
+    }
+    paintImage(el, now, picture.source);
+    paintTint(el, now.tint);
+  });
+  onCleanup(() => void (gone = true));
+  return {
+    set(change) {
+      if (change.tint !== undefined) checkHexColor(change.tint);
+      set(change);
+    },
+  };
+};
+
+/** The same files of another origin, as CSS asks for them. */
+const plain = new WeakMap<Picture, HTMLImageElement>();
+
+/** Loads a picture before it is drawn. It rejects with `RENDERER:IMAGE_LOAD_FAILED`. */
+export const preloadImage: VisualEntry["preloadImage"] = (image) => {
+  const picture = pictureOf(useEngine("preloadImage"), image);
+  return picture.ready.then(async () => {
+    if (!picture.source?.crossOrigin || plain.has(picture)) return;
+    // The browser keeps two copies of a file of another origin: with its pixels, and for CSS.
+    const file = new Image();
+    file.src = image.url;
+    await file.decode();
+    plain.set(picture, file);
+  });
+};
