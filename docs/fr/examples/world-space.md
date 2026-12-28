@@ -19,7 +19,7 @@ rendererHtml({
 
 ## Acteur
 
-`follow` place la bulle au transform 2D de l'entité : `NPCPrefab` doit en avoir un.
+`follow` place la bulle au transform 2D de l'entité : `NPCPrefab` doit en avoir un. La bulle tourne et change d'échelle avec l'entité aussi : pour une entité qui tourne, change d'échelle ou est retournée, voir [un élément qui ne tourne pas](/fr/api/html-handle#un-element-qui-ne-tourne-pas).
 
 ```ts
 import { defineActor, useEntityId } from '@gwenjs/core/actor'

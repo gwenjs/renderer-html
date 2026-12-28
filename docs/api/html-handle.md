@@ -69,23 +69,54 @@ hud.syncWorldPosition(entity.x, entity.y)
 // → container.style.transform = 'translate(Xpx, Ypx)'
 ```
 
+It writes a place only: the element is straight, at scale 1, even if the handle followed a turned actor before.
+
 Use it for what does not move in the world. For a moving entity, use `follow`: under a camera that moves, a position written from `onUpdate()` is the one of the last step, and it shakes above 60 Hz.
 
 ---
 
 ## follow(entity)
 
-Places the slot at the 2D transform of `entity` on every render, between its last two steps, like the camera of the layer. At most one step late. `follow(null)` stops it. The entity needs a 2D transform: without one, the slot is not placed.
+Places, turns and scales the slot like the 2D transform of `entity` on every render, between its last two steps, like the camera of the layer. At most one step late. `follow(null)` stops it. The entity needs a 2D transform: without one, the slot is not placed.
 
 ```ts
 hud.follow(entityId)
 ```
 
-Only the translation is applied. Offset the content with CSS. A `syncWorldPosition` on a following handle is overwritten at the next render.
+The place, the rotation and the scale are always those of the same moment, in the world: under a parent, the element turns and scales with it too. A teleport is a cut for all three.
+
+Two limits come from the world pose that the engine gives. The skew of a turned parent with two different scales is not drawn. The mirror of a parent is lost: an actor under a parent at `scaleTo(-1, 1)` is drawn turned by half a turn, upside down. A flip of the actor itself is drawn, but between two steps the element is seen narrow, or not at all. To make a character face the other way, flip its picture in CSS (`transform: scaleX(-1)` on your own element) and leave the scale of the actor alone.
+
+The slot turns and scales about the place of the actor, which is its top left corner. To centre the content on the actor, offset it with CSS, for example `position: absolute; left: -20px; top: -5px` for a box of 40 by 10. A `syncWorldPosition` on a following handle is overwritten at the next render.
 
 The slot is hidden from the call of `follow` until the actor has its first pose. An actor spawned in the middle of a game is never drawn at (0, 0). `setVisible(false)` keeps it hidden after the first pose. `syncWorldPosition` gives a place at once, and the slot is shown there. An entity with no 2D transform node cannot get a pose: its slot is shown, not placed, from the first render. The same hiding applies when a handle that a pose placed follows a new actor with no pose yet. A place written by the game stays shown.
 
 While the simulation is held (a modal overlay, a scene change, `holdSimulation`), the slot of a new actor is hidden until its pose too. The pose comes on the next picture. The slot is then shown at the place of the actor until the hold ends, even if its transform moves. To move the slot during the hold, call `follow(null)`, then `syncWorldPosition`.
+
+Measured in Chromium on a fast desktop (Apple M4 Max): 1,000 elements that move take 2.2 ms of the main thread per picture, and 3.0 ms when they turn and scale too. For 5,000 it is 9.9 ms and 13.8 ms, most of the 16.7 ms of a picture at 60 Hz: past a few thousand moving things, use a canvas or WebGL renderer. An actor that does not move costs no write.
+
+### An element that does not turn
+
+A name or a health bar must not turn, grow or be read backwards when its actor turns, scales or is flipped. Do not use `follow` for it: give it the place of the actor in `onRender`. There, `transform.world` is the drawn pose, between the last two steps, so the label does not shake.
+
+```ts build
+import { defineActor, onStart, useEntityId, useTransform } from '@gwenjs/core/actor'
+import { onRender } from '@gwenjs/core/system'
+import { useHTML } from '@gwenjs/renderer-html'
+
+export const Barrel = defineActor(() => {
+  const id = useEntityId()
+  const transform = useTransform()
+  const picture = useHTML('world', String(id))
+  const label = useHTML('world', `${id}:label`)
+  onStart(() => {
+    picture.mount('<div class="barrel"></div>')
+    picture.follow(id)
+    label.mount('<div class="label">Barrel</div>')
+  })
+  onRender(() => label.syncWorldPosition(transform.world.x, transform.world.y))
+})
+```
 
 ---
 

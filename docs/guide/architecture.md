@@ -76,6 +76,7 @@ Where:
 - `zoom` — pixels per world unit (1 = no zoom, 2 = world magnified 2×)
 
 Entity slots set `translate(wx, wy)` in **world units** via `handle.syncWorldPosition(wx, wy)`.
+`handle.follow(entity)` adds the rotation and the scale of the entity, about its place.
 The `scale(zoom)` on the inner div converts world units to pixels automatically — no per-entity
 zoom math is needed. A viewport with no active orthographic camera uses a virtual camera at
 `(0, 0)` with zoom 1: without a camera, world `(0, 0)` is at the viewport centre.

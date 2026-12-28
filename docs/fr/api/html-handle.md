@@ -69,23 +69,54 @@ hud.syncWorldPosition(entity.x, entity.y)
 // → container.style.transform = 'translate(Xpx, Ypx)'
 ```
 
+Elle n'écrit qu'une place : l'élément est droit, à l'échelle 1, même si le handle suivait avant un acteur tourné.
+
 À utiliser pour ce qui ne bouge pas dans le monde. Pour une entité en mouvement, utilisez `follow` : sous une caméra qui bouge, une position écrite depuis `onUpdate()` est celle du dernier pas, et elle tremble au-dessus de 60 Hz.
 
 ---
 
 ## follow(entity)
 
-Place le slot au transform 2D de `entity` à chaque rendu, entre ses deux derniers pas, comme la caméra du layer. Au plus un pas de retard. `follow(null)` l'arrête. L'entité doit avoir un transform 2D : sans lui, le slot n'est pas placé.
+Place, tourne et met à l'échelle le slot comme le transform 2D de `entity` à chaque rendu, entre ses deux derniers pas, comme la caméra du layer. Au plus un pas de retard. `follow(null)` l'arrête. L'entité doit avoir un transform 2D : sans lui, le slot n'est pas placé.
 
 ```ts
 hud.follow(entityId)
 ```
 
-Seule la translation est appliquée. Décalez le contenu en CSS. Un `syncWorldPosition` sur un handle qui suit une entité est écrasé au rendu suivant.
+La place, la rotation et l'échelle sont toujours celles du même instant, dans le monde : sous un parent, l'élément tourne et change d'échelle avec lui aussi. Une téléportation est une coupure pour les trois.
+
+Deux limites viennent de la pose dans le monde que donne le moteur. L'inclinaison d'un parent tourné avec deux échelles différentes n'est pas dessinée. Le miroir d'un parent est perdu : un acteur sous un parent à `scaleTo(-1, 1)` est dessiné tourné d'un demi-tour, la tête en bas. Un retournement de l'acteur lui-même est dessiné, mais entre deux pas l'élément est vu étroit, ou pas du tout. Pour qu'un personnage regarde de l'autre côté, retournez son image en CSS (`transform: scaleX(-1)` sur votre propre élément) et laissez l'échelle de l'acteur.
+
+Le slot tourne et change d'échelle autour de la place de l'acteur, qui est son coin en haut à gauche. Pour centrer le contenu sur l'acteur, décalez-le en CSS, par exemple `position: absolute; left: -20px; top: -5px` pour une boîte de 40 par 10. Un `syncWorldPosition` sur un handle qui suit une entité est écrasé au rendu suivant.
 
 Le slot est caché dès l'appel de `follow`, jusqu'à la première pose de l'acteur. Un acteur créé en pleine partie n'est jamais dessiné en (0, 0). `setVisible(false)` le garde caché après la première pose. `syncWorldPosition` donne une place tout de suite, et le slot est montré là. Une entité sans noeud de transform 2D ne peut pas avoir de pose : son slot est montré, non placé, dès le premier rendu. Le même masquage vaut quand un handle placé par une pose suit un nouvel acteur qui n'a pas encore de pose. Une place écrite par le jeu reste montrée.
 
 Pendant que la simulation est retenue (un overlay modal, un changement de scène, `holdSimulation`), le slot d'un nouvel acteur est caché jusqu'à sa pose, là aussi. La pose arrive à l'image suivante. Le slot est alors montré à la place de l'acteur jusqu'à la fin de la pause, même si son transform bouge. Pour déplacer le slot pendant la pause, appelez `follow(null)`, puis `syncWorldPosition`.
+
+Mesuré dans Chromium sur un ordinateur de bureau rapide (Apple M4 Max) : 1 000 éléments qui bougent prennent 2,2 ms du thread principal par image, et 3,0 ms s'ils tournent et changent d'échelle aussi. Pour 5 000, c'est 9,9 ms et 13,8 ms, presque toute la durée d'une image à 60 Hz (16,7 ms) : au-delà de quelques milliers d'éléments qui bougent, prenez un rendu canvas ou WebGL. Un acteur immobile ne coûte aucune écriture.
+
+### Un élément qui ne tourne pas
+
+Un nom ou une barre de vie ne doit pas tourner, grandir ou se lire à l'envers quand son acteur tourne, change d'échelle ou est retourné. N'utilisez pas `follow` pour lui : donnez-lui la place de l'acteur dans `onRender`. Là, `transform.world` est la pose dessinée, entre les deux derniers pas : l'étiquette ne tremble pas.
+
+```ts build
+import { defineActor, onStart, useEntityId, useTransform } from '@gwenjs/core/actor'
+import { onRender } from '@gwenjs/core/system'
+import { useHTML } from '@gwenjs/renderer-html'
+
+export const Barrel = defineActor(() => {
+  const id = useEntityId()
+  const transform = useTransform()
+  const picture = useHTML('world', String(id))
+  const label = useHTML('world', `${id}:label`)
+  onStart(() => {
+    picture.mount('<div class="barrel"></div>')
+    picture.follow(id)
+    label.mount('<div class="label">Baril</div>')
+  })
+  onRender(() => label.syncWorldPosition(transform.world.x, transform.world.y))
+})
+```
 
 ---
 

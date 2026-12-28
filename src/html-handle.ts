@@ -38,10 +38,11 @@ const SCOPED =
  */
 export interface HTMLRendererHandle extends HTMLHandle {
   /**
-   * Place this handle at the render pose of `entity` on every `engine:render`, read through the
-   * engine's `transform:2d` service. The pose is interpolated between fixed steps. Only the
-   * translation is applied. The handle is written as `translate(x px, y px)` like
-   * `syncWorldPosition`, and only when the pose or the slot element changed.
+   * Place, turn and scale this handle at the render pose of `entity` on every `engine:render`, read
+   * through the engine's `transform:2d` service. The pose is interpolated between fixed steps, and
+   * it is the one in the world: the parents of `entity` count. The handle is written as
+   * `translate(x px, y px) rotate(r rad) scale(sx, sy)`, about the place of the entity, and only when
+   * the pose or the slot element changed. The last two are left out of a pose with neither.
    *
    * The slot is hidden (`visibility`) from the call until the entity has its first pose, a
    * `syncWorldPosition` gives it a place, or the entity has no 2D transform node. It is hidden
@@ -56,7 +57,8 @@ export interface HTMLRendererHandle extends HTMLHandle {
    * stops the writes.
    *
    * A manual `syncWorldPosition` on a following handle is overwritten at the next render when it
-   * differs from the pose. `follow` after `unmount()` is accepted: the call creates the slot again.
+   * differs from the pose. It writes a place only: the element is straight, at scale 1. `follow` after
+   * `unmount()` is accepted: the call creates the slot again.
    *
    * @param entity - The entity to follow, or `null` to stop following.
    * @throws {GwenError} `CORE:TRANSFORM_REF_INVALID` when `entity` is not alive or the engine
@@ -100,6 +102,9 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private _placedSlot: HTMLElement | undefined;
   private _placedX = 0;
   private _placedY = 0;
+  private _placedRotation = 0;
+  private _placedScaleX = 1;
+  private _placedScaleY = 1;
   /** The followed entity and its slot while the slot is hidden until the first pose. */
   private _waitEntity: EntityId | undefined;
   private _waitSlot: HTMLDivElement | undefined;
@@ -220,7 +225,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
 
   syncWorldPosition(x: number, y: number): void {
     if (this._dead) return this._released("syncWorldPosition");
-    this._place(this._slot(), x, y, false);
+    this._place(this._slot(), x, y, 0, 1, 1, false);
   }
 
   follow(entity: EntityId | null): void {
@@ -274,14 +279,30 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
       this._waitSlot === undefined &&
       this._placedSlot === slot &&
       this._placedX === sample.x &&
-      this._placedY === sample.y
+      this._placedY === sample.y &&
+      this._placedRotation === sample.rotation &&
+      this._placedScaleX === sample.scaleX &&
+      this._placedScaleY === sample.scaleY
     )
       return;
-    this._place(slot, sample.x, sample.y, true);
+    this._place(slot, sample.x, sample.y, sample.rotation, sample.scaleX, sample.scaleY, true);
   }
 
-  private _place(slot: HTMLDivElement, x: number, y: number, byPose: boolean): void {
-    slot.style.transform = `translate(${x}px, ${y}px)`;
+  private _place(
+    slot: HTMLDivElement,
+    x: number,
+    y: number,
+    rotation: number,
+    scaleX: number,
+    scaleY: number,
+    byPose: boolean,
+  ): void {
+    const place = `translate(${x}px, ${y}px)`;
+    // Most actors neither turn nor scale: their element gets the short text.
+    slot.style.transform =
+      rotation === 0 && scaleX === 1 && scaleY === 1
+        ? place
+        : `${place} rotate(${rotation}rad) scale(${scaleX}, ${scaleY})`;
     slot.style.position = "absolute";
     slot.style.top = "0";
     slot.style.left = "0";
@@ -289,6 +310,9 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
     this._placedSlot = slot;
     this._placedX = x;
     this._placedY = y;
+    this._placedRotation = rotation;
+    this._placedScaleX = scaleX;
+    this._placedScaleY = scaleY;
     if (this._waitSlot !== undefined) this._stopWaiting();
   }
 

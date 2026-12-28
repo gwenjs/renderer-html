@@ -138,6 +138,8 @@ export class HTMLLayer {
     const container = document.createElement("div");
     container.setAttribute("data-gwen-slot", key);
     container.style.position = "absolute";
+    // A followed slot turns and scales about the place of its actor, not about the centre of its content.
+    container.style.transformOrigin = "0 0";
     if (this.def.coordinate === "world") {
       container.style.visibility = "hidden";
       this._unplaced.add(container);

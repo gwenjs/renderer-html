@@ -19,7 +19,7 @@ rendererHtml({
 
 ## Actor
 
-`follow` places the bubble at the 2D transform of the entity, so `NPCPrefab` needs one.
+`follow` places the bubble at the 2D transform of the entity, so `NPCPrefab` needs one. The bubble turns and scales with the entity too: for one that turns, scales or is flipped, see [an element that does not turn](/api/html-handle#an-element-that-does-not-turn).
 
 ```ts
 import { defineActor, useEntityId } from '@gwenjs/core/actor'
