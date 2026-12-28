@@ -30,7 +30,7 @@ Call it in the factory of an actor, a system or a scene: `useHudText(name, corne
 
 ## Style
 
-White with a dark outline, 22px monospace: it can be read on any background. The default style weighs nothing, so one rule of yours with a selector wins, wherever your sheet is. Two rules lose: one inside `@layer`, and one on `*` alone in a sheet that comes before.
+White with a dark outline, 22px monospace: it can be read on any background. The default style weighs nothing, so one normal rule of yours wins, wherever your sheet is. Two rules lose: one inside `@layer`, and one with no specificity (`*`, `:where(...)`) in a sheet that comes before.
 
 ```css
 [data-gwen-hud='score'] {
@@ -40,7 +40,7 @@ White with a dark outline, 22px monospace: it can be read on any background. The
 
 ## The layer
 
-The renderer makes one screen layer, `gwen:hud`, at the first text. Its order is 100: a layer of your game with a higher order goes in front, and one with a lower order goes behind. A layer declared at order 100 goes behind too.
+The renderer makes one screen layer, `gwen:hud`, at the first text. Its order is 100: a layer of your game with a higher order goes in front, and one with a lower order goes behind. A layer of `layers` at order 100 goes behind too. A layer of `layerTemplates` at order 100 can go in front: give it another order.
 
 The texts are fixed on the screen, not in a viewport: with two viewports or none, they stay in the corners of the whole screen.
 

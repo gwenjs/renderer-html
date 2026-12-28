@@ -29,7 +29,7 @@ export interface HtmlLayerView {
   /**
    * The viewport the layer declares (`def.viewportId`), `undefined` when it declares none. The
    * renderer may still bind an undeclared layer to the plugin `viewportId` option or to the first
-   * viewport it sees.
+   * viewport it sees. `gwen:hud` declares its own name, which is no viewport: it has none.
    */
   readonly viewportId: string | undefined;
   /** The outer element of the layer. For a world layer the camera transform is on its first child. */
