@@ -72,7 +72,7 @@ The label turns and scales with the enemy. For one that stays straight, see [An 
 - `HTMLRenderer`, `HTMLRendererOptions`, `HTMLRendererService` — the service behind `renderer:html`
 - `HTMLLayerDef`, `HTMLLayerTemplate` — layer declarations
 - `useHTML()` — a handle on a named layer, from an actor, a system or a scene
-- `useBox()` from `@gwenjs/renderer-html/visual` — a box of one colour at the pose of an actor, with no HTML and no layer to declare: [useBox()](https://gwenjs.github.io/renderer-html/api/visual). The entry exports its types too: `BoxLook`, `HexColor`, `VisualHandle`, `VisualStyle`
+- `useBox()` and `useImage()` from `@gwenjs/renderer-html/visual` — a box of one colour or a picture at the pose of an actor, with no HTML and no layer to declare, and `preloadImage()`: [useBox() and useImage()](https://gwenjs.github.io/renderer-html/api/visual). The entry exports its types too: `AssetRef`, `BoxLook`, `ImageLook`, `HexColor`, `VisualHandle`, `VisualStyle`
 - `useHudText()` from `@gwenjs/renderer-html/hud` — a text in a corner of the screen: [useHudText()](https://gwenjs.github.io/renderer-html/api/hud). The entry exports its type too: `HudEntry`
 - `HTMLRendererHandle` — the handle type: an `HTMLHandle` plus `follow(entity)`, which places, turns and scales the handle at the interpolated pose of an entity read through `transform:2d`
 

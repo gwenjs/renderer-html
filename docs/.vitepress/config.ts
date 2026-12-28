@@ -36,7 +36,7 @@ export default defineConfig({
             items: [
               { text: 'useHTML()', link: '/fr/api/' },
               { text: 'HTMLHandle', link: '/fr/api/html-handle' },
-              { text: 'useBox()', link: '/fr/api/visual' },
+              { text: 'useBox() et useImage()', link: '/fr/api/visual' },
               { text: 'useHudText()', link: '/fr/api/hud' },
               { text: 'HTMLRendererOptions', link: '/fr/api/options' },
             ],
@@ -77,7 +77,7 @@ export default defineConfig({
         items: [
           { text: 'useHTML()', link: '/api/' },
           { text: 'HTMLHandle', link: '/api/html-handle' },
-          { text: 'useBox()', link: '/api/visual' },
+          { text: 'useBox() and useImage()', link: '/api/visual' },
           { text: 'useHudText()', link: '/api/hud' },
           { text: 'HTMLRendererOptions', link: '/api/options' },
         ],

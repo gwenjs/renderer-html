@@ -1,6 +1,6 @@
-# useBox()
+# useBox() and useImage()
 
-Draws a box of one colour at the pose of an actor. You write no HTML and declare no layer.
+`useBox` draws a box of one colour at the pose of an actor, and [`useImage`](#useimage) a picture. You write no HTML and declare no layer.
 
 ```ts build
 import { defineActor, useTransform } from '@gwenjs/core/actor'
@@ -29,14 +29,53 @@ Call it in the factory of an actor. One actor can have several boxes. `set` chan
 | `opacity` | `1`          | From 0 to 1. |
 | `visible` | `true`       | `false` hides the box. |
 
+## useImage()
+
+```ts build
+import { defineActor } from '@gwenjs/core/actor'
+import { defineScene, onPreload } from '@gwenjs/core/scene'
+import { preloadImage, useImage } from '@gwenjs/renderer-html/visual'
+
+const SHEET = { kind: 'image', key: 'hero', url: '/hero.png' } as const
+
+export const Hero = defineActor(() => {
+  const body = useImage({ image: SHEET, frame: [0, 0, 16, 24], h: 48, pixelated: true })
+  body.set({ frame: [16, 0, 16, 24], flipX: true })
+})
+
+export const Level = defineScene('level', () => {
+  onPreload(() => preloadImage(SHEET))
+})
+```
+
+It has `anchor`, `order`, `opacity` and `visible` like a box, and these fields. Only `image` is required.
+
+| Field            | Meaning |
+|------------------|---------|
+| `image`          | The reference of the file: `kind`, `key` and `url`. |
+| `frame`          | `[x, y, w, h]`, the part to draw, in pixels of the file. |
+| `w`, `h`         | Size in world units. A side you never give follows the other one, and `set` computes it again. |
+| `repeat`         | `[w, h]` in world units: fills the box with copies of this size. |
+| `flipX`, `flipY` | Mirrors the picture, copies included. The box does not move. |
+| `tint`           | `#rgb` or `#rrggbb`: multiplies the colours. `undefined` takes it off. |
+| `pixelated`      | Keeps hard pixels. Fixed for the life of the picture. |
+
+- With no `w` and no `h`, the size is that of the `frame`, or of the whole file: one unit for one pixel. With one side, the other keeps the ratio.
+- With `repeat`, a side you never give is that of one copy. The first copy is in the top left corner of the box, and the last ones are cut at its edge: a box smaller than a copy shows one copy, cut. With `frame`, the part is repeated, not the file.
+- Nothing is drawn until the file is there. Then the picture shows with the `frame`, the size and the flip it has now. A `set` of another `image` that is not loaded hides the old one at once.
+- `preloadImage` loads a file before it is drawn: with `onPreload`, the first frame of the scene shows it. Neither function reads what `@gwenjs/assets` loaded.
+- A file that cannot be loaded gives `RENDERER:IMAGE_LOAD_FAILED`: `preloadImage` rejects with it, and `useImage` draws nothing and sends it to `engine.errors`, once for each load, however many actors show the file. An actor that is gone, or a stopped engine, sends nothing.
+- A server of another origin must send `Access-Control-Allow-Origin`. The browser asks for such a file twice: once for its pixels, once for CSS.
+
 ## Rules
 
+- In development, a colour that is not `#rgb` or `#rrggbb` throws `RENDERER:COLOR_INVALID`.
 - The box moves, turns and scales with the drawn pose of its actor. An actor with no transform is at `(0, 0)`: the centre of the screen when there is no camera.
 - Nothing is drawn while the actor waits in its pool or its scene sleeps. Under a modal scene it stays drawn. The box goes away with its actor.
 
 ## In a kit
 
-A package that draws imports `useBox` from `#gwen/visual` and names no renderer. The build links it to this one as soon as the game lists its module: there is nothing to set. When another listed module implements `#gwen/visual` too, the game must choose. Without a choice its config is refused, even when nothing imports the entry:
+A package that draws imports `useBox`, `useImage` and `preloadImage` from `#gwen/visual` and names no renderer. The build links it to this one as soon as the game lists its module: there is nothing to set. When another listed module implements `#gwen/visual` too, the game must choose. Without a choice its config is refused, even when nothing imports the entry:
 
 ```ts
 import { defineConfig } from '@gwenjs/app'
@@ -49,11 +88,9 @@ export default defineConfig({
 })
 ```
 
-`useImage` and `preloadImage` are not in this renderer yet: a game does not build when one of its files, or of its packages, imports them.
-
 ## The layer
 
-The renderer makes one world layer, `gwen:visual`, at the first box. Its order is 1, and it is under the layers of order 1 that you declare. A layer of order 0 or less is behind the boxes, like the scene of a canvas renderer at order 0, its default. The boxes take no click.
+The renderer makes one world layer, `gwen:visual`, at the first box or picture. Its order is 1, and it is under the layers of order 1 that you declare. A layer of order 0 or less is behind the boxes, like the scene of a canvas renderer at order 0, its default. The boxes take no click.
 
 With several viewports, the boxes are in one of them: the `viewportId` of the [options](/api/options), else the first one.
 
