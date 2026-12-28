@@ -8,6 +8,7 @@
 
 import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine } from "#gwen/core";
+import { GwenError } from "@gwenjs/schema";
 import { checkHexColor, pictureOf, RendererErrorCodes } from "@gwenjs/renderer-core";
 import type { Picture } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
@@ -182,8 +183,40 @@ export const useBox: VisualEntry["useBox"] = (look) => {
   };
 };
 
-/** The loads that failed and are told: ten actors that show one file give one error. */
-const told = new WeakSet<Picture>();
+/** One load of a file, for all who ask it. */
+interface Load {
+  readonly ready: Promise<void>;
+  /** There when CSS can paint the file at once. */
+  source?: HTMLImageElement;
+  /** What CSS paints, held for it: the browser keeps a file of another origin twice, with its pixels and without. */
+  plain?: HTMLImageElement;
+  /** Its failure is on `engine.errors`: ten actors that show one file give one error. */
+  told?: true;
+}
+const loads = new WeakMap<Picture, Load>();
+
+function loadOf(engine: Engine, image: ImageLook["image"]): Load {
+  const picture = pictureOf(engine, image);
+  const known = loads.get(picture);
+  if (known !== undefined) return known;
+  const finish = async (): Promise<void> => {
+    await picture.ready;
+    if (picture.source?.crossOrigin) {
+      load.plain = new Image();
+      load.plain.src = image.url;
+      await load.plain.decode().catch((cause: unknown) => {
+        // The next one who asks tries again.
+        loads.delete(picture);
+        const message = `The picture "${image.url}" cannot be loaded.`;
+        throw new GwenError(RendererErrorCodes.IMAGE_LOAD_FAILED, message, { cause });
+      });
+    }
+    load.source = picture.source;
+  };
+  const load: Load = { ready: finish() };
+  loads.set(picture, load);
+  return load;
+}
 
 /** Parts of a file, by `frame`, each as a file: CSS repeats a whole picture only. */
 const cuts = new WeakMap<HTMLImageElement, Map<string, string>>();
@@ -212,13 +245,21 @@ function paintImage({ style }: HTMLElement, now: ImageLook, source: HTMLImageEle
   const w = now.w ?? repeat?.[0] ?? (now.h === undefined ? fw : (now.h * fw) / fh);
   const h = now.h ?? repeat?.[1] ?? (now.w === undefined ? fh : (now.w * fh) / fw);
   const [copyW, copyH] = repeat ?? [w, h];
+  if (repeat && !(copyW > 0 && copyH > 0)) {
+    style.backgroundImage = "none";
+    return;
+  }
   const across = repeat ? (w / copyW) * fw : fw;
   const down = repeat ? (h / copyH) * fh : fh;
   const [ax, ay] = now.anchor ?? [0.5, 0.5];
   const left = (now.flipX ? 1 - ax : -ax) * across;
   const top = (now.flipY ? 1 - ay : -ay) * down;
-  style.width = `${across}px`;
-  style.height = `${down}px`;
+  // The browser rounds a side to whole pixels: it gets the next one, and `clip-path` cuts the rest.
+  const [wide, high] = [Math.ceil(across), Math.ceil(down)];
+  style.width = `${wide}px`;
+  style.height = `${high}px`;
+  style.clipPath =
+    wide === across && high === down ? "" : `inset(0 ${wide - across}px ${high - down}px 0)`;
   style.transform =
     `scale(${copyW / fw}, ${copyH / fh}) translate(${left}px, ${top}px) ` +
     `scale(${now.flipX ? -1 : 1}, ${now.flipY ? -1 : 1})`;
@@ -257,20 +298,20 @@ function paintTint(el: HTMLElement, tint: HexColor | undefined): void {
 export const useImage: VisualEntry["useImage"] = (look) => {
   if (look.tint !== undefined) checkHexColor(look.tint);
   const engine = useEngine("useImage");
-  let picture: Picture | undefined;
+  let load: Load | undefined;
   let url = "";
   let gone = false;
-  const load = (now: ImageLook): Picture => {
-    const asked = pictureOf(engine, now.image);
+  const ask = (now: ImageLook): Load => {
+    const asked = loadOf(engine, now.image);
     url = now.image.url;
     if (asked.source !== undefined) return asked;
     asked.ready.then(
       () => {
-        if (picture === asked && !gone) set({ image: now.image });
+        if (load === asked && !gone) set({ image: now.image });
       },
       (error: unknown) => {
-        if (gone || told.has(asked)) return;
-        told.add(asked);
+        if (gone || asked.told) return;
+        asked.told = true;
         const message = `The picture "${now.image.url}" is not drawn.`;
         const code = RendererErrorCodes.IMAGE_LOAD_FAILED;
         engine.errors.emit({ level: "error", code, message, error });
@@ -279,13 +320,13 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     return asked;
   };
   const set = useLook<ImageLook>("useImage", { ...look }, (el, now) => {
-    if (picture === undefined || now.image.url !== url) picture = load(now);
+    if (load === undefined || now.image.url !== url) load = ask(now);
     if (look.pixelated) el.style.imageRendering = "pixelated";
-    if (picture.source === undefined) {
+    if (load.source === undefined) {
       el.style.backgroundImage = "none";
       return;
     }
-    paintImage(el, now, picture.source);
+    paintImage(el, now, load.source);
     paintTint(el, now.tint);
   });
   onCleanup(() => void (gone = true));
@@ -297,18 +338,6 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   };
 };
 
-/** The same files of another origin, as CSS asks for them. */
-const plain = new WeakMap<Picture, HTMLImageElement>();
-
 /** Loads a picture before it is drawn. It rejects with `RENDERER:IMAGE_LOAD_FAILED`. */
-export const preloadImage: VisualEntry["preloadImage"] = (image) => {
-  const picture = pictureOf(useEngine("preloadImage"), image);
-  return picture.ready.then(async () => {
-    if (!picture.source?.crossOrigin || plain.has(picture)) return;
-    // The browser keeps two copies of a file of another origin: with its pixels, and for CSS.
-    const file = new Image();
-    file.src = image.url;
-    await file.decode();
-    plain.set(picture, file);
-  });
-};
+export const preloadImage: VisualEntry["preloadImage"] = (image) =>
+  loadOf(useEngine("preloadImage"), image).ready;

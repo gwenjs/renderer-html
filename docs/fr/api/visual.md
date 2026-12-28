@@ -24,7 +24,7 @@ Appelez-la dans la factory d'un acteur. Un acteur peut avoir plusieurs boîtes. 
 | `w`, `h`  | requis       | Taille en unités du monde. Au zoom 1 de la caméra, une unité est un pixel CSS. |
 | `color`   | requis       | `#rgb` ou `#rrggbb`. |
 | `round`   | `false`      | Dessine une ellipse dans la boîte. |
-| `anchor`  | `[0.5, 0.5]` | Le point de la boîte posé sur l'acteur, de 0 à 1. |
+| `anchor`  | `[0.5, 0.5]` | Le point de la boîte posé sur l'acteur : `[0, 0]` est son coin en haut à gauche, `[1, 1]` son coin en bas à droite. Un autre nombre donne un point hors de la boîte. |
 | `order`   | `0`          | Le plus haut est devant. 0.5 est entre 0 et 1. À ordre égal, la dernière boîte créée est devant. |
 | `opacity` | `1`          | De 0 à 1. |
 | `visible` | `true`       | `false` cache la boîte. |
@@ -64,7 +64,7 @@ Elle a `anchor`, `order`, `opacity` et `visible` comme une boîte, et ces champs
 - Avec `repeat`, un côté jamais donné est celui d'une copie. La première copie est dans le coin en haut à gauche de la boîte, et les dernières sont coupées à son bord : une boîte plus petite qu'une copie montre une copie, coupée. Avec `frame`, c'est le morceau qui se répète, pas le fichier.
 - Rien n'est dessiné tant que le fichier n'est pas là. Ensuite l'image s'affiche avec le `frame`, la taille et le retournement du moment. Un `set` d'une autre `image` pas encore chargée cache l'ancienne tout de suite.
 - `preloadImage` charge un fichier avant de le dessiner : avec `onPreload`, la première image de la scène le montre. Aucune des deux fonctions ne lit ce que `@gwenjs/assets` a chargé.
-- Un fichier qui ne charge pas donne `RENDERER:IMAGE_LOAD_FAILED` : `preloadImage` rejette avec cette erreur, et `useImage` ne dessine rien et l'envoie à `engine.errors`, une fois par chargement, quel que soit le nombre d'acteurs qui montrent le fichier. Un acteur disparu, ou un moteur arrêté, n'envoie rien.
+- Un fichier qui ne charge pas donne `RENDERER:IMAGE_LOAD_FAILED` : `preloadImage` rejette avec cette erreur, et `useImage` ne dessine rien et l'envoie à `engine.errors`, une fois par chargement, quel que soit le nombre d'acteurs qui montrent le fichier. Un acteur disparu, ou un moteur arrêté, n'envoie rien. Une image qui a échoué ne redemande pas son fichier d'elle-même : donnez-lui une autre `image`, ou créez l'acteur de nouveau.
 - Un serveur d'une autre origine doit envoyer `Access-Control-Allow-Origin`. Le navigateur demande un tel fichier deux fois : une fois pour ses pixels, une fois pour le CSS.
 
 ## Règles
@@ -96,4 +96,4 @@ Avec plusieurs viewports, les boîtes sont dans un seul : le `viewportId` des [o
 
 ## Coût
 
-Un jeu qui n'importe pas cette entrée paie moins de 100 octets, et aucun temps. Une boîte immobile ne coûte aucune écriture. Mesuré dans Chromium sur un ordinateur de bureau rapide (Apple M4 Max), thread principal par image : 1 000 boîtes qui bougent prennent 2,7 ms, et 5 000 prennent 12,9 ms, presque toute la durée d'une image à 60 Hz (16,7 ms). Triées par `y`, quand elles se dépassent sans cesse : 6,0 ms pour 1 000, mais 116 ms pour 5 000. Les éléments sont triés une fois par image, et seule une boîte qui en dépasse une autre est déplacée dans la page.
+Un jeu qui n'importe pas cette entrée paie moins de 100 octets, et aucun temps. Une boîte immobile ne coûte aucune écriture. Mesuré dans Chromium sur un ordinateur de bureau rapide (Apple M4 Max), thread principal par image : 1 000 boîtes qui bougent prennent 2,7 ms, et 5 000 prennent 12,9 ms, presque toute la durée d'une image à 60 Hz (16,7 ms). Triées par `y`, quand elles se dépassent sans cesse : 6,0 ms pour 1 000, mais 116 ms pour 5 000. Les éléments sont triés une fois par image, et seule une boîte qui en dépasse une autre est déplacée dans la page. Les images de `useImage` coûtent à peu près autant : 2,4 ms pour 1 000 qui bougent, 12,2 ms pour 5 000. Pour 1 000, c'est 3,9 ms quand chacune change aussi de `frame` dix fois par seconde, et 3,1 ms quand chacune a un `tint`, soit un filtre SVG par image. Avec `frame` et `repeat`, chaque nouveau morceau d'un fichier est découpé et encodé une fois : ce temps n'est pas mesuré.
