@@ -156,7 +156,9 @@ for (const { physicsHz, url } of [
       { centre: { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 } },
     );
     expect(seen.ok).toEqual([true, true]);
-    expect(seen.open).toEqual(seen.open.map(() => "0,0"));
+    // Temporary, until gwen#2007 is in every gwen build: the origin or the place of the coin, never the origin after it.
+    const placed = seen.open.indexOf("300,200");
+    expect(seen.open).toEqual(seen.open.map((_, at) => (placed === -1 || at < placed ? "0,0" : "300,200")));
     expect(seen.after.filter((look) => look !== "hidden" && look !== "300,200")).toEqual([]);
     expect(seen.after.at(-1)).toBe("300,200");
   });
