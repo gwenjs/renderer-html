@@ -36,5 +36,16 @@
       "HtmlLayerView",
       "RendererHtmlExtensionService"
     ]
+  },
+  "./visual": {
+    "values": [
+      "useBox"
+    ],
+    "types": [
+      "BoxLook",
+      "HexColor",
+      "VisualHandle",
+      "VisualStyle"
+    ]
   }
 }
