@@ -47,7 +47,7 @@ test.beforeEach(async ({ page }) => {
           box.checkVisibility({ visibilityProperty: true }),
         ).length,
     );
-  await expect.poll(drawn, "the boxes on the page, without the hidden one").toBe(10);
+  await expect.poll(drawn, "the boxes on the page, without the hidden one").toBe(11);
 });
 
 test("size and anchor, about (0, 0) at the centre of the screen, with no layer in the config", async ({ page }) => {
@@ -58,6 +58,11 @@ test("size and anchor, about (0, 0) at the centre of the screen, with no layer i
 test("a box turns and scales with its actor about its anchor, and half a unit is not rounded", async ({ page }) => {
   const found = await painted(page, [[300, 40], [-100, 0]]);
   expect(found.map(({ box }) => box)).toEqual(["20x80@280,0", "20x50@-110,-25"]);
+});
+
+test("a kit that draws with #gwen/visual and names no renderer is drawn by this one", async ({ page }) => {
+  const [coin] = await painted(page, [[400, 0]]);
+  expect(coin?.box).toBe("40x20@380,-10");
 });
 
 test("round, opacity and visible", async ({ page }) => {

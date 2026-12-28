@@ -54,6 +54,10 @@ describe("renderer-html module", () => {
     expect(validate({})).toEqual([]);
   });
 
+  it("implements the contract entry visual with the entry ./visual of this package", () => {
+    expect(Reflect.get(rendererHtml, "implements")).toEqual({ visual: "@gwenjs/renderer-html/visual" });
+  });
+
   it("declares no layers default: the plugin owns it", () => {
     const defaults: unknown = Reflect.get(rendererHtml, "defaults");
     expect(Reflect.get(Object(defaults), "layers")).toBeUndefined();
