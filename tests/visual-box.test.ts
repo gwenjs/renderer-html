@@ -9,13 +9,16 @@ import { startScenes } from "@gwenjs/core/testing";
 import type { EntityId } from "@gwenjs/schema";
 import { useBox } from "../src/visual.js";
 import { useHTML } from "../src/composables/use-html.js";
-import { closeSessions, openSession } from "./support/host.js";
+import { RENDERER_HTML_PLUGIN_NAME } from "../src/extension.js";
+import { HTMLRendererPlugin } from "../src/html-plugin.js";
+import { closeSessions, LAYERS, openSession } from "./support/host.js";
 import type { Session } from "./support/host.js";
 
 afterEach(closeSessions);
 
 const STEP = 1 / 60;
 const SIZE = { w: 10, h: 10 } as const;
+const FULL = { x: 0, y: 0, width: 1, height: 1 };
 type Box = ReturnType<typeof useBox>;
 
 /** The color of every box that shows, from the back to the front. */
@@ -106,6 +109,15 @@ describe("the order of the boxes", () => {
   });
 });
 
+/** A session, and how many writes the renderer said it lost: made in a layer whose viewport is gone. */
+async function logging() {
+  const logged: string[] = [];
+  const session = await openSession({}, true, undefined, {
+    logger: { providers: [{ handle: ({ message }) => void logged.push(message) }], minLevel: "warn" },
+  });
+  return { session, lost: () => logged.filter((message) => message.includes("suspended layer")).length };
+}
+
 describe("the life of a box", () => {
   it("it goes away with its actor, and a set made later draws nothing", async () => {
     const session = await openSession();
@@ -177,10 +189,7 @@ describe("the life of a box", () => {
   });
 
   it("a viewport that goes away and comes back shows the boxes again, in their order, at their actor", async () => {
-    const logged: string[] = [];
-    const session = await openSession({}, true, undefined, {
-      logger: { providers: [{ handle: ({ message }) => void logged.push(message) }], minLevel: "warn" },
-    });
+    const { session, lost } = await logging();
     await spawn(session, () => useBox({ ...SIZE, color: "#100", order: 1 }));
     const { drawn: moved } = await spawn(session, () => useBox({ ...SIZE, color: "#200", order: 2 }));
     await session.handle.advance(2, STEP);
@@ -189,14 +198,56 @@ describe("the life of a box", () => {
     await session.handle.advance(2, STEP);
     expect(shown(session)).toEqual([]);
     // Nothing is written to the lost elements, so the renderer has nothing to say about them.
-    expect(logged.filter((message) => message.includes("suspended layer"))).toEqual([]);
+    expect(lost()).toBe(0);
     moved.set({ order: 0 });
     await spawn(session, () => useBox({ ...SIZE, color: "#300", order: 0.5 }));
-    viewports.set("main", { x: 0, y: 0, width: 1, height: 1 });
+    viewports.set("main", FULL);
     await session.handle.advance(2, STEP);
     expect(shown(session)).toEqual(["#200", "#300", "#100"]);
     const slot = session.container.querySelector<HTMLElement>("[data-gwen-slot]");
     expect(slot?.style.transform).toBe("translate(0px, 0px)");
+  });
+
+  it("a viewport that goes away and comes back before the first picture of the box shows it", async () => {
+    const session = await openSession();
+    await session.handle.advance(1, STEP);
+    await spawn(session, () => useBox({ ...SIZE, color: "#100" }));
+    const viewports = session.handle.engine.inject("viewportManager");
+    viewports.remove("main");
+    viewports.set("main", FULL);
+    await session.handle.advance(2, STEP);
+    expect(shown(session)).toEqual(["#100"]);
+  });
+
+  it("a renderer that is replaced lets go of its boxes, and the next one draws its own", async () => {
+    const session = await openSession();
+    const { engine } = session.handle;
+    const { drawn: old } = await spawn(session, () => useBox({ ...SIZE, color: "#100", order: 1 }));
+    await spawn(session, () => useBox({ ...SIZE, color: "#200", order: 2 }));
+    await session.handle.advance(2, STEP);
+    const list = session.container.querySelector('[data-gwen-layer$="gwen:visual"]')?.firstElementChild;
+    const slots = [...(list?.children ?? [])];
+    expect(slots.length).toBe(2);
+    await engine.unuse(RENDERER_HTML_PLUGIN_NAME);
+    await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
+    await spawn(session, () => useBox({ ...SIZE, color: "#300" }));
+    old.set({ order: 3 });
+    await session.handle.advance(2, STEP);
+    expect(shown(session)).toEqual(["#300"]);
+    expect([...(list?.children ?? [])].map((slot) => slots.indexOf(slot))).toEqual([0, 1]);
+  });
+
+  it("a viewport that comes back is not for the boxes of a renderer that was replaced", async () => {
+    const { session, lost } = await logging();
+    const { engine } = session.handle;
+    await spawn(session, () => useBox({ ...SIZE, color: "#100" }));
+    await session.handle.advance(2, STEP);
+    engine.inject("viewportManager").remove("main");
+    expect(shown(session)).toEqual([]);
+    await engine.unuse(RENDERER_HTML_PLUGIN_NAME);
+    await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
+    engine.inject("viewportManager").set("main", FULL);
+    expect(lost()).toBe(0);
   });
 
   it("outside the factory of an actor, the error names useBox", async () => {
