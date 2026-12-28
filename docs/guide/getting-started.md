@@ -8,7 +8,7 @@ pnpm add @gwenjs/renderer-html
 
 ## Module registration
 
-Add the module in `gwen.config.ts`. `layers` names your layers. Without it, the renderer has one, `main`, at order 1:
+Add the module in `gwen.config.ts`. Without `layers`, the renderer has one layer, `main`, at order 1. This config declares two:
 
 ```ts build
 // gwen.config.ts
