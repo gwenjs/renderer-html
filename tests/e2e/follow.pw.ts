@@ -119,11 +119,14 @@ test("a slow start (the .wasm answers 700 ms late) still draws the bullet at its
   expect(away(rows)).toEqual([]);
 });
 
-for (const { physicsHz, url } of [
-  { physicsHz: 60, url: "http://127.0.0.1:4185/" },
-  { physicsHz: 0, url: "http://127.0.0.1:4186/" },
-]) {
-  test(`physicsHz ${physicsHz}: a coin spawned in a modal is drawn while it is open, and only at its place after`, async ({
+for (const { physicsHz, url, where, hidden } of [
+  { physicsHz: 60, url: "http://127.0.0.1:4185/", where: "enter", hidden: 0 },
+  { physicsHz: 0, url: "http://127.0.0.1:4186/", where: "enter", hidden: 0 },
+  // Spawned after the poses of that frame: hidden for this one, never at the origin.
+  { physicsHz: 60, url: "http://127.0.0.1:4185/", where: "update", hidden: 1 },
+  { physicsHz: 0, url: "http://127.0.0.1:4186/", where: "update", hidden: 1 },
+] as const) {
+  test(`physicsHz ${physicsHz}: a coin spawned in the ${where} of a modal is hidden for ${hidden} frame, then at its place while it is open and after`, async ({
     page,
   }) => {
     await ownTheClock(page);
@@ -131,7 +134,8 @@ for (const { physicsHz, url } of [
     await page.goto(url);
     await page.waitForFunction(() => (window.__pending?.() ?? 0) > 0, null, { polling: 50 });
     const seen = await page.evaluate(
-      async ({ centre }) => {
+      async ({ centre, where: at }) => {
+        if (window.holdLab !== undefined) window.holdLab.where = at;
         /** What the browser would paint now, with or without a render of the game since the last call. */
         const paint = (): string => {
           const coin = document.querySelector<HTMLElement>('[data-shot="coin"]');
@@ -153,13 +157,12 @@ for (const { physicsHz, url } of [
         const closed = await window.holdLab?.back();
         return { ok: [pushed?.ok, closed?.ok], open, after: [paint(), ...(await frames(20))] };
       },
-      { centre: { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 } },
+      { centre: { x: VIEWPORT.width / 2, y: VIEWPORT.height / 2 }, where },
     );
     expect(seen.ok).toEqual([true, true]);
-    // Temporary, until gwen#2007 is in every gwen build: the origin or the place of the coin, never the origin after it.
-    const placed = seen.open.indexOf("300,200");
-    expect(seen.open).toEqual(seen.open.map((_, at) => (placed === -1 || at < placed ? "0,0" : "300,200")));
-    expect(seen.after.filter((look) => look !== "hidden" && look !== "300,200")).toEqual([]);
-    expect(seen.after.at(-1)).toBe("300,200");
+    expect(seen.open).toEqual(
+      Array.from({ length: 20 }, (_, frame) => (frame < hidden ? "hidden" : "300,200")),
+    );
+    expect(seen.after).toEqual(Array.from({ length: 21 }, () => "300,200"));
   });
 }
