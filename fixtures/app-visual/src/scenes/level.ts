@@ -1,7 +1,7 @@
 import { useActor } from "#gwen/actor";
 import { defineScene, onEnter } from "#gwen/scene";
 import { Drawn } from "../actors/box.js";
-import { Coin } from "../kit/coin.js";
+import { Coin } from "arcade-kit";
 
 const RED = "#f00";
 const LIME = "#0f0";
