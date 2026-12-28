@@ -53,7 +53,7 @@ export default defineConfig({
 
 ## Le layer
 
-Le renderer crée un layer monde, `gwen:visual`, à la première boîte. Son ordre est 0, et il est sous les layers d'ordre 0 que vous déclarez. Un layer d'ordre négatif est derrière les boîtes. Les boîtes ne reçoivent aucun clic.
+Le renderer crée un layer monde, `gwen:visual`, à la première boîte. Son ordre est 1, et il est sous les layers d'ordre 1 que vous déclarez. Un layer d'ordre 0 ou moins est derrière les boîtes, comme la scène d'un renderer canvas à l'ordre 0, sa valeur par défaut. Les boîtes ne reçoivent aucun clic.
 
 Avec plusieurs viewports, les boîtes sont dans un seul : le `viewportId` des [options](/fr/api/options), sinon le premier.
 

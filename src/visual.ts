@@ -3,7 +3,7 @@
  * elements. The types and the rules are those of `#gwen/visual` (`@gwenjs/schema`).
  *
  * The elements live in one world layer that belongs to the renderer: it is made at the first look,
- * under every layer of order 0 or more that the game declares.
+ * under every layer of order 1 or more that the game declares, over the scene of a canvas renderer at order 0.
  */
 
 import { useEntityId } from "#gwen/actor";
@@ -52,13 +52,13 @@ function shelfOf(engine: Engine): Shelf {
   if (known !== undefined) return known;
   const shelf: Shelf = { looks: [], made: 0, stale: false };
   shelves.set(layers, shelf);
-  const layer = addEntryLayer(engine, layers, LAYER, { order: 0, coordinate: "world" });
+  const layer = addEntryLayer(engine, layers, LAYER, { order: 1, coordinate: "world" });
   const hooks = pluginHooks.get(layers) ?? engine.hooks;
   hooks.hook("renderer-html:frame", () => arrange(shelf));
   /** The looks whose slot left the page with its viewport. */
   const lost = (): Drawn[] => shelf.looks.filter((one) => !one.el.parentElement?.parentElement);
   const back = (): void => lost().forEach((one) => one.show());
-  // Under the layers of order 0 of the game, and viewport hooks that run after the renderer's.
+  // Under the layers of order 1 of the game, and viewport hooks that run after the renderer's.
   const ready = (): void => {
     layer?.element.parentElement?.prepend(layer.element);
     hooks.hook("viewport:remove", () => lost().forEach((one) => one.html.follow(null)));

@@ -40,7 +40,8 @@ import type {
 
 export interface HTMLRendererOptions {
   /**
-   * Named layers this renderer manages. At least one required.
+   * Named layers this renderer manages, at least one. The plugin declares `main`, at order 1, when
+   * the option is left out.
    * Use `HTMLLayerDef` (instead of `LayerDef`) to bind a layer to a specific viewport
    * via the optional `viewportId` field.
    */
