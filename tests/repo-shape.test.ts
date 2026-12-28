@@ -11,7 +11,7 @@ describe("repository shape", () => {
       "@gwenjs/core": CORE_RANGE,
       "@gwenjs/kit": CORE_RANGE,
       "@gwenjs/renderer-core": CORE_RANGE,
-      "@gwenjs/schema": "^0.1.1",
+      "@gwenjs/schema": "^1.0.0-alpha.0",
     });
   });
 
