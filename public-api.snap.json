@@ -20,7 +20,9 @@
     "values": [
       "default"
     ],
-    "types": []
+    "types": [
+      "RendererHtmlModuleOptions"
+    ]
   },
   "./extension": {
     "values": [
