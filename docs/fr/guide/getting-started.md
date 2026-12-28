@@ -8,7 +8,7 @@ pnpm add @gwenjs/renderer-html
 
 ## Enregistrement du module
 
-Ajoutez le module dans `gwen.config.ts`. `layers` nomme vos layers. Sans lui, le renderer en a un, `main`, à l'ordre 1 :
+Ajoutez le module dans `gwen.config.ts`. Sans `layers`, le renderer a un seul layer, `main`, à l'ordre 1. Cette config en déclare deux :
 
 ```ts build
 // gwen.config.ts
