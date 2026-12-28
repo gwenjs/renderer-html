@@ -16,7 +16,14 @@ import type { HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
-export type { BoxLook, HexColor, VisualHandle, VisualStyle } from "@gwenjs/schema";
+export type {
+  AssetRef,
+  BoxLook,
+  HexColor,
+  ImageLook,
+  VisualHandle,
+  VisualStyle,
+} from "@gwenjs/schema";
 
 type Engine = ReturnType<typeof useEngine>;
 
@@ -166,3 +173,8 @@ export const useBox: VisualEntry["useBox"] = (look) => {
   });
   return { set: (change) => set(change) };
 };
+
+/** Draws nothing yet. */
+export const useImage: VisualEntry["useImage"] = () => ({ set() {} });
+/** Loads nothing yet. */
+export const preloadImage: VisualEntry["preloadImage"] = async () => {};
