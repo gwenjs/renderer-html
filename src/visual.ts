@@ -6,14 +6,13 @@
  * under every layer of order 0 or more that the game declares.
  */
 
-import { onDisable, onEnable, useEntityId } from "#gwen/actor";
-import { isEntityDormant, onCleanup, useEngine } from "#gwen/core";
-import { getCurrentScope } from "@gwenjs/kit";
+import { useEntityId } from "#gwen/actor";
+import { onCleanup, useEngine } from "#gwen/core";
 import type { BoxLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
-import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
+import { addEntryLayer, followOwner } from "./entry-layer.js";
 import type { HTMLRendererHandle } from "./html-handle.js";
-import { layerAdders, pluginHooks } from "./html-renderer-service.js";
+import { pluginHooks } from "./html-renderer-service.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type { BoxLook, HexColor, VisualHandle, VisualStyle } from "@gwenjs/schema";
@@ -52,11 +51,7 @@ function shelfOf(engine: Engine): Shelf {
   if (known !== undefined) return known;
   const shelf: Shelf = { looks: [], made: 0, stale: false };
   shelves.set(layers, shelf);
-  const layer = layerAdders.get(layers)?.(LAYER, { order: 0, coordinate: "world" });
-  if (layer !== undefined) {
-    layer.element.style.pointerEvents = "none";
-    engine.hooks.callHook("renderer-html:layer-added", layer.view);
-  }
+  const layer = addEntryLayer(engine, layers, LAYER, { order: 0, coordinate: "world" });
   const hooks = pluginHooks.get(layers) ?? engine.hooks;
   hooks.hook("renderer-html:frame", () => arrange(shelf));
   /** The looks whose slot left the page with its viewport. */
@@ -111,7 +106,6 @@ function useLook<L extends VisualStyle>(
 ): (change: Partial<L>) => void {
   const engine = useEngine(name);
   const entity = useEntityId(name);
-  const scope = getCurrentScope();
   const shelf = shelfOf(engine);
   const made = shelf.made++;
   const html = useHTML(LAYER, `${entity}:${made}`);
@@ -119,10 +113,9 @@ function useLook<L extends VisualStyle>(
   // One pixel, which `paint` stretches: the browser rounds a `width` to its grid before the zoom.
   el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
   let now = look;
-  // At the start only in dev, for a hot replace. An actor with no component never reads as dormant.
-  let pooled = scope?.state === "dormant" || isEntityDormant(engine, entity);
+  let awake = true;
 
-  const reveal = (): void => html.setVisible(now.visible !== false && !pooled);
+  const reveal = (): void => html.setVisible(now.visible !== false && awake);
   const write = (): void => {
     reveal();
     el.style.opacity = String(now.opacity ?? 1);
@@ -145,15 +138,9 @@ function useLook<L extends VisualStyle>(
   shelf.stale = true;
   write();
 
-  const sleep = (to: boolean): void => {
-    pooled = to;
+  followOwner(engine, (to) => {
+    awake = to;
     reveal();
-  };
-  // Under a modal overlay the state of an actor is `covered`, in its pool or not: its pool tells.
-  onDisable(() => sleep(true));
-  onEnable(() => sleep(false));
-  scope?.onStateChange((state) => {
-    if (state === "dormant" || state === "active") sleep(state === "dormant");
   });
   onCleanup(() => void shelf.looks.splice(shelf.looks.indexOf(one), 1));
 

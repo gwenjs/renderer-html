@@ -8,7 +8,7 @@ A game plugin can add behaviour on top of `@gwenjs/renderer-html` without touchi
 |---|---|
 | `renderer-html:extension` | The service an extension reads in `setup`: `layer(name)`, `layerNames()`, `allocateHandle(layer, slot)`, `contentAdapters`. |
 | `renderer-html:frame` | Hook fired once per render, after the flush and the camera transforms. Payload: `HtmlFrame` (`frameCount`). |
-| `renderer-html:layer-added`, `renderer-html:layer-removed` | Hooks fired when a template layer appears or goes away. The first one also fires for the layer of [`useBox()`](/api/visual). |
+| `renderer-html:layer-added`, `renderer-html:layer-removed` | Hooks fired when a template layer appears or goes away. The first one also fires for the layers of [`useBox()`](/api/visual) and [`useHudText()`](/api/hud). |
 | `contentAdapters` | A registry of `HtmlContentAdapter`: renders content that is neither a string nor an element (a JSX tree, for example). |
 
 The version of the entry is `RENDERER_HTML_EXTENSION_API`: `{ major: 1, minor: 0 }`. An extension writes it as literals, so that the number it was built for is baked into its own build.

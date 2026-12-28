@@ -1,0 +1,47 @@
+# useHudText()
+
+Affiche un texte dans un coin de l'écran. Vous n'écrivez pas de HTML et ne déclarez pas de layer.
+
+```ts build
+import { defineActor } from '@gwenjs/core/actor'
+import { onUpdate } from '@gwenjs/core/system'
+import { useHudText } from '@gwenjs/renderer-html/hud'
+
+export const Clock = defineActor(() => {
+  const text = useHudText('time', 'top-right')
+  let time = 0
+  onUpdate((dt) => {
+    time += dt
+    text.set(`TIME ${Math.floor(time)}`)
+  })
+})
+```
+
+Appelez-la dans la factory d'un acteur, d'un système ou d'une scène : `useHudText(name, corner)`, où `corner` vaut `'top-left'` ou `'top-right'`. `set` change le texte.
+
+## Règles
+
+- `name` est un nom pour votre CSS, pas une clé : deux acteurs qui demandent `score` ont chacun leur texte.
+- Les textes d'un même coin s'empilent, le premier créé en haut.
+- Le texte s'affiche comme vous l'écrivez : les espaces sont gardés, `\n` commence une ligne, un texte long n'est pas coupé, et le HTML reste du texte.
+- Un texte vide ne prend pas de place.
+- Le texte disparaît avec son propriétaire. Tant que sa scène dort ou que son acteur attend dans son pool, il est caché et ne prend pas de place. Sous une scène modale, il reste affiché.
+- Un clic sur un texte va au jeu qui est dessous.
+
+## Style
+
+Blanc avec un contour sombre, 22px monospace : il se lit sur tous les fonds. Le style par défaut n'a aucun poids : une simple règle de votre jeu gagne, où que soit votre feuille :
+
+```css
+[data-gwen-hud='score'] {
+  color: gold;
+}
+```
+
+## Le layer
+
+Le renderer crée un layer écran, `gwen:hud`, au premier texte. Son ordre est 100 : un layer de votre jeu d'ordre supérieur passe devant, un layer d'ordre inférieur passe derrière.
+
+## Dans un kit
+
+Un paquet importe `useHudText` depuis `#gwen/hud` et ne nomme aucun renderer, comme [`useBox`](/fr/api/visual#dans-un-kit). Quand deux modules listés implémentent `#gwen/hud`, le jeu doit choisir, avec `contracts: { hud: '@gwenjs/renderer-html' }`.
