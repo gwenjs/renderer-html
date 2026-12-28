@@ -154,6 +154,22 @@ describe("the layer of the texts", () => {
     await session.handle.advance(1, STEP);
     expect(painted(session)).toEqual(["same", "gwen:hud", "over"]);
   });
+
+  it("is made once when an extension shows a text as soon as it is told", async () => {
+    const session = await openSession();
+    const told: string[] = [];
+    session.handle.engine.hooks.hook("renderer-html:layer-added", ({ name }) => {
+      told.push(name);
+      // The cap ends the test when each text makes a layer.
+      if (told.length < 4) withCleanup(() => useHudText("fps", "top-right").set("60"));
+    });
+    await spawn(session, "score", "top-left", "1");
+    await session.handle.advance(1, STEP);
+    expect(told).toEqual(["gwen:hud"]);
+    expect(shown(session)).toEqual({ left: ["score=1"], right: ["fps=60"] });
+    const stats = session.handle.engine.inject("layerManager").getStats();
+    expect(stats.renderers["renderer:html"]?.layers["gwen:hud"]?.domNodes).toBe(2);
+  });
 });
 
 describe("a text made while the game runs", () => {
