@@ -143,6 +143,64 @@ test("repeat: copies of the part from the top left corner, the last ones cut, an
   expect(found.map(({ box }) => box)).toEqual(["80x24@-400,0", "72x24@-200,0", "60x40@0,0", "24x8@200,0", "80x24@300,0"]);
 });
 
+test("a repeat has exactly the size asked, when it is not a whole number of pixels of the file", async ({ page }) => {
+  await load(page, SHEET.url);
+  const look = { image: SHEET, frame: MAN, anchor: [0, 0] } as const;
+  await spawn(page, {
+    big: { at: [-500, 0], look: { ...look, repeat: [128, 64], w: 60, h: 60 } },
+    wide: { at: [-300, 0], look: { ...look, repeat: [80, 40], w: 83, h: 40 } },
+    half: { at: [-100, 0], look: { ...look, repeat: [32, 16], w: 75, h: 16, tint: "#fff" } },
+    flipped: { at: [100, 0], look: { ...look, repeat: [80, 40], w: 83, h: 43, flipX: true, flipY: true, pixelated: true } },
+    none: { at: [300, 0], look: { ...look, repeat: [0, 0], w: 60, h: 60 } },
+  });
+  await settle(page);
+  const found = await painted(page, [[-470, 30], [-260, 20], [-60, 10], [140, 20], [330, 30]], 160);
+  expect(found.map(({ box }) => box)).toEqual(["60x60@-500,0", "83x40@-300,0", "75x16@-100,0", "83x43@100,0", "nothing"]);
+  // A flip turns the cut copy too: the first 3 units are the start of a copy, mirrored.
+  expect(await colorsAt(page, [[101, 41], [104, 41], [182, 41], [182, 4]])).toEqual([RED, BLUE, RED, YELLOW]);
+  await set(page, "none", { repeat: [30, 30] });
+  await set(page, "big", { repeat: [30, 30] });
+  await settle(page);
+  expect((await painted(page, [[330, 30], [-470, 30]])).map(({ box }) => box)).toEqual(["60x60@300,0", "60x60@-500,0"]);
+});
+
+test("a wall of 40 by 640 is one element, of exactly this size", async ({ page }) => {
+  await load(page, SHEET.url);
+  const wall: Looks = { wall: { at: [0, 0], look: { image: SHEET, frame: MAN, repeat: [32, 12], w: 40, h: 640 } } };
+  await spawn(page, wall);
+  expect(await boxes(page, wall, 700)).toEqual({ wall: "40x640@-20,-320" });
+  await expect(page.locator("[data-gwen-slot] *")).toHaveCount(1);
+});
+
+test("a part to repeat is made once, for every actor and every set", async ({ page }) => {
+  await load(page, SHEET.url);
+  await page.evaluate(() => {
+    const { toDataURL } = HTMLCanvasElement.prototype;
+    HTMLCanvasElement.prototype.toDataURL = function (...given) {
+      document.body.append(document.createElement("made-part"));
+      return toDataURL.apply(this, given);
+    };
+  });
+  const wall = { image: SHEET, frame: MAN, repeat: [32, 16], w: 80, h: 24 } as const;
+  await spawn(page, { a: { at: [-200, 0], look: wall }, b: { at: [0, 0], look: wall } });
+  for (const w of [70, 60, 50]) await set(page, "a", { w, frame: [8, 4, 16, 8] });
+  await expect(page.locator("made-part")).toHaveCount(1);
+  await set(page, "a", { frame: SNOW });
+  await expect(page.locator("made-part")).toHaveCount(2);
+});
+
+test("a url with quotes, spaces and brackets is drawn, and opacity is that of the picture", async ({ page }) => {
+  await page.route(/big/, (route) => route.fulfill({ path: new URL("wide.png", PUBLIC).pathname }));
+  const image = ref(`/the "big" one's (1).png`);
+  await load(page, image.url);
+  await spawn(page, { hero: { at: [0, 0], look: { image, opacity: 0.6 } } });
+  await settle(page);
+  const [red = "", blue = ""] = await colorsAt(page, [[-10, 0], [10, 0]]);
+  // 0.6 of red over white: 102, but for the rounding of the browser.
+  const [r, g, b] = red.split(" ").map(Number);
+  expect([r, Math.abs((g ?? 0) - 102) < 3, g === b, blue]).toEqual([255, true, true, `${g} ${g} 255`]);
+});
+
 test("tint multiplies the colours and keeps what is clear, and goes away with undefined", async ({ page }) => {
   await load(page, SHEET.url);
   const look = { w: 80, h: 40, image: SHEET } as const;
@@ -294,24 +352,55 @@ for (const scene of ["ready", "late"] as const)
     expect(asked).toHaveLength(1);
   });
 
-test("a preloaded file of another origin is drawn with no other request", async ({ page }) => {
-  let allowed = true;
+/** `cdn.test` gives the file with its pixels, and the copy for CSS only when `css` is set. */
+async function cdn(page: Page) {
+  const server = { pixels: true, css: true };
   await page.route("http://cdn.test/wide.png", (route) =>
-    allowed
+    (route.request().headers()["origin"] === undefined ? server.css : server.pixels)
       ? route.fulfill({
           body: readFileSync(new URL("wide.png", PUBLIC)),
           contentType: "image/png",
-          headers: { "access-control-allow-origin": "*" },
+          headers: { "access-control-allow-origin": "*", "cache-control": "no-store" },
         })
       : route.abort(),
   );
-  const url = "http://cdn.test/wide.png";
-  await load(page, url);
-  allowed = false;
+  return server;
+}
+const FAR = ref("http://cdn.test/wide.png");
+
+test("a preloaded file of another origin is drawn with no other request, even much later", async ({ page }) => {
+  const server = await cdn(page);
+  await load(page, FAR.url);
+  Object.assign(server, { pixels: false, css: false });
+  await (await page.context().newCDPSession(page)).send("HeapProfiler.collectGarbage");
   const looks: Looks = {
-    hero: { at: [0, 0], look: { image: ref(url), w: 80 } },
-    wall: { at: [200, 0], look: { image: ref(url), frame: [0, 0, 20, 20], repeat: [10, 10], w: 80, tint: "#f00" } },
+    hero: { at: [0, 0], look: { image: FAR, w: 80 } },
+    wall: { at: [200, 0], look: { image: FAR, frame: [0, 0, 20, 20], repeat: [10, 10], w: 80, tint: "#f00" } },
   };
   await spawn(page, looks);
   expect(await boxes(page, looks)).toEqual({ hero: "80x40@-40,-20", wall: "80x10@160,-5" });
+});
+
+test("a file of another origin whose copy for CSS is lost has failed: it is told, and can be asked again", async ({ page }) => {
+  const server = await cdn(page);
+  server.css = false;
+  const errors = () => page.evaluate(() => globalThis.__images?.errors);
+  const hero: Looks = { hero: { at: [0, 0], look: { image: FAR, w: 80 } } };
+  await spawn(page, hero);
+  await expect.poll(errors).toEqual([`RENDERER:IMAGE_LOAD_FAILED The picture "${FAR.url}" is not drawn.`]);
+  expect(await boxes(page, hero)).toEqual({ hero: "nothing" });
+  const code = () =>
+    page.evaluate(
+      (image) => globalThis.__images?.preload(image).then(() => "loaded", (error: unknown) => Reflect.get(Object(error), "code")),
+      FAR,
+    );
+  expect(await code()).toBe("RENDERER:IMAGE_LOAD_FAILED");
+  server.css = true;
+  expect(await code()).toBe("loaded");
+  const next: Looks = { next: { at: [200, 0], look: { image: FAR, w: 80 } } };
+  await spawn(page, next);
+  // The picture that failed stays empty: only another `image` makes it ask again.
+  await set(page, "hero", { w: 60 });
+  expect(await boxes(page, { ...hero, ...next })).toEqual({ hero: "nothing", next: "80x40@160,-20" });
+  expect(await errors()).toHaveLength(1);
 });
