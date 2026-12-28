@@ -4,7 +4,6 @@
  * Built with defineRendererService. The extension adds:
  * - `allocateHandle`          — returns an HTMLRendererHandle for a given layer and slot key
  * - `syncFollowers`           — places the handles that follow an entity (called in engine:render)
- * - `pauseFollowers`          — shows or hides the handles with no pose yet (called when a hold starts or ends)
  * - `layerView`, `layerNames` — read-only views of the layers (read by `renderer-html:extension`)
  * - `applyViewportTransforms` — applies the orthographic CSS transform to all layers
  *   whose resolved viewport matches the given id (called by the plugin in the engine:render hook)
@@ -107,12 +106,6 @@ export const HTMLRenderer = defineRendererService<
      * Called by the plugin on every `engine:render`. A no-op while no handle follows.
      */
     syncFollowers(): void;
-    /**
-     * Tell the handles that wait for a first pose whether the simulation is held. Called by the
-     * plugin on `engine:pause` and `engine:resume`.
-     * @internal
-     */
-    pauseFollowers(paused: boolean): void;
     /** The read-only view of the layer `name`, or `undefined` when there is no such layer. */
     layerView(name: string): HtmlLayerView | undefined;
     /** The layer names: the static layers in declaration order, then the template layers. */
@@ -194,11 +187,7 @@ export const HTMLRenderer = defineRendererService<
     htmlLayers.set(name, new HTMLLayer(name, def, opts.log));
   }
 
-  const following: HandleFollowing = {
-    reader: opts.transforms,
-    followers: new Set(),
-    paused: false,
-  };
+  const following: HandleFollowing = { reader: opts.transforms, followers: new Set() };
   /** One sample for every followed handle of this renderer: `read` fills it, nothing is allocated. */
   const sample: TransformSample2D = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
 
@@ -303,11 +292,6 @@ export const HTMLRenderer = defineRendererService<
         for (const handle of following.followers) handle.syncPose(sample);
       },
 
-      pauseFollowers(paused: boolean): void {
-        following.paused = paused;
-        for (const handle of following.followers) handle.syncWait();
-      },
-
       applyViewportTransforms(
         viewportId: string,
         camX: number,
@@ -392,5 +376,4 @@ export const HTMLRenderer = defineRendererService<
   };
 });
 
-/** The service of `renderer:html`. `pauseFollowers` is between the plugin and its service. */
-export type HTMLRendererService = Omit<ReturnType<typeof HTMLRenderer>, "pauseFollowers">;
+export type HTMLRendererService = ReturnType<typeof HTMLRenderer>;
