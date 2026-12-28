@@ -91,12 +91,14 @@ export const CharacterActor = defineActor(CharacterPrefab, () => {
 
   onStart(() => {
     handle.mount('<div class="label">Joueur</div>')
-    // Le slot est placé au transform 2D de l'entité à chaque rendu.
+    // Le slot est placé, tourné et mis à l'échelle comme le transform 2D de l'entité à chaque rendu.
     // La transformation caméra du layer gère la projection.
     handle.follow(id)
   })
 })
 ```
+
+L'étiquette tourne et change d'échelle avec le personnage. Pour une étiquette droite, voir [un élément qui ne tourne pas](/fr/api/html-handle#un-element-qui-ne-tourne-pas).
 
 ## Mathématiques de la transformation caméra
 
@@ -114,6 +116,10 @@ div intérieure du layer  (transformation caméra) :
 
 slot d'entité (syncWorldPosition) :
   transform: translate(worldX, worldY)
+
+slot d'entité (follow) :
+  transform-origin: 0 0
+  transform: translate(worldX, worldY) rotate(rotation) scale(scaleX, scaleY)
 
 Résultat : screenX = vpW/2 + (worldX - camX*px) * zoom ✓ (px = py = 1 sans parallax)
 ```

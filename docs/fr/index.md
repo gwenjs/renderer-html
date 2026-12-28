@@ -19,7 +19,9 @@ features:
   - title: String · HTMLElement · JSX
     details: Passez des chaînes HTML brutes, des nœuds DOM existants ou des éléments JSX depuis n'importe quel framework via un adaptateur FrameworkRenderFn.
   - title: Projection en espace monde
-    details: Attachez des éléments UI à une entité qui bouge avec follow(), ou à une position fixe du monde avec syncWorldPosition(), pour les bulles de dialogue, barres de vie au-dessus des personnages, et effets similaires.
+    details: Attachez des éléments UI à une entité qui bouge avec follow(), ou à une position fixe du monde avec syncWorldPosition(), pour les bulles de dialogue, barres de vie au-dessus des personnages, et effets similaires. Un élément qui suit une entité tourne et change d'échelle avec elle.
+    link: /fr/api/html-handle#un-element-qui-ne-tourne-pas
+    linkText: Garder une étiquette droite
   - title: Nettoyage automatique
     details: useHTML() enregistre onDestroy() automatiquement — aucun unmount manuel nécessaire dans le code des acteurs.
 ---

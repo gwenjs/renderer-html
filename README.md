@@ -63,6 +63,8 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 })
 ```
 
+The label turns and scales with the enemy. For one that stays straight, see [An element that does not turn](https://gwenjs.github.io/renderer-html/api/html-handle#an-element-that-does-not-turn).
+
 ## API
 
 - `HTMLRendererPlugin`, `HTMLRendererPluginOptions` — the plugin (it renders in the `engine:render` hook)
@@ -70,7 +72,7 @@ export const EnemyActor = defineActor(EnemyPrefab, () => {
 - `HTMLRenderer`, `HTMLRendererOptions`, `HTMLRendererService` — the service behind `renderer:html`
 - `HTMLLayerDef`, `HTMLLayerTemplate` — layer declarations
 - `useHTML()` — a handle on a named layer, from an actor, a system or a scene
-- `HTMLRendererHandle` — the handle type: an `HTMLHandle` plus `follow(entity)`, which places the handle at the interpolated pose of an entity read through `transform:2d`
+- `HTMLRendererHandle` — the handle type: an `HTMLHandle` plus `follow(entity)`, which places, turns and scales the handle at the interpolated pose of an entity read through `transform:2d`
 
 ## Extending
 

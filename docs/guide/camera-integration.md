@@ -88,12 +88,14 @@ export const CharacterActor = defineActor(CharacterPrefab, () => {
 
   onStart(() => {
     handle.mount('<div class="label">Player</div>')
-    // The slot is placed at the entity's 2D transform on every render.
+    // The slot is placed, turned and scaled like the entity's 2D transform on every render.
     // The layer camera transform handles projection — no camera access needed here.
     handle.follow(id)
   })
 })
 ```
+
+The label turns and scales with the character. For one that stays straight, see [an element that does not turn](/api/html-handle#an-element-that-does-not-turn).
 
 ## Camera transform math
 
@@ -110,6 +112,10 @@ layer inner div  (camera transform):
 
 entity slot (syncWorldPosition):
   transform: translate(worldX, worldY)
+
+entity slot (follow):
+  transform-origin: 0 0
+  transform: translate(worldX, worldY) rotate(rotation) scale(scaleX, scaleY)
 
 Result: screenX = vpW/2 + (worldX - camX*px) * zoom ✓ (px = py = 1 without parallax)
 ```

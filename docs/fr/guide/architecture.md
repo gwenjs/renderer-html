@@ -71,7 +71,7 @@ Où :
 - `camX / camY` — centre de la caméra en espace monde
 - `zoom` — pixels par unité monde (1 = pas de zoom, 2 = monde agrandi ×2)
 
-Les slots d'entité définissent `translate(wx, wy)` en **unités monde** via `handle.syncWorldPosition(wx, wy)`. Le `scale(zoom)` sur la div inner convertit automatiquement les unités monde en pixels — aucun calcul de zoom par entité n'est nécessaire. Un viewport sans caméra orthographique active utilise une caméra virtuelle en `(0, 0)` avec zoom 1 : sans caméra, le monde `(0, 0)` est au centre du viewport.
+Les slots d'entité définissent `translate(wx, wy)` en **unités monde** via `handle.syncWorldPosition(wx, wy)`. `handle.follow(entity)` ajoute la rotation et l'échelle de l'entité, autour de sa place. Le `scale(zoom)` sur la div inner convertit automatiquement les unités monde en pixels — aucun calcul de zoom par entité n'est nécessaire. Un viewport sans caméra orthographique active utilise une caméra virtuelle en `(0, 0)` avec zoom 1 : sans caméra, le monde `(0, 0)` est au centre du viewport.
 
 `transform-origin: 0 0` sur la div inner est critique : sans lui, le pivot du scale serait au centre de l'élément et les calculs de translate seraient incorrects.
 
