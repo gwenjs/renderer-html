@@ -8,8 +8,8 @@ export default defineConfig({
     environment: 'happy-dom',
     // renderer-core keeps #gwen ids in its built files, so Vite loads it.
     // plugin-conformance imports dist/index.js; inlined, that import also goes through Vite,
-    // which resolves the #gwen ids of renderer-core with engineEntryAliases.
-    server: { deps: { inline: ['@gwenjs/renderer-core', '@gwenjs/plugin-conformance'] } },
+    // which resolves the #gwen ids of renderer-core with engineEntryAliases. camera-core keeps them too.
+    server: { deps: { inline: ['@gwenjs/renderer-core', '@gwenjs/plugin-conformance', '@gwenjs/camera-core'] } },
     projects: [
       // The whole suite: no define, so __GWEN_DEV__ reads its typeof fallback (true).
       { extends: true, test: { name: 'dev', exclude: ['**/node_modules/**', 'tests/**/*.flag-off.test.ts'] } },
