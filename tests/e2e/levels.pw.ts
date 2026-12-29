@@ -1,5 +1,6 @@
 /** The pictures between two levels (#74). Real build, real Chromium, the pictures it paints. */
 import { expect, test } from "@playwright/test";
+import type { Page } from "@playwright/test";
 import { ownTheClock } from "./support/clock.js";
 import { colorsAt, film, VIEWPORT } from "./support/pixels.js";
 import type { Point } from "./support/pixels.js";
@@ -17,17 +18,37 @@ function changesOf(pictures: string[][]): string[] {
   return pictures.map(([a, b, c, d]) => `${drawn(a, b)}:${drawn(c, d)}`).filter((one, i, all) => one !== all[i - 1]);
 }
 
-test("from one level to the next, no picture has an empty world, and none has the two levels", async ({ page }) => {
+type Move = readonly [to: "meadow" | "cave", verb?: "push" | "back"];
+
+/** Start in the meadow, make each move in turn, and give the levels of each picture that is not like the one before. */
+async function walk(page: Page, moves: readonly Move[], slow?: typeof globalThis.__slow): Promise<string[]> {
   await page.setViewportSize(VIEWPORT);
   await page.goto(LEVELS);
   await expect.poll(() => colorsAt(page, POINTS)).toEqual(MEADOW);
   const stop = await film(page, POINTS);
-  for (const [to, level] of [["cave", CAVE], ["meadow", MEADOW], ["cave", CAVE], ["meadow", MEADOW]] as const) {
-    await page.evaluate((door) => void (globalThis.__door = door), to);
-    await expect.poll(() => colorsAt(page, POINTS)).toEqual(level);
+  for (const [to, verb] of moves) {
+    await page.evaluate((next) => void Object.assign(globalThis, next), { __door: to, __verb: verb, __slow: slow });
+    await expect.poll(() => colorsAt(page, POINTS)).toEqual(to === "cave" ? CAVE : MEADOW);
   }
-  const seen = await stop();
-  expect(changesOf(seen)).toEqual(["meadow:meadow", "cave:cave", "meadow:meadow", "cave:cave", "meadow:meadow"]);
+  return changesOf(await stop());
+}
+const [IN_MEADOW, IN_CAVE] = ["meadow:meadow", "cave:cave"];
+
+test("from one level to the next, no picture has an empty world, and none has the two levels", async ({ page }) => {
+  const seen = await walk(page, [["cave"], ["meadow"], ["cave"], ["meadow"]]);
+  expect(seen).toEqual([IN_MEADOW, IN_CAVE, IN_MEADOW, IN_CAVE, IN_MEADOW]);
+});
+
+for (const slow of ["preload", "transition", "exit"] as const)
+  test(`a navigation whose ${slow} lasts: the old level stays alone, then the two change on one picture`, async ({ page }) => {
+    expect(await walk(page, [["cave"], ["meadow"]], slow)).toEqual([IN_MEADOW, IN_CAVE, IN_MEADOW]);
+  });
+
+test("a push from a level that is kept asleep, and the back to it: no picture has an empty world, and none has the two levels", async ({
+  page,
+}) => {
+  const seen = await walk(page, [["cave", "push"], ["meadow", "back"], ["cave", "push"], ["meadow", "back"]]);
+  expect(seen).toEqual([IN_MEADOW, IN_CAVE, IN_MEADOW, IN_CAVE, IN_MEADOW]);
 });
 
 test("at 144 pictures a second, each picture has the old level or the new one, whole, whatever the time left to the next step", async ({
@@ -55,6 +76,6 @@ test("at 144 pictures a second, each picture has the old level or the new one, w
     changes.push(changesOf(seen).join(" > "));
     await frames(8);
   }
-  const [there, back] = ["meadow:meadow > cave:cave", "cave:cave > meadow:meadow"];
+  const [there, back] = [`${IN_MEADOW} > ${IN_CAVE}`, `${IN_CAVE} > ${IN_MEADOW}`];
   expect(changes).toEqual(Array.from({ length: 12 }, (_, change) => (change % 2 === 0 ? there : back)));
 });

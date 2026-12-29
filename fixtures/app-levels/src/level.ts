@@ -1,5 +1,5 @@
 import { useActor } from "#gwen/actor";
-import { onEnter, useScenes, useSystem } from "#gwen/scene";
+import { onEnter, onExit, onPreload, onTransitionExit, useScenes, useSystem } from "#gwen/scene";
 import { defineSystem, onUpdate } from "#gwen/system";
 import { useHTML } from "@gwenjs/renderer-html";
 import { Hero } from "./actors/hero.js";
@@ -7,6 +7,10 @@ import { Hero } from "./actors/hero.js";
 declare global {
   /** The door that the hero takes in the next update. */
   var __door: "meadow" | "cave" | undefined;
+  /** How it moves: `replace` when there is none. */
+  var __verb: "push" | "back" | undefined;
+  /** What takes a fifth of a second in a navigation. */
+  var __slow: "preload" | "transition" | "exit" | undefined;
 }
 
 const Doors = defineSystem(() => {
@@ -14,9 +18,15 @@ const Doors = defineSystem(() => {
   onUpdate(() => {
     const to = globalThis.__door;
     globalThis.__door = undefined;
-    if (to !== undefined) void scenes.replace(to);
+    if (to === undefined) return;
+    const verb = globalThis.__verb ?? "replace";
+    void (verb === "back" ? scenes.back() : scenes[verb](to));
   });
 });
+
+const slow = (part: typeof globalThis.__slow) => async (): Promise<void> => {
+  if (globalThis.__slow === part) await new Promise((done) => setTimeout(done, 200));
+};
 
 /** What the two levels have: a sky on the screen, a wall and a hero at `x` in the world. */
 export function drawLevel(color: string, x: number) {
@@ -26,5 +36,12 @@ export function drawLevel(color: string, x: number) {
   wall.syncWorldPosition(x, 0);
   const heroes = useActor(Hero);
   useSystem(Doors());
-  onEnter(() => void heroes.spawn({ color }, { at: [x, 100] }));
+  onPreload(slow("preload"));
+  onTransitionExit(slow("transition"));
+  onExit(slow("exit"));
+  let first = true;
+  onEnter(() => {
+    if (first) heroes.spawn({ color }, { at: [x, 100] });
+    first = false; // a level that wakes has its hero
+  });
 }

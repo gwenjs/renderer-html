@@ -120,7 +120,7 @@ describe("a change of scene", () => {
     expect([seen[0], world(session)]).toEqual([MEADOW, CAVE]);
   });
 
-  // What the factory of the next scene draws is over the old level meanwhile (#74, still open): the docs say to draw in onEnter.
+  // What the factory of the next scene draws is in tests/long-navigation.test.ts.
   it.each([["onPreload", "cave"], ["onTransitionExit", "meadow"], ["onExit", "meadow"]] as const)(
     "a navigation held by an async %s, both levels being drawn in onEnter: never none, never both",
     async (hook, holder) => {
@@ -318,6 +318,8 @@ describe("no old slot stays behind", () => {
     await session.handle.advance(2, DT);
     expect(world(session)).toBe("town:wall town:hero");
     await engine.run(() => useScenes()).push("empty");
+    expect(world(session)).toBe("town:wall town:hero");
+    await session.handle.advance(1, DT);
     expect(slots(session).map((slot) => [slot.textContent, slot.hasAttribute("hidden")])).toEqual([["town:wall", true]]);
   });
 
@@ -374,6 +376,30 @@ describe("what the game removes while its scene plays", () => {
     await session.handle.advance(1, noStep ? DT / 100 : DT);
     expect(world(session)).toBe(MEADOW);
     expect(slots(session).length).toBe(2);
+  });
+
+  it("despawn between two pictures, in a scene that made nothing itself: the slot is gone at once", async () => {
+    const session = await openSession({}, true, 60, { scenes: true });
+    const { engine } = session.handle;
+    const Coin = defineActor(() => {
+      const coin = useHTML("world", "coin");
+      coin.mount("coin");
+      coin.syncWorldPosition(1, 1);
+    });
+    await engine.use(Coin.plugin);
+    const [coins] = engine.run(() => withCleanup(() => useActor(Coin)));
+    let take = (): void => {};
+    const bare = defineScene("bare", () => {
+      onEnter(() => {
+        const id = coins.spawn();
+        take = () => coins.despawn(id);
+      });
+    });
+    await startScenes(engine, (registry) => registry.register(bare), "bare");
+    await session.handle.advance(2, DT);
+    expect(world(session)).toBe("coin");
+    take();
+    expect(slots(session)).toEqual([]);
   });
 
   it("despawn in a render while the next scene still enters: it is gone on the same picture", async () => {
