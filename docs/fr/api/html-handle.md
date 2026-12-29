@@ -155,7 +155,7 @@ export const BulletPool = defineActorPool(Bullet, { size: 32 })
 
 ## unmount()
 
-Supprime le contenu du slot et le libère du layer. Appelé automatiquement par `useHTML()` via `onDestroy` — n'appelez manuellement que si vous avez besoin d'un nettoyage anticipé.
+Supprime le contenu du slot et le libère du layer. Appelé automatiquement par `useHTML()` via `onDestroy` — n'appelez manuellement que si vous avez besoin d'un nettoyage anticipé. Un appel manuel retire le slot tout de suite. Quand une navigation quitte la scène, un slot d'un layer monde [reste jusqu'à l'image suivante](/fr/api/).
 
 ```ts
 hud.unmount()

@@ -43,7 +43,7 @@ import { createFreezer } from "./freeze.js";
 import { RENDERER_HTML_EXTENSION_API, RENDERER_HTML_PLUGIN_NAME } from "./extension.js";
 import type { HtmlContentAdapter } from "./extension.js";
 import { validateRendererHtmlOptions } from "./options.js";
-import { HTMLRenderer, pluginHooks } from "./html-renderer-service.js";
+import { HTMLRenderer, leavingSlots, pluginHooks } from "./html-renderer-service.js";
 import type { HTMLRendererOptions } from "./html-renderer-service.js";
 
 /** Options of {@link HTMLRendererPlugin}. The DOM root is the one of the render host. */
@@ -100,6 +100,20 @@ export const HTMLRendererPlugin = definePlugin(
         });
 
         pluginHooks.set(service.layers, engine.hooks);
+        const leaving = leavingSlots.get(service.layers);
+        const sceneLeaves = (now: boolean): void => {
+          if (leaving !== undefined) leaving.open = now;
+        };
+        engine.hooks.hook("scene:beforeLeave", () => sceneLeaves(true));
+        engine.hooks.hook("scene:leave", () => sceneLeaves(false));
+        const navigating = (): boolean => full.time.simulationHoldReasons.includes("navigation");
+        // The first hook of a frame: the framework content of a scene that ended is cleaned before
+        // any update could reach it. Its slot goes at the render.
+        engine.hooks.hook("engine:tick", () => {
+          // A gate refused the navigation, and no hook tells it: its hold is over.
+          if (leaving?.open && !navigating()) sceneLeaves(false);
+          leaving?.clean();
+        });
         engine.provide("renderer:html", service);
         engine.provide("renderer-html:extension", {
           extensionApi: RENDERER_HTML_EXTENSION_API,
@@ -190,6 +204,8 @@ export const HTMLRendererPlugin = definePlugin(
 
           engine.hooks.hook("viewport:resize", ({ id, region }) => {
             log.debug("viewport:resize", { id });
+            // Between two scenes, the next render places the new one, with its region: it is whole.
+            if (navigating()) return;
             // Re-apply transforms immediately so clip regions update without
             // waiting for the next engine:render frame.
             applyViewport(id, region);
@@ -210,6 +226,7 @@ export const HTMLRendererPlugin = definePlugin(
           service.flush();
 
           for (const [vpId, vpCtx] of viewportManager.getAll()) applyViewport(vpId, vpCtx.region);
+          leaving?.drop();
 
           // After the flush and the camera transforms: extensions see the frame as drawn.
           // Not awaited, like every emit of this plugin.

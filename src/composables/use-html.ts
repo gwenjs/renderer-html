@@ -71,9 +71,9 @@ export function useHTML(layerName?: string, slotKey?: string): HTMLRendererHandl
   onCleanup(() => {
     unfollow?.();
     unown?.();
-    handle.unmount();
     // The handle dies with its scope: a call made later draws nothing.
-    if (handle instanceof HTMLHandleImpl) handle._dead = true;
+    if (handle instanceof HTMLHandleImpl) handle._end();
+    else handle.unmount();
   });
   return handle;
 }

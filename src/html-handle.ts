@@ -21,6 +21,7 @@ import type {
 import type { HTMLHandle } from "@gwenjs/renderer-core";
 import { mountWithAdapters, type ContentAdapterHost } from "./content-adapters.js";
 import type { HTMLLayer } from "./html-layer.js";
+import type { LeavingSlots } from "./leaving-slots.js";
 import { blockSlot, type BlockTarget, type SlotBlock } from "./scene-block.js";
 
 /** Scratch sample of `follow`: it asks whether an entity already has a pose. */
@@ -71,12 +72,14 @@ export interface HTMLRendererHandle extends HTMLHandle {
 
 /**
  * What a handle needs from its renderer to follow an entity: the reader of the engine (absent on
- * a service built without an engine) and the set the renderer walks on every `engine:render`.
+ * a service built without an engine), the set the renderer walks on every `engine:render`, and the
+ * slots that wait for the next picture.
  * @internal
  */
 export interface HandleFollowing {
   readonly reader: TransformReader2D | undefined;
   readonly followers: Set<HTMLHandleImpl>;
+  readonly leaving?: LeavingSlots;
 }
 
 /**
@@ -115,7 +118,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private _waitEntity: EntityId | undefined;
   private _waitSlot: HTMLDivElement | undefined;
   /**
-   * The scope that called `useHTML` ended (`useHTML` writes it): every call is a no-op from then on.
+   * The scope that called `useHTML` ended: every call is a no-op from then on.
    * `declare`: no field is emitted, a handle that is never released pays nothing.
    * @internal
    */
@@ -339,6 +342,22 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
 
   unmount(): void {
     if (this._dead) return;
+    this._empty();
+  }
+
+  /**
+   * The scope that called `useHTML` ended. With its scene, what a world layer shows of the slot
+   * stays until the next picture, and so does its content.
+   * @internal
+   */
+  _end(): void {
+    if (this._following?.leaving?.take(this._layer, this._id, this._cleanup))
+      this._cleanup = undefined;
+    this._empty();
+    this._dead = true;
+  }
+
+  private _empty(): void {
     this._log?.debug("unmount", { layer: this._layer.layerName, key: this._key });
     this._stopFollowing();
     this._cleanup?.();

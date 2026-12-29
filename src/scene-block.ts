@@ -7,7 +7,8 @@
  * and no engine hook: the scope tells its state changes (`onStateChange`).
  *
  * Reached only behind `__GWEN_SCENE_STACK__ || __GWEN_SCENE_KEEPALIVE__`: a game with no overlay
- * and no kept scene carries none of this file. A game with no kept scene carries no `hidden` write.
+ * and no kept scene carries only `guardSlot`, for the slots of a scene that ended. A game with no
+ * kept scene carries no `hidden` write.
  */
 
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
@@ -46,6 +47,11 @@ function stop(event: Event): void {
   event.preventDefault();
 }
 
+/** Stop the pointer and key events of `slot`. Idempotent. */
+export function guardSlot(slot: HTMLElement): void {
+  for (const type of GUARDED) slot.addEventListener(type, stop, true);
+}
+
 /** Write `block` on `slot`. Idempotent. */
 export function blockSlot(slot: HTMLElement, block: SlotBlock): void {
   if (block === undefined) {
@@ -61,7 +67,7 @@ export function blockSlot(slot: HTMLElement, block: SlotBlock): void {
     if (block === 2) slot.setAttribute("hidden", "");
     else slot.removeAttribute("hidden");
   }
-  for (const type of GUARDED) slot.addEventListener(type, stop, true);
+  guardSlot(slot);
 }
 
 /**

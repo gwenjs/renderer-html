@@ -164,6 +164,18 @@ export class HTMLLayer {
     return container;
   }
 
+  /**
+   * Forget the slot `id` and leave its container in the page. `undefined`, and nothing changes,
+   * unless this is a world layer that shows the slot.
+   */
+  detach(id: string): HTMLDivElement | undefined {
+    const slot = this._slots.get(id);
+    if (!slot || this._inner === this.element || this._unplaced.has(slot) || this._held.has(slot))
+      return undefined;
+    this._slots.delete(id);
+    return slot;
+  }
+
   /** Remember that `slot` has a place, written by a pose or by the game. */
   setPlace(slot: HTMLDivElement, byPose: boolean): void {
     this._places.set(slot, byPose);

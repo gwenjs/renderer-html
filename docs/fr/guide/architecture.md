@@ -19,9 +19,11 @@ HTMLRendererPlugin
   ├─ setup()         → lit les managers caméra, enregistre le service sur le layerManager de l'hôte de rendu
   ├─ engine:init     → bootstrap les viewports statiques
   ├─ viewport:add    → showViewportLayers() + instantiateTemplates()
-  ├─ viewport:resize → applyViewportTransforms() (immédiat, sans attendre le prochain frame)
+  ├─ viewport:resize → applyViewportTransforms() (immédiat, sans attendre le prochain frame ; entre deux scènes, le prochain rendu le fait)
   ├─ viewport:remove → clearViewportLayers() + destroyTemplateLayers()
-  └─ engine:render   → flush() + applyViewportTransforms() pour chaque viewport actif
+  ├─ scene:beforeLeave, scene:leave → les slots de la scène qui se termine attendent dans LeavingSlots
+  ├─ engine:tick     → LeavingSlots.clean() : les nettoyages de leur contenu de framework
+  └─ engine:render   → flush() + applyViewportTransforms() pour chaque viewport actif, puis LeavingSlots.drop()
 ```
 
 ## Responsabilités des composants
@@ -32,6 +34,7 @@ HTMLRendererPlugin
 | `HTMLRenderer` (service) | `html-renderer-service.ts` | Registre des layers, allocation des handles, dispatch viewport |
 | `HTMLLayer` | `html-layer.ts` | Allocation des slots DOM, transform caméra, suspension |
 | `HTMLHandleImpl` | `html-handle.ts` | Interface mount/unmount/update par entité |
+| `LeavingSlots` | `leaving-slots.ts` | Les slots monde d'une scène terminée, jusqu'à l'image suivante |
 | `useHTML()` | `composables/use-html.ts` | Composable DX, nettoyage automatique à la destruction de l'acteur |
 
 ## Résolution de viewport
