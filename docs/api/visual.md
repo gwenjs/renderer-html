@@ -63,9 +63,9 @@ It has `anchor`, `order`, `opacity` and `visible` like a box, and these fields. 
 - With no `w` and no `h`, the size is that of the `frame`, or of the whole file: one unit for one pixel. With one side, the other keeps the ratio.
 - With `repeat`, a side you never give is that of one copy. The first copy is in the top left corner of the box, and the last ones are cut at its edge: a box smaller than a copy shows one copy, cut. With `frame`, the part is repeated, not the file.
 - Nothing is drawn until the file is there. Then the picture shows with the `frame`, the size and the flip it has now. A `set` of another `image` that is not loaded hides the old one at once.
-- `preloadImage` loads a file before it is drawn: with `onPreload`, the first frame of the scene shows it. Neither function reads what `@gwenjs/assets` loaded.
+- `preloadImage` loads a file before it is drawn: with `onPreload`, the first frame of the scene shows it. A picture that `@gwenjs/assets` preloaded is the same one, by its `url`: `useImage` and `preloadImage` do not load it again. Two cases differ. When a scene with `assets: "release"` frees it, what draws it keeps it, and the next use loads it again, even after a `preloadImage`. And a loader of the game, given to `createAssetsPlugin({ loaders })` or by `assets:extension`, makes a picture that these functions do not see: they load the file themselves.
 - A file that cannot be loaded gives `RENDERER:IMAGE_LOAD_FAILED`: `preloadImage` rejects with it, and `useImage` draws nothing and sends it to `engine.errors`, once for each load, however many actors show the file. An actor that is gone, or a stopped engine, sends nothing. A picture that failed does not ask again by itself: give it another `image`, or spawn the actor again.
-- A server of another origin must send `Access-Control-Allow-Origin`. The browser asks for such a file twice: once for its pixels, once for CSS.
+- A server of another origin must send `Access-Control-Allow-Origin`. The browser asks for such a file twice: once for its pixels, once for CSS. `@gwenjs/assets` preloads its pixels only: call `preloadImage` too, or the first frame can miss it.
 
 ## Rules
 
