@@ -19,7 +19,17 @@ function useHTML(layerName?: string, slotKey?: string): HTMLHandle
 
 **Returns** an [`HTMLHandle`](/api/html-handle).
 
-The handle is automatically unmounted when the actor is destroyed (`onDestroy` is registered internally). When a navigation leaves a scene, its slots of a world layer stay in the page until the next picture, so that a change of level does not show an empty world. They take no click meanwhile, and the content of a framework is cleaned at the start of that picture. An `HTMLElement` that both levels mount is in one place only: it goes to the new slot, and misses that picture. When the navigation itself lasts several pictures (`onPreload`, an async `onTransitionExit` or `onExit`), what the factory of the next scene draws shows over the old level: draw it in `onEnter`.
+The handle is automatically unmounted when the actor is destroyed (`onDestroy` is registered internally). When a navigation leaves a scene, its slots of a world layer stay in the page until the next picture, so that a change of level does not show an empty world. They take no click meanwhile, and the content of a framework is cleaned at the start of that picture. An `HTMLElement` that both levels mount is in one place only: it goes to the new slot, and misses that picture.
+
+A navigation can last several pictures: `onPreload`, an async `onTransitionExit` or `onExit`. The old level then stays alone, and what the factory of the next scene draws in a world layer is hidden until the old scene is left. The two change on one picture. A navigation that is refused or fails leaves the old level as it is. To know:
+
+- An overlay takes the place of nothing: it shows at once, during its own `onPreload` too.
+- The layers of the screen do not wait: what the factory draws there shows at once.
+- A scene that replaces itself is left before its `onPreload`. Draw it in its factory, or the world is empty while it loads.
+- Set the camera in `onEnter`: in the factory, it would move the old level.
+- Two things still show over the old level: an actor spawned in `onPreload`, which belongs to no scene, and the next factory in a game with no `onPreload` while a slow `scene:transition:leave` listener, registered before this plugin, runs. Spawn in `onEnter`, and fade in `onTransitionExit`.
+
+When `push` leaves a `keepAlive` scene, its slots of a world layer are hidden with the picture that shows the next scene, and shown again with the picture that takes that scene away. They are not removed, and their content is not cleaned: only the slots that its `onEnter` asked for are. Call `useActor` in the factory: an actor spawned through a `useActor` called in `onEnter` ends with the `push`, one picture before the level.
 
 ## Who owns a key
 

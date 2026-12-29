@@ -149,10 +149,14 @@ function useLook<L extends VisualStyle>(
   shelf.stale = true;
   write();
 
-  followOwner(engine, (to) => {
-    awake = to;
-    reveal();
-  });
+  followOwner(
+    engine,
+    (to) => {
+      awake = to;
+      reveal();
+    },
+    true,
+  );
   onCleanup(() => void shelf.looks.splice(shelf.looks.indexOf(one), 1));
 
   return (change) => {

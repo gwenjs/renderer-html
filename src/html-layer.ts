@@ -16,7 +16,7 @@
  * transform is applied — the layer remains fullscreen (managed by LayerManager).
  */
 
-import type { IGwenLogger } from "@gwenjs/schema";
+import type { GwenSceneName, IGwenLogger } from "@gwenjs/schema";
 import type { LayerDef } from "@gwenjs/renderer-core";
 import type { ViewportRegion } from "@gwenjs/schema";
 import type { HtmlLayerView } from "./extension.js";
@@ -70,9 +70,10 @@ export class HTMLLayer {
   /**
    * World slots created since the last camera transform. They stay `visibility: hidden` until
    * `applyTransform` places the layer: a paint before it would show them at the previous camera.
+   * By slot, the scene that made it: the one of a scene that comes in waits longer.
    * `setVisible()` acts on `display`, so a slot hidden by the game stays hidden after the reveal.
    */
-  private readonly _unplaced = new Set<HTMLDivElement>();
+  private readonly _unplaced = new Map<HTMLDivElement, GwenSceneName | undefined>();
   /** Slots a followed handle hides until its actor has a pose: the camera reveal skips them. */
   private readonly _held = new Set<HTMLDivElement>();
   /** Who wrote the last place of a slot: a followed pose (`true`) or the game (`false`). */
@@ -122,7 +123,7 @@ export class HTMLLayer {
    * A warning is logged when a handle operates on a suspended layer, as the entity
    * will need to remount its content when the viewport returns.
    */
-  allocate(id: string, key = id): HTMLDivElement {
+  allocate(id: string, key = id, scene?: GwenSceneName): HTMLDivElement {
     if (this._suspended) {
       if (!this._warnedSuspendedKeys.has(id)) {
         this._warnedSuspendedKeys.add(id);
@@ -141,10 +142,7 @@ export class HTMLLayer {
     container.style.position = "absolute";
     // A followed slot turns and scales about the place of its actor, not about the centre of its content.
     container.style.transformOrigin = "0 0";
-    if (this.def.coordinate === "world") {
-      container.style.visibility = "hidden";
-      this._unplaced.add(container);
-    }
+    this.unplace(container, scene);
     this._inner.appendChild(container);
     this._slots.set(id, container);
     return container;
@@ -170,10 +168,21 @@ export class HTMLLayer {
    */
   detach(id: string): HTMLDivElement | undefined {
     const slot = this._slots.get(id);
-    if (!slot || this._inner === this.element || this._unplaced.has(slot) || this._held.has(slot))
-      return undefined;
+    if (!slot || !this.shows(slot)) return undefined;
     this._slots.delete(id);
     return slot;
+  }
+
+  /** This is a world layer, and a picture has shown `slot`, or could have (`setVisible` aside). */
+  shows(slot: HTMLDivElement): boolean {
+    return this._inner !== this.element && !this._unplaced.has(slot) && !this._held.has(slot);
+  }
+
+  /** In a world layer, hide `slot` until the camera transform of the next picture. */
+  unplace(slot: HTMLDivElement, scene?: GwenSceneName): void {
+    if (this._inner === this.element) return;
+    slot.style.visibility = "hidden";
+    this._unplaced.set(slot, scene);
   }
 
   /** Remember that `slot` has a place, written by a pose or by the game. */
@@ -256,6 +265,7 @@ export class HTMLLayer {
    * @param containerW - Total container width in CSS pixels.
    * @param containerH - Total container height in CSS pixels.
    * @param region     - Normalised viewport region [0–1].
+   * @param arriving   - The scene whose new slots stay hidden: the one it replaces is still there.
    */
   applyTransform(
     camX: number,
@@ -264,6 +274,7 @@ export class HTMLLayer {
     containerW: number,
     containerH: number,
     region: ViewportRegion,
+    arriving?: GwenSceneName,
   ): void {
     if (this.def.coordinate === "world") {
       const vpX = region.x * containerW;
@@ -282,9 +293,10 @@ export class HTMLLayer {
       const tx = vpW / 2 - camX * (this.def.parallax?.x ?? 1) * zoom;
       const ty = vpH / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
       this._inner.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`;
-      if (this._unplaced.size > 0) {
-        for (const slot of this._unplaced) if (!this._held.has(slot)) slot.style.visibility = "";
-        this._unplaced.clear();
+      for (const [slot, scene] of this._unplaced) {
+        if (arriving !== undefined && scene === arriving) continue;
+        this._unplaced.delete(slot);
+        if (!this._held.has(slot)) slot.style.visibility = "";
       }
       return;
     }

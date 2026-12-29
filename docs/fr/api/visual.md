@@ -75,7 +75,7 @@ Elle a `anchor`, `order`, `opacity` et `visible` comme une boîte, et ces champs
 
 ## Dans un kit
 
-Un paquet qui dessine importe `useBox`, `useImage` et `preloadImage` depuis `#gwen/visual` et ne nomme aucun renderer. Le build le relie à celui-ci dès que le jeu liste son module : il n'y a rien à régler. Quand un autre module listé implémente aussi `#gwen/visual`, le jeu doit choisir. Le choix est demandé à l'import : sans lui, l'import échoue avec `APP:CONFIG_INVALID`, et le message donne la ligne à écrire. Un jeu où rien n'importe l'entrée n'a pas besoin de ce choix. Pour choisir ce renderer :
+Un paquet qui dessine importe `useBox`, `useImage` et `preloadImage` depuis `#gwen/visual` et ne nomme aucun renderer. Le build le relie à celui-ci dès que le jeu liste son module : il n'y a rien à régler. Quand un autre module listé implémente aussi `#gwen/visual`, le jeu doit choisir. Sans ce choix, sa config est refusée, même si rien n'importe l'entrée :
 
 ```ts
 import { defineConfig } from '@gwenjs/app'

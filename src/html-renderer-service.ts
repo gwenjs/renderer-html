@@ -334,7 +334,7 @@ export const HTMLRenderer = defineRendererService<
         trackFirstViewport(viewportId);
         for (const layer of htmlLayers.values()) {
           if (resolveViewport(layer) !== viewportId) continue;
-          layer.applyTransform(camX, camY, zoom, containerW, containerH, region);
+          layer.applyTransform(camX, camY, zoom, containerW, containerH, region, leaving.arriving);
         }
       },
 

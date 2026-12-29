@@ -101,15 +101,25 @@ export const HTMLRendererPlugin = definePlugin(
 
         pluginHooks.set(service.layers, engine.hooks);
         const leaving = leavingSlots.get(service.layers);
-        const sceneLeaves = (now: boolean): void => {
-          if (leaving !== undefined) leaving.open = now;
-        };
-        engine.hooks.hook("scene:beforeLeave", () => sceneLeaves(true));
-        engine.hooks.hook("scene:leave", () => sceneLeaves(false));
+        engine.hooks.hook("scene:preload", (event) => leaving?.loads(event));
+        const navigating = (): boolean =>
+          full.state !== "stopping" && full.time.simulationHoldReasons.includes("navigation");
+        if (leaving !== undefined) leaving.navigating = navigating;
+        engine.hooks.hook("scene:transition:leave", ({ from, to }) => {
+          // Too late behind a slow listener: the engine cut the transition, and `to` is in.
+          if (navigating()) leaving?.goes(from, to);
+        });
+        engine.hooks.hook("scene:beforeLeave", () => {
+          if (leaving !== undefined) leaving.open = true;
+        });
+        engine.hooks.hook("scene:leave", (name) => leaving?.gone(name));
+        engine.hooks.hook("scene:sleep", (name) => leaving?.gone(name));
+        engine.hooks.hook("scene:enter", () => {
+          if (leaving?.entered()) place();
+        });
         /** A gate refused the navigation, and no hook tells it: its hold is over. */
         const forgetRefused = (): void => {
-          if (leaving?.open && !full.time.simulationHoldReasons.includes("navigation"))
-            sceneLeaves(false);
+          if (leaving?.open && !navigating()) leaving.open = false;
         };
         // The first hook of a frame: the framework content of a scene that ended is cleaned before
         // any update could reach it. Its slot goes at the render.
@@ -166,6 +176,12 @@ export const HTMLRendererPlugin = definePlugin(
           } else {
             service.applyViewportTransforms(id, 0, 0, 1, region);
           }
+        };
+
+        /** Following handles, then the cameras: a handle moves with or without a camera. */
+        const place = (): void => {
+          service.syncFollowers();
+          for (const [id, { region }] of viewportManager.getAll()) applyViewport(id, region);
         };
 
         engine.hooks.hook("engine:init", () => {
@@ -225,12 +241,9 @@ export const HTMLRendererPlugin = definePlugin(
 
         engine.hooks.hook("engine:render", () => {
           forgetRefused(); // a picture with no step has no `engine:tick`
-          // Before the camera transforms: following handles move with or without a camera.
-          service.syncFollowers();
           service.flush();
-
-          for (const [vpId, vpCtx] of viewportManager.getAll()) applyViewport(vpId, vpCtx.region);
-          leaving?.drop();
+          place();
+          leaving?.swap();
 
           // After the flush and the camera transforms: extensions see the frame as drawn.
           // Not awaited, like every emit of this plugin.
