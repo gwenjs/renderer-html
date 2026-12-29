@@ -53,6 +53,22 @@ async function gate(page: Page, url: string) {
   };
 }
 
+/** The files of every `Image` made from now on. The browser can answer a second one from its cache: the requests do not tell. */
+async function countImages(page: Page): Promise<() => Promise<string[]>> {
+  const images = await page.evaluateHandle(() => {
+    const made: HTMLImageElement[] = [];
+    globalThis.Image = new Proxy(Image, {
+      construct(target, args: [number?, number?]) {
+        const image = new target(...args);
+        made.push(image);
+        return image;
+      },
+    });
+    return made;
+  });
+  return () => images.evaluate((made) => made.map(({ src }) => new URL(src).pathname));
+}
+
 test.beforeEach(async ({ page }) => {
   await page.setViewportSize(VIEWPORT);
   await page.goto(IMAGES);
@@ -318,8 +334,13 @@ for (const end of ["the actor is gone", "the engine is stopped"] as const)
     expect(unhandled).toEqual([]);
   });
 
-for (const scene of ["ready", "late"] as const)
-  test(`the first frame of a scene ${scene === "ready" ? "shows a preloaded picture" : "misses a picture that is not preloaded"}`, async ({ page }) => {
+for (const [scene, title] of [
+  ["ready", "shows a preloaded picture"],
+  ["shared", "shows a picture that another plugin preloaded with pictureOf, as @gwenjs/assets does: one Image for both"],
+  ["late", "misses a picture that is not preloaded"],
+] as const)
+  test(`the first frame of a scene ${title}`, async ({ page }) => {
+    const images = await countImages(page);
     const asked: string[] = [];
     await page.route("**/next.png", async (route) => {
       asked.push(route.request().url());
@@ -331,9 +352,25 @@ for (const scene of ["ready", "late"] as const)
     await page.evaluate((to) => globalThis.__images?.go(to), scene);
     await expect.poll(async () => (await colorsAt(page, [[0, 0]]))[0]).toBe(RED);
     const seen = [...new Set((await stop()).flat())].filter((color) => color !== WHITE);
-    expect(seen).toEqual(scene === "ready" ? [RED] : ["0 255 0", RED]);
+    expect(seen).toEqual(scene === "late" ? ["0 255 0", RED] : [RED]);
     expect(asked).toHaveLength(1);
+    expect(await images()).toEqual(["/next.png"]);
   });
+
+test("a picture that @gwenjs/assets releases: what draws it keeps it, and the next actor loads it again", async ({ page }) => {
+  const images = await countImages(page);
+  const old: Looks = { old: { at: [0, 0], look: { image: WIDE, w: 80 } } };
+  const next: Looks = { next: { at: [200, 0], look: { image: WIDE, w: 80 } } };
+  await page.evaluate((image) => globalThis.__images?.share(image), WIDE);
+  await spawn(page, old);
+  expect(await boxes(page, old)).toEqual({ old: "80x40@-40,-20" });
+  await page.evaluate((image) => globalThis.__images?.forget(image), WIDE);
+  await set(page, "old", { opacity: 1 });
+  expect([await boxes(page, old), await images()]).toEqual([{ old: "80x40@-40,-20" }, ["/wide.png"]]);
+  await spawn(page, next);
+  await expect.poll(() => boxes(page, { ...old, ...next })).toEqual({ old: "80x40@-40,-20", next: "80x40@160,-20" });
+  expect(await images()).toEqual(["/wide.png", "/wide.png"]);
+});
 
 /** `cdn.test` gives the file with its pixels, and the copy for CSS only when `css` is set. */
 async function cdn(page: Page) {
@@ -363,6 +400,23 @@ test("a preloaded file of another origin is drawn with no other request, even mu
   await spawn(page, looks);
   expect(await boxes(page, looks)).toEqual({ hero: "80x40@-40,-20", wall: "80x10@160,-5" });
 });
+
+for (const [end, preload] of [["CSS asks its copy when it is drawn", false], ["preloadImage asks only the copy for CSS", true]] as const)
+  test(`a file of another origin that another plugin preloaded with pictureOf: its pixels are there, and ${end}`, async ({ page }) => {
+    await cdn(page);
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      if (request.url() === FAR.url) asked.push(request.headers()["origin"] === undefined ? "css" : "pixels");
+    });
+    await page.evaluate((image) => globalThis.__images?.share(image), FAR);
+    expect(asked).toEqual(["pixels"]);
+    if (preload) await load(page, FAR.url);
+    expect(asked).toEqual(preload ? ["pixels", "css"] : ["pixels"]);
+    const hero: Looks = { hero: { at: [0, 0], look: { image: FAR, w: 80 } } };
+    await spawn(page, hero);
+    await expect.poll(() => boxes(page, hero)).toEqual({ hero: "80x40@-40,-20" });
+    expect(asked).toEqual(["pixels", "css"]);
+  });
 
 test("a file of another origin whose copy for CSS is lost has failed: it is told, and can be asked again", async ({ page }) => {
   const server = await cdn(page);
