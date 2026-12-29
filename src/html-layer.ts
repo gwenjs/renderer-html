@@ -113,8 +113,8 @@ export class HTMLLayer {
   }
 
   /**
-   * Allocate a container div for the given slot key (typically an entity ID string).
-   * Returns the existing container if already allocated.
+   * Allocate the container div of the slot `id`: the key, and the owner of the slot when it has one.
+   * Returns the existing container if already allocated. `key` is what the page and the logs show.
    * For world layers, slots are children of the inner camera-transform div.
    *
    * While the layer is suspended (viewport removed), returns a detached dummy div
@@ -122,10 +122,10 @@ export class HTMLLayer {
    * A warning is logged when a handle operates on a suspended layer, as the entity
    * will need to remount its content when the viewport returns.
    */
-  allocate(key: string): HTMLDivElement {
+  allocate(id: string, key = id): HTMLDivElement {
     if (this._suspended) {
-      if (!this._warnedSuspendedKeys.has(key)) {
-        this._warnedSuspendedKeys.add(key);
+      if (!this._warnedSuspendedKeys.has(id)) {
+        this._warnedSuspendedKeys.add(id);
         this._log?.warn(
           "slot operation on suspended layer — changes are discarded until the viewport returns",
           { layer: this.layerName, key },
@@ -133,7 +133,8 @@ export class HTMLLayer {
       }
       return (this._dummySlot ??= document.createElement("div"));
     }
-    if (this._slots.has(key)) return this._slots.get(key)!;
+    const known = this._slots.get(id);
+    if (known !== undefined) return known;
 
     const container = document.createElement("div");
     container.setAttribute("data-gwen-slot", key);
@@ -145,21 +146,22 @@ export class HTMLLayer {
       this._unplaced.add(container);
     }
     this._inner.appendChild(container);
-    this._slots.set(key, container);
+    this._slots.set(id, container);
     return container;
   }
 
   /**
-   * Release a slot and remove its container from the DOM.
-   * Safe to call with an unknown key.
+   * Release a slot and remove its container from the DOM. Returns the container.
+   * Safe to call with an unknown id.
    */
-  release(key: string): void {
-    const container = this._slots.get(key);
-    if (!container) return;
+  release(id: string): HTMLDivElement | undefined {
+    const container = this._slots.get(id);
+    if (!container) return undefined;
     container.remove();
-    this._slots.delete(key);
+    this._slots.delete(id);
     this._unplaced.delete(container);
     this._held.delete(container);
+    return container;
   }
 
   /** Remember that `slot` has a place, written by a pose or by the game. */
@@ -192,14 +194,14 @@ export class HTMLLayer {
   clearSlots(): void {
     const count = this._slots.size;
     this._log?.debug("clearing all slots", { layer: this.layerName, count });
-    for (const key of Array.from(this._slots.keys())) {
-      this.release(key);
+    for (const id of Array.from(this._slots.keys())) {
+      this.release(id);
     }
   }
 
   /** Show or hide an individual slot's container. */
-  setVisible(key: string, visible: boolean): void {
-    const container = this._slots.get(key);
+  setVisible(id: string, visible: boolean): void {
+    const container = this._slots.get(id);
     if (!container) return;
     container.style.display = visible ? "" : "none";
   }
@@ -207,7 +209,7 @@ export class HTMLLayer {
   /**
    * Show or hide the entire layer element and toggle the suspension flag.
    * Called by the plugin on `viewport:remove` (hide) and `viewport:add` (show).
-   * Distinct from `setVisible(key)`, which acts on a single slot.
+   * Distinct from `setVisible(id)`, which acts on a single slot.
    *
    * When hidden, `allocate()` returns a detached dummy slot so that any handle
    * operations (mount, syncWorldPosition…) during suspension are safe no-ops.

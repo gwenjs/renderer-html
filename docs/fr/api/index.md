@@ -11,7 +11,7 @@ function useHTML(layerName?: string, slotKey?: string): HTMLHandle
 | Paramètre   | Type     | Défaut                | Description                                                          |
 |-------------|----------|-----------------------|----------------------------------------------------------------------|
 | `layerName` | `string` | premier layer déclaré | Nom du layer tel que déclaré dans `gwen.config.ts`.                  |
-| `slotKey`   | `string` | `''`                  | Clé unique pour ce slot dans le layer. Utilisez une chaîne fixe pour les acteurs singleton (`'hud'`, `'score'`), ou `String(entityId)` quand plusieurs instances du même acteur peuvent coexister (NPC, ennemis…). `entityId` est l'identifiant ECS disponible dans la factory de `defineActor`. |
+| `slotKey`   | `string` | `''`                  | Nom du slot, unique chez son [propriétaire](#a-qui-appartient-une-cle). Utilisez une chaîne fixe pour les acteurs singleton (`'hud'`, `'score'`), ou `String(entityId)` quand plusieurs instances du même acteur peuvent coexister (NPC, ennemis…). `entityId` est l'identifiant ECS disponible dans la factory de `defineActor`. |
 
 **Exceptions levées**
 - `GwenPluginNotFoundError` — si `@gwenjs/renderer-html` n'est pas installé.
@@ -20,6 +20,18 @@ function useHTML(layerName?: string, slotKey?: string): HTMLHandle
 **Retourne** un [`HTMLHandle`](/fr/api/html-handle).
 
 Le handle est automatiquement démonté lorsque l'acteur est détruit (`onDestroy` est enregistré en interne).
+
+## À qui appartient une clé {#a-qui-appartient-une-cle}
+
+Un slot appartient à la scène, à l'acteur, au système, au plugin ou à la zone (`useZones`) qui appelle `useHTML`. Deux propriétaires peuvent utiliser le même layer et la même clé : chacun a son slot.
+
+- Deux niveaux peuvent appeler tous les deux `useHTML('world', 'hero')`. Celui qui se termine retire son contenu, et rien d'autre.
+- Une scène et un overlay, ou deux acteurs, qui utilisent la même clé en même temps sont dessinés tous les deux. Le slot créé en dernier est devant. Un propriétaire ne peut pas écrire dans le slot d'un autre : partagez le handle, ou un événement.
+- Un propriétaire qui demande deux fois la même clé reçoit le même slot : le dernier `mount` remplace le contenu. Un acteur de pool repris, et une scène `keepAlive` qui se réveille, gardent leur slot.
+- `onEnter` fait partie de sa scène, et un état de `useStates` fait partie de son acteur : avec la même clé, ils écrivent dans le même slot. Le slot part quand l'état se termine, avec aussi le contenu que l'acteur y avait mis avant. Pour un contenu qui survit à l'état, prenez une autre clé.
+- Un appel sans propriétaire, dans `engine.run`, partage le slot de sa clé avec les autres appels sans propriétaire. Le premier qui se termine le retire.
+
+Dans la page, `data-gwen-slot` est la clé : `[data-gwen-slot="hero"]` peut donc trouver deux éléments. Mettez une classe dans votre contenu pour lui donner un style ou pour le retrouver.
 
 ## Exemple
 

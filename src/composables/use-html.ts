@@ -20,6 +20,7 @@
 
 import { onCleanup, useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
+import type { IGwenScope } from "@gwenjs/schema";
 import { HTMLHandleImpl, type HTMLRendererHandle } from "../html-handle.js";
 import { ownLayer } from "../freeze.js";
 import { followScope } from "../scene-block.js";
@@ -34,13 +35,23 @@ const FREEZE =
   typeof __GWEN_HTML_FREEZE_COVERED__ !== "undefined" ? __GWEN_HTML_FREEZE_COVERED__ : true;
 
 /**
+ * The id of what owns the slots asked for in `scope`: a scene, an actor, a system, a plugin or a zone.
+ * `onEnter` runs in a scope of its own (`entry`, a zone of `useZones` is `zone:<name>`) and is the
+ * scene. A state of `useStates` has the id of its actor.
+ */
+const ownerOf = ({ meta, parent }: IGwenScope): string =>
+  (parent !== null && meta.type === "zone" && meta.name === "entry" ? parent.meta : meta).id;
+
+/**
  * Returns an HTMLRendererHandle (an `HTMLHandle` plus `follow(entity)`) backed by the named layer
  * in the HTML renderer.
  * The handle is automatically unmounted when the actor is destroyed.
  *
  * @param layerName - The layer name declared in gwen.config.ts. When omitted,
  *                    the first declared layer is used (by declaration order).
- * @param slotKey   - A unique key for this entity's DOM slot (e.g. String(entityId)).
+ * @param slotKey   - The name of the slot. Each scene, actor, system, plugin or zone has its own slot for a
+ *                    key; two calls of one owner with the same key share one. `onEnter` is the scene, and a
+ *                    state of `useStates` is its actor.
  *
  * @throws {GwenPluginNotFoundError} If `@gwenjs/renderer-html` is not installed.
  * @throws {UnknownLayerError}       If `layerName` was not declared in the renderer config.
@@ -49,11 +60,13 @@ export function useHTML(layerName?: string, slotKey?: string): HTMLRendererHandl
   const service = useEngine("useHTML").inject("renderer:html");
   const resolvedLayer = layerName ?? Object.keys(service.layers)[0];
   const handle = service.allocateHandle(resolvedLayer, slotKey ?? "");
+  const owner = getCurrentScope();
+  if (owner !== null && handle instanceof HTMLHandleImpl) handle._id += `\0${ownerOf(owner)}`;
   // Inert under a modal overlay, hidden while asleep: the slots follow the scope that called useHTML.
   const unfollow =
-    SCOPED && handle instanceof HTMLHandleImpl ? followScope(handle, getCurrentScope()) : undefined;
+    SCOPED && handle instanceof HTMLHandleImpl ? followScope(handle, owner) : undefined;
   // `freezeCoveredUi`: the layer holds a slot of this scene.
-  const scene = FREEZE ? getCurrentScope()?.scene : undefined;
+  const scene = FREEZE ? owner?.scene : undefined;
   const unown = scene ? ownLayer(service, resolvedLayer, scene) : undefined;
   onCleanup(() => {
     unfollow?.();

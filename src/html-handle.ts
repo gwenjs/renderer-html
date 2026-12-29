@@ -91,6 +91,12 @@ export type FrameworkRenderFn = (content: unknown, container: HTMLElement) => ()
 export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private readonly _layer: HTMLLayer;
   private readonly _key: string;
+  /**
+   * The slot of this handle in its layer. `useHTML` adds its owner to the key: a scene that ends
+   * empties its own slot, not the one of the next scene. With no owner, one key is one slot.
+   * @internal
+   */
+  _id: string;
   private readonly _renderFn: FrameworkRenderFn | undefined;
   private readonly _log: IGwenLogger | undefined;
   private readonly _following: HandleFollowing | undefined;
@@ -130,7 +136,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
     adapters?: ContentAdapterHost,
   ) {
     this._layer = layer;
-    this._key = key;
+    this._key = this._id = key;
     this._renderFn = renderFn;
     this._log = log;
     this._following = following;
@@ -220,7 +226,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
 
   setVisible(visible: boolean): void {
     if (this._dead) return this._released("setVisible");
-    this._layer.setVisible(this._key, visible);
+    this._layer.setVisible(this._id, visible);
   }
 
   syncWorldPosition(x: number, y: number): void {
@@ -337,15 +343,13 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
     this._stopFollowing();
     this._cleanup?.();
     this._cleanup = undefined;
-    const container = this._layer.allocate(this._key);
-    container.innerHTML = "";
-    this._layer.release(this._key);
+    this._layer.release(this._id)?.replaceChildren();
     if (SCOPED) this._live = undefined;
   }
 
   /** The slot of this handle, created when missing, in the state of the owning scope. */
   private _slot(): HTMLDivElement {
-    const slot = this._layer.allocate(this._key);
+    const slot = this._layer.allocate(this._id, this._key);
     if (SCOPED) {
       this._live = slot;
       if (this._block !== undefined) blockSlot(slot, this._block);
