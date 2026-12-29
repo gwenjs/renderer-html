@@ -244,7 +244,8 @@ describe("a hot reload of a scene leaves no old slot behind", () => {
     const { session, picture } = await game([one], "meadow");
     const told: string[] = [];
     session.handle.engine.errors.on((event) => void told.push(`${event.code} ${event.message}`));
-    expect(await hotReplaceScene(one, broken)).toEqual({ ...applied("meadow"), count: 0 });
+    // gwen#2167 adds `failed: 1` here. Make it exact again once the stack has it.
+    expect(await hotReplaceScene(one, broken)).toMatchObject({ ...applied("meadow"), count: 0 });
     const seen = [slots(session)];
     await picture();
     seen.push(slots(session));
