@@ -186,6 +186,42 @@ describe("a followed element turns with the drawn pose of its place", () => {
     expect([...pictures].filter((pose) => pose !== "0 0 0 1 1")).toEqual(["500 0 1 3 3"]);
   });
 
+  it.each([[-1, 1], [1, -1], [-1, -1]])("at 144 pictures a second, an actor that runs and flips at %i, %i: it and its child are on one side or the other, never between", async (x, y) => {
+    const session = await openSession({}, true, 60);
+    const hero = await spawnPart(session, "hero", { at: [0, 50] });
+    await spawnPart(session, "sword", { at: [20, 5], parent: { entityId: hero.id } });
+    let step = 0;
+    session.handle.engine.hooks.hook("engine:update", () => {
+      step += 1;
+      hero.transform.translate(5, 0);
+      if (step % 7 === 0) hero.transform.scaleTo(...(step % 14 === 0 ? ([1, 1] as const) : ([x, y] as const)));
+    });
+    /** The picture: is the hero on its run, its matrix, then the one of the sword from the place of the hero. */
+    const look = (): string => {
+      if ([slotOf(session, "hero"), slotOf(session, "sword")].some((slot) => slot.style.visibility !== "")) return "hidden";
+      const [a, b, c, d, left, top] = matrixOf(drawn(session, "hero"));
+      const [e, f, g, h, at, down] = matrixOf(drawn(session, "sword"));
+      // What the hook writes in a step is drawn in the next one: a glide of 5, or none when it is a flip.
+      const end = Math.max(0, step - 1) * 5;
+      const glide = round(end - left);
+      const run = glide >= 0 && glide <= (end % 35 === 0 ? 0 : 5) ? "on its run" : `${glide} px off its run`;
+      return `${run} | ${near([a, b, c, d, 0, top])} | ${near([e, f, g, h, at - left, down - top])}`;
+    };
+    await session.handle.advance(3, 1 / 144);
+    const pictures: string[] = [];
+    // 96 pictures are 40 steps, so 5 turns, each one at its own time between two steps.
+    for (let picture = 0; picture < 96; picture += 1) {
+      await session.handle.advance(1, 1 / 144);
+      pictures.push(look());
+    }
+    const side = (scaleX: number, scaleY: number): string => {
+      const own: Matrix = [scaleX, 0, 0, scaleY, 0, 0];
+      return `on its run | ${near([scaleX, 0, 0, scaleY, 0, 50])} | ${near(under(own, [1, 0, 0, 1, 20, 5]))}`;
+    };
+    const [before, after] = [side(1, 1), side(x, y)];
+    expect(pictures.filter((one, i) => one !== pictures[i - 1])).toEqual([before, after, before, after, before, after]);
+  });
+
   it("an actor spawned turned is hidden, then turned: never seen straight", async () => {
     const session = await openSession({}, true, 60);
     await session.handle.advance(2, STEP);
