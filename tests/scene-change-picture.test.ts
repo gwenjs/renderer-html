@@ -103,7 +103,7 @@ describe("a change of scene", () => {
     expect(seen.at(-1)).toBe(CAVE);
   });
 
-  it("the old level stays in the page until the render of the next picture, whatever an update waits for", async () => {
+  it("an old level of html stays in the page until the render of the next picture, also when an update waits", async () => {
     const { session, engine, nav } = await levels();
     await nav.replace("cave");
     const seen: string[] = [];
@@ -245,17 +245,32 @@ describe("the content of a framework", () => {
   });
 });
 
-it.each(["meadow", "empty"] as const)("a viewport region set by the onEnter of the scene after %s waits for its first picture", async (before) => {
-  const { session, nav } = await levels({}, ({ handle }) => {
+describe("a viewport region set by the next scene waits for its first picture", () => {
+  const half = ({ handle }: Session): void => {
     handle.engine.inject("viewportManager").set("main", { ...FULL, width: 0.5 });
+  };
+  const width = ({ container }: Session) => container.querySelector<HTMLElement>('[data-gwen-layer="renderer:html:world"]')?.style.width;
+  const places = ["onEnter", "scene:enter", "the code after replace()"] as const;
+  it.each(places.flatMap((place) => (["meadow", "empty"] as const).map((before) => [place, before] as const)))("in %s, after %s", async (place, before) => {
+    const { session, engine, nav } = await levels({}, place === "onEnter" ? half : undefined);
+    if (before === "empty") await nav.replace(before);
+    await session.handle.advance(1, DT);
+    if (place === "scene:enter") engine.hooks.hook("scene:enter", () => half(session));
+    await nav.replace("cave");
+    if (place === "the code after replace()") half(session);
+    expect([world(session), width(session)]).toEqual([before === "empty" ? "" : MEADOW, "800px"]);
+    await session.handle.advance(1, DT);
+    expect([world(session), width(session)]).toEqual([CAVE, "400px"]);
   });
-  const width = () => session.container.querySelector<HTMLElement>('[data-gwen-layer="renderer:html:world"]')?.style.width;
-  if (before === "empty") await nav.replace(before);
-  await session.handle.advance(1, DT);
-  await nav.replace("cave");
-  expect([world(session), width()]).toEqual([before === "empty" ? "" : MEADOW, "800px"]);
-  await session.handle.advance(1, DT);
-  expect([world(session), width()]).toEqual([CAVE, "400px"]);
+
+  it("when that scene draws nothing: the old level is not moved", async () => {
+    const { session, nav } = await levels();
+    await nav.replace("empty");
+    half(session);
+    expect([world(session), width(session)]).toEqual([MEADOW, "800px"]);
+    await session.handle.advance(1, DT);
+    expect([world(session), width(session)]).toEqual(["", "400px"]);
+  });
 });
 
 describe("no old slot stays behind", () => {
@@ -318,16 +333,19 @@ describe("what the game removes while its scene plays", () => {
 
   const phases = ["engine:update", "engine:render"] as const;
   const cases = ["unmount", "despawn", "despawn after a refused navigation"].flatMap((how) => phases.map((phase) => [how, phase] as const));
-  it.each(cases)("%s in %s: it is gone on the same picture", async (how, phase) => {
+  it.each([...cases, ["despawn after a refused navigation, with no step,", "engine:render"] as const])("%s in %s: it is gone on the same picture", async (how, phase) => {
     const { session, engine, nav } = await levels();
-    if (how.endsWith("navigation")) {
-      // The game holds too: the end of the hold of the navigation is what counts.
-      engine.time.holdSimulation("game");
+    const refuse = async (): Promise<void> => {
       const open = engine.hooks.hook("scene:beforeLeave", () => {
         open();
         throw new Error("not now");
       });
       await expect(nav.replace("cave")).rejects.toThrow("not now");
+    };
+    if (how.endsWith("navigation")) {
+      // The game holds too: the end of the hold of the navigation is what counts.
+      engine.time.holdSimulation("game");
+      await refuse();
     }
     const ends: (() => void)[] = [];
     const Coin = defineActor(() => {
@@ -341,12 +359,14 @@ describe("what the game removes while its scene plays", () => {
     const id = coins.spawn();
     await session.handle.advance(2, DT);
     expect(world(session)).toBe(`${MEADOW} coin`);
+    const noStep = how.includes("no step");
+    if (noStep) await refuse();
     const stop = engine.hooks.hook(phase, () => {
       stop();
       if (how === "unmount") ends.forEach((end) => end());
       else coins.despawn(id);
     });
-    await session.handle.advance(1, DT);
+    await session.handle.advance(1, noStep ? DT / 100 : DT);
     expect(world(session)).toBe(MEADOW);
     expect(slots(session).length).toBe(2);
   });
