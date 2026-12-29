@@ -86,6 +86,16 @@ describe("repository shape", () => {
     );
   });
 
+  it("finds the gwen stack by commit with latest-run.mjs, never with gh run list", () => {
+    const ci = readText(".github/workflows/ci.yml");
+    const lookups = ci.match(
+      /^ +run: node \.gwen-stack\/scripts\/stack\/latest-run\.mjs --branch "\$GWEN_REF" >> "\$GITHUB_OUTPUT"$/gm,
+    );
+    expect(ci).not.toContain("gh run list");
+    expect(lookups).toHaveLength(1);
+    expect(ci.match(/^ +run-id: \$\{\{ steps\.stack-run\.outputs\.run-id \}\}$/gm)).toHaveLength(1);
+  });
+
   it("src names no lifecycle method of a plugin object", () => {
     for (const file of ["src/html-plugin.ts", "src/html-renderer-service.ts"]) {
       expect(readText(file), file).not.toMatch(/\bonRender\b|\bonBeforeUpdate\b|\bonAfterUpdate\b/);
