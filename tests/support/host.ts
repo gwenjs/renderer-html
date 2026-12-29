@@ -26,6 +26,8 @@ export async function openSession(
   host = true,
   physicsHz?: number,
   engineOptions: Pick<CreateRealEngineOptions, "logger" | "scenes"> = {},
+  /** Runs before a plugin is installed: a hook made here is told before the renderer. */
+  first?: (engine: RealEngineHandle["engine"]) => void,
 ): Promise<Session> {
   const handle = await createRealEngine({
     variant: "light",
@@ -38,6 +40,7 @@ export async function openSession(
   document.body.appendChild(container);
   const session: Session = { handle, container };
   open.push(session);
+  first?.(handle.engine);
   if (!host) return session;
   await handle.engine.use(RenderHostPlugin({ container }));
   await handle.engine.use(
