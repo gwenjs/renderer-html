@@ -37,3 +37,37 @@ export async function colorsAt(page: Page, points: readonly Point[]): Promise<st
   const found = await painted(page, points);
   return found.map(({ along }) => along[0] ?? "");
 }
+
+/** Every picture that Chromium paints from now on. `stop` gives, for each one in turn, its colours at `points`. */
+export async function film(page: Page, points: readonly Point[]) {
+  const session = await page.context().newCDPSession(page);
+  const frames: string[] = [];
+  session.on("Page.screencastFrame", ({ data, sessionId }) => {
+    frames.push(data);
+    void session.send("Page.screencastFrameAck", { sessionId });
+  });
+  await session.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+  return async function stop(): Promise<string[][]> {
+    await session.send("Page.stopScreencast");
+    return page.evaluate(
+      async ({ frames: all, points: list }) => {
+        const seen: string[][] = [];
+        for (const data of all) {
+          const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+          context?.drawImage(bitmap, 0, 0);
+          const [x0, y0] = [bitmap.width / 2, bitmap.height / 2];
+          seen.push(
+            list.map(([x, y]) =>
+              [...(context?.getImageData(x0 + x, y0 + y, 1, 1).data.slice(0, 3) ?? [])]
+                .map((part) => (part > 127 ? 255 : 0))
+                .join(" "),
+            ),
+          );
+        }
+        return seen;
+      },
+      { frames, points },
+    );
+  };
+}

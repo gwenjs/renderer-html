@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 import type { Page, Route } from "@playwright/test";
 import type { ImageLook } from "../../src/visual.js";
-import { colorsAt, painted, VIEWPORT } from "./support/pixels.js";
+import { colorsAt, film, painted, VIEWPORT } from "./support/pixels.js";
 import type { Point } from "./support/pixels.js";
 
 const IMAGES = "http://127.0.0.1:4188/";
@@ -326,28 +326,11 @@ for (const scene of ["ready", "late"] as const)
       await new Promise((done) => setTimeout(done, 300));
       await route.fallback();
     });
-    // Every picture that Chromium paints. The one of the scene is red, over a green box of its size.
-    const session = await page.context().newCDPSession(page);
-    const frames: string[] = [];
-    session.on("Page.screencastFrame", ({ data, sessionId }) => {
-      frames.push(data);
-      void session.send("Page.screencastFrameAck", { sessionId });
-    });
-    await session.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+    // The picture of the scene is red, over a green box of its size.
+    const stop = await film(page, [[0, 0]]);
     await page.evaluate((to) => globalThis.__images?.go(to), scene);
     await expect.poll(async () => (await colorsAt(page, [[0, 0]]))[0]).toBe(RED);
-    await session.send("Page.stopScreencast");
-    const seen = await page.evaluate(async (all) => {
-      const colors = new Set<string>();
-      for (const data of all) {
-        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
-        context?.drawImage(bitmap, 0, 0);
-        const pixel = context?.getImageData(bitmap.width / 2, bitmap.height / 2, 1, 1).data.slice(0, 3);
-        colors.add([...(pixel ?? [])].map((part) => (part > 127 ? 255 : 0)).join(" "));
-      }
-      return [...colors].filter((color) => color !== "255 255 255");
-    }, frames);
+    const seen = [...new Set((await stop()).flat())].filter((color) => color !== WHITE);
     expect(seen).toEqual(scene === "ready" ? [RED] : ["0 255 0", RED]);
     expect(asked).toHaveLength(1);
   });
