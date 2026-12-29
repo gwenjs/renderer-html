@@ -315,6 +315,11 @@ export class HTMLLayer {
     // Screen layer without viewportId: fullscreen via LayerManager — no-op.
   }
 
+  /** A new world slot waits for the camera transform to be shown. */
+  get hidesNew(): boolean {
+    return this._unplaced.size > 0;
+  }
+
   /** Number of currently allocated slots. */
   get activeCount(): number {
     return this._slots.size;

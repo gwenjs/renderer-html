@@ -19,7 +19,7 @@ HTMLRendererPlugin
   ├─ setup()         → lit les managers caméra, enregistre le service sur le layerManager de l'hôte de rendu
   ├─ engine:init     → bootstrap les viewports statiques
   ├─ viewport:add    → showViewportLayers() + instantiateTemplates()
-  ├─ viewport:resize → applyViewportTransforms() (immédiat, sans attendre le prochain frame ; entre deux scènes, le prochain rendu le fait)
+  ├─ viewport:resize → applyViewportTransforms() (immédiat, sans attendre le prochain frame ; le prochain rendu le fait s'il a d'anciens slots à retirer ou de nouveaux à montrer)
   ├─ viewport:remove → clearViewportLayers() + destroyTemplateLayers()
   ├─ scene:beforeLeave, scene:leave → les slots de la scène qui se termine attendent dans LeavingSlots
   ├─ engine:tick     → LeavingSlots.clean() : les nettoyages de leur contenu de framework

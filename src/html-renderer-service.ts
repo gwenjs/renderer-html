@@ -201,7 +201,7 @@ export const HTMLRenderer = defineRendererService<
     htmlLayers.set(name, new HTMLLayer(name, def, opts.log));
   }
 
-  const leaving = new LeavingSlots(opts.contentAdapters?.errors);
+  const leaving = new LeavingSlots(htmlLayers, opts.contentAdapters?.errors);
   leavingSlots.set(layerRegistry, leaving);
   const following: HandleFollowing = {
     reader: opts.transforms,

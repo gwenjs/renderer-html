@@ -106,12 +106,15 @@ export const HTMLRendererPlugin = definePlugin(
         };
         engine.hooks.hook("scene:beforeLeave", () => sceneLeaves(true));
         engine.hooks.hook("scene:leave", () => sceneLeaves(false));
-        const navigating = (): boolean => full.time.simulationHoldReasons.includes("navigation");
+        /** A gate refused the navigation, and no hook tells it: its hold is over. */
+        const forgetRefused = (): void => {
+          if (leaving?.open && !full.time.simulationHoldReasons.includes("navigation"))
+            sceneLeaves(false);
+        };
         // The first hook of a frame: the framework content of a scene that ended is cleaned before
         // any update could reach it. Its slot goes at the render.
         engine.hooks.hook("engine:tick", () => {
-          // A gate refused the navigation, and no hook tells it: its hold is over.
-          if (leaving?.open && !navigating()) sceneLeaves(false);
+          forgetRefused();
           leaving?.clean();
         });
         engine.provide("renderer:html", service);
@@ -204,8 +207,8 @@ export const HTMLRendererPlugin = definePlugin(
 
           engine.hooks.hook("viewport:resize", ({ id, region }) => {
             log.debug("viewport:resize", { id });
-            // Between two scenes, the next render places the new one, with its region: it is whole.
-            if (navigating()) return;
+            // The next render places the new slots, takes the old ones away and applies the region.
+            if (leaving?.waiting) return;
             // Re-apply transforms immediately so clip regions update without
             // waiting for the next engine:render frame.
             applyViewport(id, region);
@@ -221,6 +224,7 @@ export const HTMLRendererPlugin = definePlugin(
         });
 
         engine.hooks.hook("engine:render", () => {
+          forgetRefused(); // a picture with no step has no `engine:tick`
           // Before the camera transforms: following handles move with or without a camera.
           service.syncFollowers();
           service.flush();
