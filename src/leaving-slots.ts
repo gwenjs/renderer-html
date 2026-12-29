@@ -75,10 +75,16 @@ export class LeavingSlots {
    */
   entered(): boolean {
     this._from = this.arriving = undefined;
+    if (!this._bare()) return false;
+    this.drop();
+    return true;
+  }
+
+  /** Something went away since the last picture, and the page has no whole level of before. */
+  private _bare(): boolean {
     if (!this._lost) return false;
     for (const slot of this._dozing) if (slot.parentNode !== null) return false;
     for (const left of this._slots.values()) if (!left.entry) return false;
-    this.drop();
     return true;
   }
 
@@ -115,7 +121,7 @@ export class LeavingSlots {
 
   /**
    * The scene of `slot` went to sleep, or woke: a world layer hides or shows it with the next picture.
-   * `true`: it shows until then.
+   * `true`: it shows until then. It wakes at once in a bare page: its `onEnter` can be slow.
    */
   doze(layer: HTMLLayer, slot: HTMLDivElement | undefined, asleep: boolean): boolean {
     if (asleep) {
@@ -124,7 +130,7 @@ export class LeavingSlots {
       this._dozing.add(slot);
       return true;
     }
-    if (slot !== undefined && !this._dozing.delete(slot)) layer.unplace(slot);
+    if (slot !== undefined && !this._dozing.delete(slot) && !this._bare()) layer.unplace(slot);
     return false;
   }
 

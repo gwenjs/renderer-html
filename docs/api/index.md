@@ -28,6 +28,7 @@ A navigation can last several pictures: `onPreload`, an async `onTransitionExit`
 - A scene that replaces itself is left before its `onPreload`. Draw it in its factory, or the world is empty while it loads.
 - Set the camera in `onEnter`: in the factory, it would move the old level.
 - Two things still show over the old level: an actor spawned in `onPreload`, which belongs to no scene, and the next factory in a game with no `onPreload` while a slow `scene:transition:leave` listener, registered before this plugin, runs. Spawn in `onEnter`, and fade in `onTransitionExit`.
+- If the next scene fails in its `onEnter` after some pictures, the old scene enters again. When its own `onEnter` is async, the world can be empty for one picture; with `keepAlive`, it is not.
 
 When `push` leaves a `keepAlive` scene, its slots of a world layer are hidden with the picture that shows the next scene, and shown again with the picture that takes that scene away. They are not removed, and their content is not cleaned: only the slots that its `onEnter` asked for are. Call `useActor` in the factory: an actor spawned through a `useActor` called in `onEnter` ends with the `push`, one picture before the level.
 

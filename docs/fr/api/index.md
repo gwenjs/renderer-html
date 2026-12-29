@@ -28,6 +28,7 @@ Une navigation peut durer plusieurs images : `onPreload`, un `onTransitionExit` 
 - Une scène qui se remplace elle-même est quittée avant son `onPreload`. Dessinez-la dans sa factory, sinon le monde est vide pendant le chargement.
 - Réglez la caméra dans `onEnter` : dans la factory, elle déplacerait l'ancien niveau.
 - Deux choses se voient encore par-dessus l'ancien niveau : un acteur créé dans `onPreload`, qui n'appartient à aucune scène, et la factory suivante dans un jeu sans `onPreload`, pendant un listener lent de `scene:transition:leave` enregistré avant ce plugin. Créez l'acteur dans `onEnter`, et faites le fondu dans `onTransitionExit`.
+- Si la scène suivante échoue dans son `onEnter` après quelques images, l'ancienne scène entre de nouveau. Quand son propre `onEnter` est async, le monde peut être vide pendant une image ; avec `keepAlive`, il ne l'est pas.
 
 Quand `push` quitte une scène `keepAlive`, ses slots d'un layer monde sont cachés avec l'image qui montre la scène suivante, et montrés de nouveau avec l'image qui enlève cette scène. Ils ne sont pas retirés, et leur contenu n'est pas nettoyé : seuls le sont les slots demandés par son `onEnter`. Appelez `useActor` dans la factory : un acteur créé par un `useActor` appelé dans `onEnter` se termine avec le `push`, une image avant le niveau.
 
