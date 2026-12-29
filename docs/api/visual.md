@@ -75,7 +75,7 @@ It has `anchor`, `order`, `opacity` and `visible` like a box, and these fields. 
 
 ## In a kit
 
-A package that draws imports `useBox`, `useImage` and `preloadImage` from `#gwen/visual` and names no renderer. The build links it to this one as soon as the game lists its module: there is nothing to set. When another listed module implements `#gwen/visual` too, the game must choose. Without a choice its config is refused, even when nothing imports the entry:
+A package that draws imports `useBox`, `useImage` and `preloadImage` from `#gwen/visual` and names no renderer. The build links it to this one as soon as the game lists its module: there is nothing to set. When another listed module implements `#gwen/visual` too, the game must choose. The choice is asked at the import: without it, the import fails with `APP:CONFIG_INVALID`, and the message gives the line to write. A game where nothing imports the entry needs no choice. To choose this renderer:
 
 ```ts
 import { defineConfig } from '@gwenjs/app'
