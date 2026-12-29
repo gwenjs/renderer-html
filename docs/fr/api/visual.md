@@ -24,7 +24,7 @@ Appelez-la dans la factory d'un acteur. Un acteur peut avoir plusieurs boîtes. 
 | `w`, `h`  | requis       | Taille en unités du monde. Au zoom 1 de la caméra, une unité est un pixel CSS. |
 | `color`   | requis       | `#rgb` ou `#rrggbb`. |
 | `round`   | `false`      | Dessine une ellipse dans la boîte. |
-| `anchor`  | `[0.5, 0.5]` | Le point de la boîte posé sur l'acteur : `[0, 0]` est son coin en haut à gauche, `[1, 1]` son coin en bas à droite. Un autre nombre donne un point hors de la boîte. |
+| `anchor`  | `[0.5, 0.5]` | Le point de la boîte posé sur l'acteur : `[0, 0]` est son coin en haut à gauche, `[1, 1]` son coin en bas à droite. Un nombre sous 0 ou au-dessus de 1 donne un point hors de la boîte. |
 | `order`   | `0`          | Le plus haut est devant. 0.5 est entre 0 et 1. À ordre égal, la dernière boîte créée est devant. |
 | `opacity` | `1`          | De 0 à 1. |
 | `visible` | `true`       | `false` cache la boîte. |
