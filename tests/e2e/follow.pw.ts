@@ -2,49 +2,10 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type {} from "../../fixtures/app-hold/src/plugins/lab.js";
+import { ownTheClock } from "./support/clock.js";
 
 const FOLLOW = "http://127.0.0.1:4184/";
 const VIEWPORT = { width: 1280, height: 720 };
-
-declare global {
-  interface Window {
-    __frame?: (ms: number) => Promise<void>;
-    __pending?: () => number;
-  }
-}
-
-/** Own the display clock: one `requestAnimationFrame` round per `__frame(ms)`, nothing in between. */
-async function ownTheClock(page: Page): Promise<void> {
-  await page.addInitScript(() => {
-    let now = 1000;
-    let id = 0;
-    const callbacks = new Map<number, FrameRequestCallback>();
-    window.requestAnimationFrame = (callback) => {
-      id += 1;
-      callbacks.set(id, callback);
-      return id;
-    };
-    window.cancelAnimationFrame = (handle) => {
-      callbacks.delete(handle);
-    };
-    performance.now = () => now;
-    const settle = (): Promise<void> =>
-      new Promise((resolve) => {
-        const channel = new MessageChannel();
-        channel.port1.onmessage = () => resolve();
-        channel.port2.postMessage(0);
-      });
-    window.__frame = async (ms) => {
-      now += ms;
-      const due = [...callbacks.values()];
-      callbacks.clear();
-      for (const callback of due) callback(now);
-      await settle();
-      await settle();
-    };
-    window.__pending = () => callbacks.size;
-  });
-}
 
 /** What each display frame paints: the box of every drawn shot, as an offset from the screen centre. */
 async function paintedFrames(
