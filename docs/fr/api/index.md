@@ -19,7 +19,7 @@ function useHTML(layerName?: string, slotKey?: string): HTMLHandle
 
 **Retourne** un [`HTMLHandle`](/fr/api/html-handle).
 
-Le handle est automatiquement démonté lorsque l'acteur est détruit (`onDestroy` est enregistré en interne). Quand une navigation quitte une scène, ses slots d'un layer monde restent dans la page jusqu'à l'image suivante : un changement de niveau ne montre donc pas un monde vide. Ils ne prennent aucun clic pendant ce temps, et le contenu d'un framework est nettoyé au début de cette image. Un `HTMLElement` monté par les deux niveaux n'est qu'à un seul endroit : il va dans le nouveau slot, et manque sur cette image. Quand la navigation dure plusieurs images (`onPreload`, un `onExit` async), ce que dessine la factory de la scène suivante se voit par-dessus l'ancien niveau : dessinez-le dans `onEnter`.
+Le handle est automatiquement démonté lorsque l'acteur est détruit (`onDestroy` est enregistré en interne). Quand une navigation quitte une scène, ses slots d'un layer monde restent dans la page jusqu'à l'image suivante : un changement de niveau ne montre donc pas un monde vide. Ils ne prennent aucun clic pendant ce temps, et le contenu d'un framework est nettoyé au début de cette image. Un `HTMLElement` monté par les deux niveaux n'est qu'à un seul endroit : il va dans le nouveau slot, et manque sur cette image. Quand la navigation dure plusieurs images (`onPreload`, un `onTransitionExit` ou un `onExit` async), ce que dessine la factory de la scène suivante se voit par-dessus l'ancien niveau : dessinez-le dans `onEnter`.
 
 ## À qui appartient une clé {#a-qui-appartient-une-cle}
 

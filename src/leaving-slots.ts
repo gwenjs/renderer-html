@@ -26,7 +26,17 @@ export class LeavingSlots {
   open = false;
   private readonly _slots = new Map<string, LeavingSlot>();
 
-  constructor(private readonly _errors: GwenErrorBusBase | undefined) {}
+  constructor(
+    private readonly _layers: ReadonlyMap<string, HTMLLayer>,
+    private readonly _errors: GwenErrorBusBase | undefined,
+  ) {}
+
+  /** The next render has old slots to take away, or new ones to show. */
+  get waiting(): boolean {
+    if (this._slots.size > 0) return true;
+    for (const layer of this._layers.values()) if (layer.hidesNew) return true;
+    return false;
+  }
 
   /**
    * Keep the slot `id` of `layer` and its content. `false`, and nothing is kept, when no scene is
