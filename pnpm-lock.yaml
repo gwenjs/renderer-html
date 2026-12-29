@@ -11,6 +11,9 @@ importers:
       '@gwenjs/app':
         specifier: 1.0.0-integration.20261211070257.g5b80f9b
         version: 1.0.0-integration.20261211070257.g5b80f9b(@gwenjs/math@1.0.0-integration.20261211070257.g5b80f9b)
+      '@gwenjs/camera-core':
+        specifier: 1.0.0-integration.20261211070257.g5b80f9b
+        version: 1.0.0-integration.20261211070257.g5b80f9b(@gwenjs/core@1.0.0-integration.20261211070257.g5b80f9b)(@gwenjs/kit@1.0.0-integration.20261211070257.g5b80f9b)(@gwenjs/math@1.0.0-integration.20261211070257.g5b80f9b)(@gwenjs/renderer-core@1.0.0-integration.20261211070257.g5b80f9b(@gwenjs/core@1.0.0-integration.20261211070257.g5b80f9b)(@gwenjs/kit@1.0.0-integration.20261211070257.g5b80f9b)(@gwenjs/math@1.0.0-integration.20261211070257.g5b80f9b)(@gwenjs/schema@1.0.0-integration.20261211070257.g5b80f9b))(@gwenjs/schema@1.0.0-integration.20261211070257.g5b80f9b)
       '@gwenjs/core':
         specifier: 1.0.0-integration.20261211070257.g5b80f9b
         version: 1.0.0-integration.20261211070257.g5b80f9b

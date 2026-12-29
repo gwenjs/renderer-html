@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { onCleanup, withCleanup } from "#gwen/core";
 import { defineActor, useActor } from "#gwen/actor";
 import { defineScene, onEnter, onExit, onPreload, onTransitionExit, useScenes } from "#gwen/scene";
+import { CameraCorePlugin, OrthographicCameraPrefab, useCamera } from "@gwenjs/camera-core";
 import { startScenes } from "@gwenjs/core/testing";
 import { useHTML } from "../src/composables/use-html.js";
 import type { HTMLRendererHandle } from "../src/html-handle.js";
@@ -166,6 +167,43 @@ describe("a change of scene", () => {
     seen.push(view());
     const [old, cave] = [`${MEADOW} translate(300px, 300px) scale(1)`, `${CAVE} translate(-100px, 300px) scale(1)`];
     expect(seen).toEqual([old, old, cave]);
+  });
+
+  it("at 144 pictures a second, with a camera of camera-core: the camera and the world change on the same picture", async () => {
+    const session = await openSession({}, true, 60, { scenes: true });
+    const { engine } = session.handle;
+    await engine.use(CameraCorePlugin());
+    const Eye = defineActor("Eye", OrthographicCameraPrefab, ({ x }: { x: number }) => {
+      useCamera({ projection: "orthographic", viewport: "main" }).setPosition(x, 0);
+    });
+    const level = (name: string, x: number) =>
+      defineScene(name, () => {
+        const eyes = useActor(Eye);
+        const wall = useHTML("world", "wall");
+        wall.mount(name);
+        wall.syncWorldPosition(x, 0);
+        onEnter(() => void eyes.spawn({ x }));
+      });
+    // The second pair is less than a quarter of the view away: a camera that moves is blended there.
+    const scenes = [level("meadow", 100), level("cave", 500), level("pond", 550)];
+    await startScenes(engine, (registry) => scenes.forEach((one) => registry.register(one)), "meadow");
+    await session.handle.advance(12, 1 / 144);
+    const nav = engine.run(() => useScenes());
+    const view = () => `${world(session)} ${inner(session.container, "world").style.transform.split(" ")[0]}`;
+    const looks: Readonly<Record<string, string>> = { meadow: "meadow translate(300px,", cave: "cave translate(-100px,", pond: "pond translate(-150px," };
+    // 144 pictures have 60 steps: 13 by change see each time left to the next step.
+    const [seen, wanted] = [[view()], [looks.meadow]];
+    for (let change = 0; change < 12; change += 1) {
+      const to = change % 2 === 0 ? "cave" : change % 4 === 1 ? "pond" : "meadow";
+      await nav.replace(to);
+      for (let picture = 0; picture < 13; picture += 1) {
+        await session.handle.advance(1, 1 / 144);
+        await settle();
+        seen.push(view());
+      }
+      wanted.push(looks[to]);
+    }
+    expect(seen.filter((one, i) => one !== seen[i - 1])).toEqual(wanted);
   });
 
   it("the slots that wait for the next picture take no click, and leave the page with it", async () => {
