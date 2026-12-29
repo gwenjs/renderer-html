@@ -354,7 +354,7 @@ describe("unmount", () => {
     expect(element.parentElement).toBe(null);
   });
 
-  it("the end of a scene whose viewport is gone asks for no slot, so nothing is said", async () => {
+  it("the end of a handle whose viewport is gone asks for no slot, so nothing is said", async () => {
     const said: string[] = [];
     const logger = { providers: [{ handle: ({ message }: { message: string }) => void said.push(message) }], minLevel: "warn" } as const;
     const session = await openSession({}, true, undefined, { logger });

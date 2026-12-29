@@ -38,7 +38,7 @@ Un slot appartient à ce qui appelle `useHTML`. Deux propriétaires peuvent util
 - Deux niveaux peuvent appeler tous les deux `useHTML('world', 'hero')`. Celui qui se termine retire son contenu, et rien d'autre.
 - Une scène et un overlay, ou deux acteurs, qui utilisent la même clé en même temps sont dessinés tous les deux. Le slot créé en dernier est devant. Un propriétaire ne peut pas écrire dans le slot d'un autre : partagez le handle, ou un événement.
 - Un propriétaire qui demande deux fois la même clé reçoit le même slot : le dernier `mount` remplace le contenu. Un acteur de pool repris, et une scène `keepAlive` qui se réveille, gardent leur slot.
-- Le slot part quand un état se termine, avec aussi le contenu que l'acteur y avait mis avant sous la même clé. Pour un contenu qui survit à l'état, prenez une autre clé.
+- Le slot part quand un état se termine, avec aussi le contenu que l'acteur y avait mis avant sous la même clé. De même quand une scène `keepAlive` s'endort et que son `onEnter` a utilisé la clé : refaites le `mount` à chaque `onEnter`. Pour un contenu qui survit à l'état ou au `onEnter`, prenez une autre clé.
 
 Dans la page, `data-gwen-slot` est la clé : `[data-gwen-slot="hero"]` peut donc trouver deux éléments. Mettez une classe dans votre contenu pour lui donner un style ou pour le retrouver.
 

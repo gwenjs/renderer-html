@@ -38,7 +38,7 @@ A slot belongs to what calls `useHTML`. Two owners can use the same layer and th
 - Two levels can both call `useHTML('world', 'hero')`. The one that ends removes its own content only.
 - A scene and an overlay, or two actors, that use the same key at the same time are both drawn. The slot made last is in front. One owner cannot write in the slot of another one: share the handle, or an event.
 - One owner that asks twice for the same key gets the same slot: the last `mount` replaces the content. A pooled actor that is taken again, and a `keepAlive` scene that wakes, keep their slot.
-- The slot goes when a state ends, also with the content the actor put there before under the same key. For a content that outlives the state, use another key.
+- The slot goes when a state ends, also with the content the actor put there before under the same key. The same when a `keepAlive` scene goes to sleep and its `onEnter` used the key: mount again in each `onEnter`. For a content that outlives the state or the `onEnter`, use another key.
 
 In the page, `data-gwen-slot` is the key, so `[data-gwen-slot="hero"]` can match two elements. Put a class in your content to style it or to find it.
 
