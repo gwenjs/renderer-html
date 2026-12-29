@@ -347,6 +347,45 @@ describe("a scene that fails to enter late, after some pictures", () => {
       seen.push(look(), ...(await pictures(3, look)));
       expect(changes(seen.slice(3))).toEqual([view(fails), view(from)]);
     });
+
+  /** From `meadow`, `cave` fails to enter after two pictures. Gives what `look` reads from then on. */
+  const failed = async ({ session, nav, pictures }: Awaited<ReturnType<typeof game>>, go: "push" | "replace", look = () => texts(session)) => {
+    const moving = nav[go]("cave").catch(() => "failed");
+    await pictures(2);
+    gate.fail(new Error("no"));
+    await settle();
+    const seen = [look(), ...(await pictures(2, look))];
+    gate.free();
+    expect(await moving).toBe("failed");
+    return seen;
+  };
+
+  it("a kept level that enters again slowly shows at once", async () => {
+    let entries = 0;
+    const played = await game({
+      scenes: { meadow: { keepAlive: true } },
+      also: (name) => onEnter(() => (name === "cave" || (entries += 1) > 1 ? held() : undefined)),
+    });
+    expect(changes(await failed(played, "push"))).toEqual([MEADOW]);
+    expect(entries).toBe(2);
+  });
+
+  it("the boxes of the old level are in their order at once", async () => {
+    const Box = defineActor(({ color, order }: { color: `#${string}`; order: number }) => void (useEntityId(), useBox({ w: 1, h: 1, color, order })));
+    const played = await game({
+      wait: ["onEnter", "cave"],
+      also: (name) => {
+        if (name !== "meadow") return;
+        const boxes = useActor(Box);
+        onEnter(() => {
+          boxes.spawn({ color: "#ff0000", order: 5 }, { at: [0, 0] });
+          boxes.spawn({ color: "#0000ff", order: 1 }, { at: [0, 0] });
+        });
+      },
+    });
+    const look = () => slotsOf(played.session, "gwen:visual").filter(shows).map((slot) => slot.querySelector("div")?.style.background).join(" ");
+    expect(changes(await failed(played, "replace", look))).toEqual(["#0000ff #ff0000"]);
+  });
 });
 
 describe("navigations with no picture between them", () => {
