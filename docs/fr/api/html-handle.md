@@ -87,7 +87,7 @@ La place, la rotation et l'échelle sont toujours celles du même instant, dans 
 
 Sous un parent en miroir, à `scaleTo(-1, 1)`, l'élément est en miroir aussi. Une limite vient de la pose dans le monde que donne le moteur : l'inclinaison d'un enfant tourné sous un parent avec deux échelles différentes n'est pas dessinée.
 
-Un retournement à `scaleTo(-1, 1)` prend un pas, et les images entre ses deux poses se voient, deux ou trois à 144 par seconde. L'élément de l'acteur devient étroit, ou disparaît. L'élément d'un enfant, comme l'épée d'un héros, balaie un demi-tour et s'amincit. Pour qu'un personnage regarde de l'autre côté, retournez son image en CSS (`transform: scaleX(-1)` sur votre propre élément) et laissez l'échelle de l'acteur.
+Un retournement est une coupure, pour l'acteur et pour tout ce qu'il porte : aucune image ne les montre entre les deux côtés, et ils ne glissent pas pendant ce pas. Pour qu'un personnage regarde de l'autre côté avec ce qu'il porte, comme une épée, retournez son acteur : `transform.scaleTo(-1, 1)`. Pour retourner l'image de l'acteur seule, utilisez CSS : `transform: scaleX(-1)` sur votre propre élément. Ne retournez pas un acteur si une entité sous lui a son propre corps 2D : tous les parents d'un corps doivent avoir une échelle uniforme et positive.
 
 Le slot tourne et change d'échelle autour de la place de l'acteur, qui est son coin en haut à gauche. Pour centrer le contenu sur l'acteur, décalez-le en CSS, par exemple `position: absolute; left: -20px; top: -5px` pour une boîte de 40 par 10. Un `syncWorldPosition` sur un handle qui suit une entité est écrasé au rendu suivant.
 
