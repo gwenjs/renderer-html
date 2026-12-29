@@ -356,8 +356,8 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   _end(entry: boolean): void {
     if (this._following?.leaving?.take(this._layer, this._id, this._cleanup, entry))
       this._cleanup = undefined;
+    this._dead = true; // first: the cleanup of a content can throw
     this._empty();
-    this._dead = true;
   }
 
   /** @internal See `BlockTarget`. */
@@ -368,10 +368,14 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private _empty(): void {
     this._log?.debug("unmount", { layer: this._layer.layerName, key: this._key });
     this._stopFollowing();
-    this._cleanup?.();
+    const cleanup = this._cleanup;
     this._cleanup = undefined;
-    this._layer.release(this._id)?.replaceChildren();
-    if (SCOPED) this._live = undefined;
+    try {
+      cleanup?.();
+    } finally {
+      this._layer.release(this._id)?.replaceChildren();
+      if (SCOPED) this._live = undefined;
+    }
   }
 
   /** The slot of this handle, created when missing, in the state of the owning scope. */
