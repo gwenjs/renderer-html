@@ -155,7 +155,7 @@ On its first life, the element waits for the pose of the actor, as for any `foll
 
 ## unmount()
 
-Removes the slot content and releases it from the layer. Called automatically by `useHTML()` via `onDestroy` — only call manually if you need early cleanup.
+Removes the slot content and releases it from the layer. Called automatically by `useHTML()` via `onDestroy` — only call manually if you need early cleanup. A manual call removes the slot at once. When a navigation leaves the scene, a slot of a world layer [stays until the next picture](/api/).
 
 ```ts
 hud.unmount()

@@ -74,7 +74,7 @@ export default definePlugin({ provides: [] }, () => {
 })
 ```
 
-Adapters are tried in registration order; the first one that accepts the content wins. An adapter that throws is reported on `engine.errors` as `RENDERER_HTML:CONTENT_ADAPTER_FAILED` and removed.
+Adapters are tried in registration order; the first one that accepts the content wins. An adapter that throws is reported on `engine.errors` as `RENDERER_HTML:CONTENT_ADAPTER_FAILED` and removed. When a navigation leaves a scene, the cleanup of a content in a world layer runs at the start of the next picture; one that throws there is reported as `RENDERER_HTML:CONTENT_CLEANUP_FAILED`.
 
 ## Without the module: renderFn
 

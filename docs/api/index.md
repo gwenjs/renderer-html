@@ -19,7 +19,7 @@ function useHTML(layerName?: string, slotKey?: string): HTMLHandle
 
 **Returns** an [`HTMLHandle`](/api/html-handle).
 
-The handle is automatically unmounted when the actor is destroyed (`onDestroy` is registered internally).
+The handle is automatically unmounted when the actor is destroyed (`onDestroy` is registered internally). When a navigation leaves a scene, its slots of a world layer stay in the page until the next picture, so that a change of level does not show an empty world. They take no click meanwhile, and the content of a framework is cleaned at the start of that picture. An `HTMLElement` that both levels mount is in one place only: it goes to the new slot, and misses that picture. When the navigation itself lasts several pictures (`onPreload`, an async `onExit`), what the factory of the next scene draws shows over the old level: draw it in `onEnter`.
 
 ## Who owns a key
 

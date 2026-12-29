@@ -24,6 +24,7 @@ import type { ContentAdapterHost } from "./content-adapters.js";
 import type { HtmlLayerView } from "./extension.js";
 import { HTMLLayer } from "./html-layer.js";
 import type { HTMLLayerDef, HTMLLayerTemplate } from "./html-layer.js";
+import { LeavingSlots } from "./leaving-slots.js";
 import {
   HTMLHandleImpl,
   type FrameworkRenderFn,
@@ -103,6 +104,8 @@ export interface HTMLRendererOptions {
 export const layerAdders = new WeakMap<object, (name: string, def: HTMLLayerDef) => HTMLLayer>();
 /** @internal */
 export const pluginHooks = new WeakMap<object, HookBusBase>();
+/** For the plugin, by the same record: the slots that wait for the next picture. @internal */
+export const leavingSlots = new WeakMap<object, LeavingSlots>();
 
 export const HTMLRenderer = defineRendererService<
   HTMLRendererOptions,
@@ -198,7 +201,13 @@ export const HTMLRenderer = defineRendererService<
     htmlLayers.set(name, new HTMLLayer(name, def, opts.log));
   }
 
-  const following: HandleFollowing = { reader: opts.transforms, followers: new Set() };
+  const leaving = new LeavingSlots(opts.contentAdapters?.errors);
+  leavingSlots.set(layerRegistry, leaving);
+  const following: HandleFollowing = {
+    reader: opts.transforms,
+    followers: new Set(),
+    leaving,
+  };
   /** One sample for every followed handle of this renderer: `read` fills it, nothing is allocated. */
   const sample: TransformSample2D = { x: 0, y: 0, rotation: 0, scaleX: 1, scaleY: 1 };
 
@@ -270,6 +279,7 @@ export const HTMLRenderer = defineRendererService<
       _container = ctx.container;
     },
     unmount: () => {
+      leaving.drop();
       for (const layer of htmlLayers.values()) layer.element.remove();
       htmlLayers.clear();
       _templateLayersByViewport.clear();
@@ -334,6 +344,7 @@ export const HTMLRenderer = defineRendererService<
           if (resolveViewport(layer) !== viewportId) continue;
           opts.log?.debug("clearing viewport layer", { layerName: layer.layerName, viewportId });
           layer.clearSlots();
+          leaving.drop(layer);
           layer.setLayerVisible(false);
         }
       },

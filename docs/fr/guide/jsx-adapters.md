@@ -74,7 +74,7 @@ export default definePlugin({ provides: [] }, () => {
 })
 ```
 
-Les adaptateurs sont essayés dans l'ordre d'enregistrement ; le premier qui accepte le contenu gagne. Un adaptateur qui lève une erreur est signalé sur `engine.errors` avec `RENDERER_HTML:CONTENT_ADAPTER_FAILED`, puis retiré.
+Les adaptateurs sont essayés dans l'ordre d'enregistrement ; le premier qui accepte le contenu gagne. Un adaptateur qui lève une erreur est signalé sur `engine.errors` avec `RENDERER_HTML:CONTENT_ADAPTER_FAILED`, puis retiré. Quand une navigation quitte une scène, le nettoyage d'un contenu d'un layer monde s'exécute au début de l'image suivante ; s'il lève une erreur, elle est signalée comme `RENDERER_HTML:CONTENT_CLEANUP_FAILED`.
 
 ## Sans le module : renderFn
 
