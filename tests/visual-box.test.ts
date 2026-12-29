@@ -119,7 +119,8 @@ async function logging() {
   const session = await openSession({}, true, undefined, {
     logger: { providers: [{ handle: ({ message }) => void logged.push(message) }], minLevel: "warn" },
   });
-  return { session, said: () => logged, lost: () => logged.filter((message) => message.includes("suspended layer")).length };
+  // Core warns when a phase of a frame is slow: that depends on the machine, not on the renderer.
+  return { session, said: () => logged.filter((message) => !message.includes("frame budget")), lost: () => logged.filter((message) => message.includes("suspended layer")).length };
 }
 
 describe("the life of a box", () => {
