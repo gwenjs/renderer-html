@@ -95,12 +95,17 @@ describe("a change of scene", () => {
       expect([...new Set(await pictures("meadow"))]).toEqual([CAVE, MEADOW]);
     });
 
-  it("at 144 pictures a second, no picture is empty and none has the two levels", async () => {
-    const { pictures } = await levels();
-    const seen = await pictures("cave", 144);
-    // A picture with no step has no pose for the new hero yet: gwen#2130.
-    expect(seen.filter((one) => ![MEADOW, "cave:wall", CAVE].includes(one))).toEqual([]);
-    expect(seen.at(-1)).toBe(CAVE);
+  it("at 144 pictures a second: each picture has the old level or the new one, whole, whatever the time left to the next step", async () => {
+    const { session, pictures } = await levels();
+    const changes: string[] = [];
+    // 144 pictures have 60 steps: the time left to the next step comes back every 12 pictures. 13 by change see them all.
+    for (let change = 0; change < 12; change += 1) {
+      const seen = [world(session), ...(await pictures(change % 2 === 0 ? "cave" : "meadow", 144))];
+      changes.push(seen.filter((one, i) => one !== seen[i - 1]).join(" > "));
+      await session.handle.advance(5, 1 / 144);
+    }
+    const [there, back] = [`${MEADOW} > ${CAVE}`, `${CAVE} > ${MEADOW}`];
+    expect(changes).toEqual(Array.from({ length: 12 }, (_, change) => (change % 2 === 0 ? there : back)));
   });
 
   it("an old level of html stays in the page until the render of the next picture, also when an update waits", async () => {
