@@ -34,13 +34,15 @@ declare const __GWEN_HTML_FREEZE_COVERED__: boolean | undefined;
 const FREEZE =
   typeof __GWEN_HTML_FREEZE_COVERED__ !== "undefined" ? __GWEN_HTML_FREEZE_COVERED__ : true;
 
+/** The scene, when `scope` is its `onEnter`: a scope named `entry` (a zone of `useZones` is `zone:<name>`). */
+const entryOf = ({ meta, parent }: IGwenScope): IGwenScope | null =>
+  meta.type === "zone" && meta.name === "entry" ? parent : null;
+
 /**
  * The id of what owns the slots asked for in `scope`: a scene, an actor, a system, a plugin or a zone.
- * `onEnter` runs in a scope of its own (`entry`, a zone of `useZones` is `zone:<name>`) and is the
- * scene. A state of `useStates` has the id of its actor.
+ * `onEnter` runs in a scope of its own and is the scene. A state of `useStates` has the id of its actor.
  */
-const ownerOf = ({ meta, parent }: IGwenScope): string =>
-  (parent !== null && meta.type === "zone" && meta.name === "entry" ? parent.meta : meta).id;
+const ownerOf = (scope: IGwenScope): string => (entryOf(scope) ?? scope).meta.id;
 
 /**
  * Returns an HTMLRendererHandle (an `HTMLHandle` plus `follow(entity)`) backed by the named layer
@@ -61,7 +63,10 @@ export function useHTML(layerName?: string, slotKey?: string): HTMLRendererHandl
   const resolvedLayer = layerName ?? Object.keys(service.layers)[0];
   const handle = service.allocateHandle(resolvedLayer, slotKey ?? "");
   const owner = getCurrentScope();
-  if (owner !== null && handle instanceof HTMLHandleImpl) handle._id += `\0${ownerOf(owner)}`;
+  if (owner !== null && handle instanceof HTMLHandleImpl) {
+    handle._id += `\0${ownerOf(owner)}`;
+    handle._scene = owner.scene ?? undefined;
+  }
   // Inert under a modal overlay, hidden while asleep: the slots follow the scope that called useHTML.
   const unfollow =
     SCOPED && handle instanceof HTMLHandleImpl ? followScope(handle, owner) : undefined;
@@ -72,7 +77,7 @@ export function useHTML(layerName?: string, slotKey?: string): HTMLRendererHandl
     unfollow?.();
     unown?.();
     // The handle dies with its scope: a call made later draws nothing.
-    if (handle instanceof HTMLHandleImpl) handle._end();
+    if (handle instanceof HTMLHandleImpl) handle._end(owner !== null && entryOf(owner) !== null);
     else handle.unmount();
   });
   return handle;

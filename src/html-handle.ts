@@ -13,6 +13,7 @@
 import { CoreErrorCodes, GwenError } from "@gwenjs/schema";
 import type {
   EntityId,
+  GwenSceneName,
   IGwenLogger,
   TransformReader2D,
   TransformRef2D,
@@ -128,7 +129,9 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   /** @internal The state of the owning scope, written on every slot this handle creates. */
   declare _block: SlotBlock;
   /** @internal The slot this handle used last. Written only when a scene can be covered or asleep. */
-  declare _live: HTMLElement | undefined;
+  declare _live: HTMLDivElement | undefined;
+  /** @internal The scene that called `useHTML`: its new world slots wait for the scene it replaces. */
+  declare _scene: GwenSceneName | undefined;
 
   constructor(
     layer: HTMLLayer,
@@ -347,14 +350,19 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
 
   /**
    * The scope that called `useHTML` ended. With its scene, what a world layer shows of the slot
-   * stays until the next picture, and so does its content.
+   * stays until the next picture, and so does its content. `entry`: that scope is an `onEnter`.
    * @internal
    */
-  _end(): void {
-    if (this._following?.leaving?.take(this._layer, this._id, this._cleanup))
+  _end(entry: boolean): void {
+    if (this._following?.leaving?.take(this._layer, this._id, this._cleanup, entry))
       this._cleanup = undefined;
     this._empty();
     this._dead = true;
+  }
+
+  /** @internal See `BlockTarget`. */
+  _doze(asleep: boolean): boolean {
+    return !!this._following?.leaving?.doze(this._layer, this._live, asleep);
   }
 
   private _empty(): void {
@@ -368,7 +376,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
 
   /** The slot of this handle, created when missing, in the state of the owning scope. */
   private _slot(): HTMLDivElement {
-    const slot = this._layer.allocate(this._id, this._key);
+    const slot = this._layer.allocate(this._id, this._key, this._scene);
     if (SCOPED) {
       this._live = slot;
       if (this._block !== undefined) blockSlot(slot, this._block);

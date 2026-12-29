@@ -3,7 +3,8 @@
  *
  * Covered (a modal overlay is above the scene): the slot is `inert` and `aria-hidden`, and a
  * capture listener stops pointer and key events (a browser without `inert`, an event dispatched by
- * script). Asleep (a `keepAlive` scene left by `push`): the same, plus `hidden`. No per-frame work
+ * script). Asleep (a `keepAlive` scene left by `push`): the same, plus `hidden`, which a world layer
+ * writes with the next picture. No per-frame work
  * and no engine hook: the scope tells its state changes (`onStateChange`).
  *
  * Reached only behind `__GWEN_SCENE_STACK__ || __GWEN_SCENE_KEEPALIVE__`: a game with no overlay
@@ -14,7 +15,8 @@
 import type { GwenScopeState, IGwenScope } from "@gwenjs/schema";
 
 /** The game has a `keepAlive` scene: a scope can be asleep. */
-const KEEPALIVE = typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
+export const KEEPALIVE =
+  typeof __GWEN_SCENE_KEEPALIVE__ !== "undefined" ? __GWEN_SCENE_KEEPALIVE__ : true;
 
 /** `1`: covered by a modal overlay. `2`: asleep (`keepAlive`). `undefined`: the owner runs. */
 export type SlotBlock = 1 | 2 | undefined;
@@ -25,6 +27,11 @@ export interface BlockTarget {
   _block: SlotBlock;
   /** @internal The slot the handle used last, `undefined` once unmounted. */
   _live: HTMLElement | undefined;
+  /**
+   * @internal The scene went to sleep or woke. `true`: the slot shows until the next picture, with
+   * the level that it leaves.
+   */
+  _doze(asleep: boolean): boolean;
 }
 
 const GUARDED = [
@@ -83,9 +90,11 @@ export function followScope(
   const write = (state: GwenScopeState): void => {
     const block: SlotBlock =
       state === "covered" ? 1 : KEEPALIVE && state === "asleep" ? 2 : undefined;
-    if (handle._block === block) return;
+    const before = handle._block;
+    if (before === block) return;
     handle._block = block;
-    if (handle._live !== undefined) blockSlot(handle._live, block);
+    const shown = KEEPALIVE && (block === 2 || before === 2) && handle._doze(block === 2);
+    if (handle._live !== undefined) blockSlot(handle._live, shown ? 1 : block);
   };
   write(scope.state);
   return scope.onStateChange(write);

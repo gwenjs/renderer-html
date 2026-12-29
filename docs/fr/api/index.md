@@ -19,7 +19,17 @@ function useHTML(layerName?: string, slotKey?: string): HTMLHandle
 
 **Retourne** un [`HTMLHandle`](/fr/api/html-handle).
 
-Le handle est automatiquement démonté lorsque l'acteur est détruit (`onDestroy` est enregistré en interne). Quand une navigation quitte une scène, ses slots d'un layer monde restent dans la page jusqu'à l'image suivante : un changement de niveau ne montre donc pas un monde vide. Ils ne prennent aucun clic pendant ce temps, et le contenu d'un framework est nettoyé au début de cette image. Un `HTMLElement` monté par les deux niveaux n'est qu'à un seul endroit : il va dans le nouveau slot, et manque sur cette image. Quand la navigation dure plusieurs images (`onPreload`, un `onTransitionExit` ou un `onExit` async), ce que dessine la factory de la scène suivante se voit par-dessus l'ancien niveau : dessinez-le dans `onEnter`.
+Le handle est automatiquement démonté lorsque l'acteur est détruit (`onDestroy` est enregistré en interne). Quand une navigation quitte une scène, ses slots d'un layer monde restent dans la page jusqu'à l'image suivante : un changement de niveau ne montre donc pas un monde vide. Ils ne prennent aucun clic pendant ce temps, et le contenu d'un framework est nettoyé au début de cette image. Un `HTMLElement` monté par les deux niveaux n'est qu'à un seul endroit : il va dans le nouveau slot, et manque sur cette image.
+
+Une navigation peut durer plusieurs images : `onPreload`, un `onTransitionExit` ou un `onExit` async. L'ancien niveau reste alors seul, et ce que dessine la factory de la scène suivante dans un layer monde est caché jusqu'au départ de l'ancienne scène. Les deux changent sur une seule image. Une navigation refusée ou qui échoue laisse l'ancien niveau comme il est. À savoir :
+
+- Un overlay ne remplace rien : il se montre tout de suite, pendant son propre `onPreload` aussi.
+- Les layers de l'écran n'attendent pas : ce que la factory y dessine se voit tout de suite.
+- Une scène qui se remplace elle-même est quittée avant son `onPreload`. Dessinez-la dans sa factory, sinon le monde est vide pendant le chargement.
+- Réglez la caméra dans `onEnter` : dans la factory, elle déplacerait l'ancien niveau.
+- Deux choses se voient encore par-dessus l'ancien niveau : un acteur créé dans `onPreload`, qui n'appartient à aucune scène, et la factory suivante dans un jeu sans `onPreload`, pendant un listener lent de `scene:transition:leave` enregistré avant ce plugin. Créez l'acteur dans `onEnter`, et faites le fondu dans `onTransitionExit`.
+
+Quand `push` quitte une scène `keepAlive`, ses slots d'un layer monde sont cachés avec l'image qui montre la scène suivante, et montrés de nouveau avec l'image qui enlève cette scène. Ils ne sont pas retirés, et leur contenu n'est pas nettoyé : seuls le sont les slots demandés par son `onEnter`. Appelez `useActor` dans la factory : un acteur créé par un `useActor` appelé dans `onEnter` se termine avec le `push`, une image avant le niveau.
 
 ## À qui appartient une clé {#a-qui-appartient-une-cle}
 

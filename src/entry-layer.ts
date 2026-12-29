@@ -31,14 +31,19 @@ export function addEntryLayer(
 
 /**
  * Tell `show`, now and on each change, whether what the current scope owns is drawn: not while its
- * scene sleeps or it waits in its pool, but well under a modal overlay.
+ * scene sleeps or it waits in its pool, but well under a modal overlay. `slotSleeps`: it is in a slot
+ * of `useHTML`, which hides with its scene.
  */
-export function followOwner(engine: Engine, show: (shown: boolean) => void): void {
+export function followOwner(
+  engine: Engine,
+  show: (shown: boolean) => void,
+  slotSleeps = false,
+): void {
   const scope = getCurrentScope();
   const actor = scope?.meta.type === "actor";
   // At the start only in dev, for a hot replace. An actor with no component never reads as dormant.
   let waits = scope?.state === "dormant" || (actor && isEntityDormant(engine, useEntityId()));
-  const tell = (): void => show(!waits && scope?.state !== "asleep");
+  const tell = (): void => show(!waits && (slotSleeps || scope?.state !== "asleep"));
   tell();
   scope?.onStateChange((state) => {
     if (state === "dormant" || state === "active") waits = state === "dormant";

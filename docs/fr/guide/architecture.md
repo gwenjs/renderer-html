@@ -21,9 +21,10 @@ HTMLRendererPlugin
   ├─ viewport:add    → showViewportLayers() + instantiateTemplates()
   ├─ viewport:resize → applyViewportTransforms() (immédiat, sans attendre le prochain frame ; le prochain rendu le fait s'il a d'anciens slots à retirer ou de nouveaux à montrer)
   ├─ viewport:remove → clearViewportLayers() + destroyTemplateLayers()
-  ├─ scene:beforeLeave, scene:leave → les slots de la scène qui se termine attendent dans LeavingSlots
+  ├─ scene:preload, scene:transition:leave → les slots monde de la scène suivante restent cachés
+  ├─ scene:beforeLeave, scene:leave, scene:sleep → les slots de la scène qui se termine attendent dans LeavingSlots
   ├─ engine:tick     → LeavingSlots.clean() : les nettoyages de leur contenu de framework
-  └─ engine:render   → flush() + applyViewportTransforms() pour chaque viewport actif, puis LeavingSlots.drop()
+  └─ engine:render   → flush() + applyViewportTransforms() pour chaque viewport actif, puis LeavingSlots.swap()
 ```
 
 ## Responsabilités des composants
@@ -34,7 +35,7 @@ HTMLRendererPlugin
 | `HTMLRenderer` (service) | `html-renderer-service.ts` | Registre des layers, allocation des handles, dispatch viewport |
 | `HTMLLayer` | `html-layer.ts` | Allocation des slots DOM, transform caméra, suspension |
 | `HTMLHandleImpl` | `html-handle.ts` | Interface mount/unmount/update par entité |
-| `LeavingSlots` | `leaving-slots.ts` | Les slots monde d'une scène terminée, jusqu'à l'image suivante |
+| `LeavingSlots` | `leaving-slots.ts` | Un niveau ou l'autre dans chaque image : les slots monde d'une scène qui se termine, s'endort ou charge |
 | `useHTML()` | `composables/use-html.ts` | Composable DX, nettoyage automatique à la destruction de l'acteur |
 
 ## Résolution de viewport
