@@ -33,7 +33,7 @@ export const Pooled = defineActor(shot("pooled", -200));
 export const PooledPool = defineActorPool(Pooled, { size: 2 });
 
 /** A blue flag of 40 x 20 with a red square in its top left corner, which is on the actor. */
-export const Flag = defineActor(() => {
+function flag(): void {
   const id = useEntityId();
   const html = useHTML("world", String(id));
   onStart(() => {
@@ -41,6 +41,18 @@ export const Flag = defineActor(() => {
       '<div style="width:40px;height:20px;background:linear-gradient(#f00,#f00) 0 0/10px 10px no-repeat #00f"></div>',
     );
     html.follow(id);
+  });
+}
+export const Flag = defineActor(flag);
+
+/** A flag that turns round every 7 steps, with what it carries. */
+export const Turner = defineActor(() => {
+  flag();
+  const transform = useTransform();
+  let step = 0;
+  onUpdate(() => {
+    step += 1;
+    if (step % 7 === 0) transform.scaleTo(step % 14 === 0 ? 1 : -1, 1);
   });
 });
 

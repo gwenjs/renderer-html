@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import type {} from "../../fixtures/app-hold/src/plugins/lab.js";
 import { ownTheClock } from "./support/clock.js";
 import { colorsAt } from "./support/pixels.js";
+import type { Point } from "./support/pixels.js";
 
 const FOLLOW = "http://127.0.0.1:4184/";
 const VIEWPORT = { width: 1280, height: 720 };
@@ -118,6 +119,30 @@ test("under a mirrored parent, an element is painted mirrored, not upside down",
   expect(await flag(-400, 150)).toEqual(mirrored);
   // 100 units along its mirrored parent, so to its left.
   expect(await flag(-500, 160)).toEqual(mirrored);
+});
+
+test("at 144 pictures a second, a flag that turns round and the one it carries are painted whole, on one side or the other", async ({
+  page,
+}) => {
+  await ownTheClock(page);
+  await page.setViewportSize(VIEWPORT);
+  await page.goto(FOLLOW);
+  await page.waitForFunction(() => (window.__pending?.() ?? 0) > 0, null, { polling: 50 });
+  // In the red square then in the far end of the flag at (0, 280) and of the one it carries, on the right, then on the left.
+  const right: Point[] = [[8, 285], [35, 295], [68, 295], [95, 305]];
+  const points: Point[] = [...right, ...right.map(([x, y]): Point => [-x - 1, y])];
+  const [flags, nothing] = [["255 0 0", "0 0 255", "255 0 0", "0 0 255"], Array.from({ length: 4 }, () => "255 255 255")];
+  const seen: string[] = [];
+  // 60 pictures are 25 steps, so 3 turns, each one at its own time between two steps.
+  for (let picture = 0; picture < 60; picture += 1) {
+    await page.evaluate(() => window.__frame?.(1000 / 144));
+    seen.push((await colorsAt(page, points)).join());
+  }
+  const [onTheRight, onTheLeft] = [[...flags, ...nothing].join(), [...nothing, ...flags].join()];
+  // Nothing is drawn before the first pose. From there on, an empty picture is a fault.
+  const drawn = seen.slice(seen.findIndex((one) => one !== [...nothing, ...nothing].join()));
+  const changes = drawn.filter((one, i) => one !== drawn[i - 1]);
+  expect(changes).toEqual([onTheRight, onTheLeft, onTheRight, onTheLeft]);
 });
 
 for (const { physicsHz, url, where, hidden } of [
