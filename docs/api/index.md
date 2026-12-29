@@ -23,13 +23,22 @@ The handle is automatically unmounted when the actor is destroyed (`onDestroy` i
 
 ## Who owns a key
 
-A slot belongs to the scene, the actor, the system, the plugin or the zone (`useZones`) that calls `useHTML`. Two owners can use the same layer and the same key: each one has its own slot.
+A slot belongs to what calls `useHTML`. Two owners can use the same layer and the same key: each one has its own slot.
+
+| `useHTML` is called in | The slot belongs to |
+|---|---|
+| a scene factory, or its `onEnter` | the scene |
+| an overlay factory, or its `onEnter` | the overlay, not the scene below it |
+| the `setup` of a zone (`useZones`) | the zone, not its scene |
+| an actor factory, or a state of `useStates` | the actor |
+| a system | the system, not the scene that uses it |
+| the `setup` of a plugin | the plugin |
+| `engine.run`, outside all of these | no owner: every such call shares the slot of its key, and the first one that ends removes it |
 
 - Two levels can both call `useHTML('world', 'hero')`. The one that ends removes its own content only.
 - A scene and an overlay, or two actors, that use the same key at the same time are both drawn. The slot made last is in front. One owner cannot write in the slot of another one: share the handle, or an event.
 - One owner that asks twice for the same key gets the same slot: the last `mount` replaces the content. A pooled actor that is taken again, and a `keepAlive` scene that wakes, keep their slot.
-- `onEnter` is part of its scene, and a state of `useStates` is part of its actor: with the same key, they write in the same slot. The slot goes when the state ends, also with the content the actor put there before. For a content that outlives the state, use another key.
-- A call with no owner, in `engine.run`, shares the slot of its key with the other calls with no owner. The first one that ends removes it.
+- The slot goes when a state ends, also with the content the actor put there before under the same key. For a content that outlives the state, use another key.
 
 In the page, `data-gwen-slot` is the key, so `[data-gwen-slot="hero"]` can match two elements. Put a class in your content to style it or to find it.
 
