@@ -85,7 +85,9 @@ hud.follow(entityId)
 
 La place, la rotation et l'échelle sont toujours celles du même instant, dans le monde : sous un parent, l'élément tourne et change d'échelle avec lui aussi. Une téléportation est une coupure pour les trois.
 
-Deux limites viennent de la pose dans le monde que donne le moteur. L'inclinaison d'un parent tourné avec deux échelles différentes n'est pas dessinée. Le miroir d'un parent est perdu : un acteur sous un parent à `scaleTo(-1, 1)` est dessiné tourné d'un demi-tour, la tête en bas. Un retournement de l'acteur lui-même est dessiné, mais entre deux pas l'élément est vu étroit, ou pas du tout. Pour qu'un personnage regarde de l'autre côté, retournez son image en CSS (`transform: scaleX(-1)` sur votre propre élément) et laissez l'échelle de l'acteur.
+Sous un parent en miroir, à `scaleTo(-1, 1)`, l'élément est en miroir aussi. Une limite vient de la pose dans le monde que donne le moteur : l'inclinaison d'un enfant tourné sous un parent avec deux échelles différentes n'est pas dessinée.
+
+Un retournement prend un pas, et les images entre ses deux poses se voient, deux ou trois à 144 par seconde. L'élément de l'acteur devient étroit, ou disparaît. L'élément d'un enfant, comme l'épée d'un héros, balaie un demi-tour et s'amincit. Pour qu'un personnage regarde de l'autre côté, retournez son image en CSS (`transform: scaleX(-1)` sur votre propre élément) et laissez l'échelle de l'acteur.
 
 Le slot tourne et change d'échelle autour de la place de l'acteur, qui est son coin en haut à gauche. Pour centrer le contenu sur l'acteur, décalez-le en CSS, par exemple `position: absolute; left: -20px; top: -5px` pour une boîte de 40 par 10. Un `syncWorldPosition` sur un handle qui suit une entité est écrasé au rendu suivant.
 

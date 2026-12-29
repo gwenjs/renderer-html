@@ -85,7 +85,9 @@ hud.follow(entityId)
 
 The place, the rotation and the scale are always those of the same moment, in the world: under a parent, the element turns and scales with it too. A teleport is a cut for all three.
 
-Two limits come from the world pose that the engine gives. The skew of a turned parent with two different scales is not drawn. The mirror of a parent is lost: an actor under a parent at `scaleTo(-1, 1)` is drawn turned by half a turn, upside down. A flip of the actor itself is drawn, but between two steps the element is seen narrow, or not at all. To make a character face the other way, flip its picture in CSS (`transform: scaleX(-1)` on your own element) and leave the scale of the actor alone.
+Under a mirrored parent, at `scaleTo(-1, 1)`, the element is mirrored too. One limit comes from the world pose that the engine gives: the skew of a turned child under a parent with two different scales is not drawn.
+
+A flip takes one step, and the pictures between its two poses are seen, two or three at 144 a second. The element of the actor gets narrow, or is not there at all. The element of a child, like the sword of a hero, sweeps round by half a turn and gets thin. To make a character face the other way, flip its picture in CSS (`transform: scaleX(-1)` on your own element) and leave the scale of the actor alone.
 
 The slot turns and scales about the place of the actor, which is its top left corner. To centre the content on the actor, offset it with CSS, for example `position: absolute; left: -20px; top: -5px` for a box of 40 by 10. A `syncWorldPosition` on a following handle is overwritten at the next render.
 
