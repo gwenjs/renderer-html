@@ -22,7 +22,7 @@ jobs:
 
   conformance:
     name: conformance
-    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@d69acf01081c3ea8641d2d40f3e3dbb9e7aedab2
+    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@832689f10a422c6dd7635b027bfb2d0eec7fabb1
 
   # Decision 12: the Chromium lines of this repo run here, on built fixture games.
   e2e:
@@ -53,13 +53,7 @@ jobs:
         id: stack-run
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          run_id="$(gh run list --repo gwenjs/gwen --workflow ci.yml --branch "$GWEN_REF" --event push --status success --limit 1 --json databaseId --jq '.[0].databaseId // empty')"
-          if [ -z "$run_id" ]; then
-            echo "::error::no green push run of ci.yml on $GWEN_REF in gwenjs/gwen"
-            exit 1
-          fi
-          echo "run-id=$run_id" >> "$GITHUB_OUTPUT"
+        run: node .gwen-stack/scripts/stack/latest-run.mjs --branch "$GWEN_REF" >> "$GITHUB_OUTPUT"
       - name: Download stack-tarballs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
