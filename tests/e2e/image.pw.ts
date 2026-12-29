@@ -400,7 +400,7 @@ test("a file of another origin whose copy for CSS is lost has failed: it is told
   const next: Looks = { next: { at: [200, 0], look: { image: FAR, w: 80 } } };
   await spawn(page, next);
   // The picture that failed stays empty: only another `image` makes it ask again.
-  await set(page, "hero", { w: 60 });
+  await set(page, "hero", { image: FAR, w: 60 });
   expect(await boxes(page, { ...hero, ...next })).toEqual({ hero: "nothing", next: "80x40@160,-20" });
   expect(await errors()).toHaveLength(1);
 });

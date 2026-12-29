@@ -24,7 +24,7 @@ Call it in the factory of an actor. One actor can have several boxes. `set` chan
 | `w`, `h`  | required     | Size in world units. At camera zoom 1, one unit is one CSS pixel. |
 | `color`   | required     | `#rgb` or `#rrggbb`. |
 | `round`   | `false`      | Draws an ellipse in the box. |
-| `anchor`  | `[0.5, 0.5]` | The point of the box put on the actor: `[0, 0]` is its top left corner, `[1, 1]` its bottom right one. Any other number is a point out of the box. |
+| `anchor`  | `[0.5, 0.5]` | The point of the box put on the actor: `[0, 0]` is its top left corner, `[1, 1]` its bottom right one. A number below 0 or above 1 is a point out of the box. |
 | `order`   | `0`          | Higher is in front. 0.5 is between 0 and 1. At the same order, the box made last is in front. |
 | `opacity` | `1`          | From 0 to 1. |
 | `visible` | `true`       | `false` hides the box. |
