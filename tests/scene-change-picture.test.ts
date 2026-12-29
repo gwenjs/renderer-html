@@ -288,6 +288,28 @@ describe("the content of a framework", () => {
   });
 });
 
+describe("a content of the HUD whose cleanup throws", () => {
+  it("is told on the error bus, and its slot goes with its scene", async () => {
+    const renderFn = (content: unknown, container: HTMLElement) => {
+      container.textContent = String(Reflect.get(Object(content), "text"));
+      return () => {
+        throw new Error("no cleanup");
+      };
+    };
+    const session = await openSession({ renderFn }, true, 60, { scenes: true });
+    const { engine } = session.handle;
+    const level = defineScene("level", () => useHTML("hud", "score").mount(drawn("10 points")));
+    await startScenes(engine, (registry) => [level, defineScene("empty", () => {})].forEach((one) => registry.register(one)), "level");
+    await session.handle.advance(1, DT);
+    const score = () => session.container.querySelector("[data-gwen-slot]")?.textContent;
+    expect(score()).toBe("10 points");
+    const told: string[] = [];
+    engine.errors.on((event) => void told.push(`${event.code} ${event.message}`));
+    await engine.run(() => useScenes()).replace("empty");
+    expect([score(), told]).toEqual([undefined, ["CORE:PLUGIN_RUNTIME_ERROR no cleanup"]]);
+  });
+});
+
 describe("a viewport region set by the next scene waits for its first picture", () => {
   const half = ({ handle }: Session): void => {
     handle.engine.inject("viewportManager").set("main", { ...FULL, width: 0.5 });
