@@ -44,11 +44,11 @@ function look(session: Session, key = "enemy"): string {
 }
 
 /** The looks of `count` pictures of `dt` seconds. */
-async function pictures(session: Session, count: number, dt = DT): Promise<string[]> {
+async function pictures(session: Session, count: number, dt = DT, key = "enemy"): Promise<string[]> {
   const seen: string[] = [];
   for (let at = 0; at < count; at += 1) {
     await session.handle.advance(1, dt);
-    seen.push(look(session));
+    seen.push(look(session, key));
   }
   return seen;
 }
@@ -65,11 +65,11 @@ function expectPlaced(seen: readonly string[], pose = POSE): void {
 }
 
 /** An actor that mounts the element in `layer` and follows itself. */
-function defineShot(layer: string) {
+function defineShot(layer: string, key = "enemy") {
   return defineActor(() => {
     const id = useEntityId();
     useTransform();
-    const html = useHTML(layer, "enemy");
+    const html = useHTML(layer, key);
     onStart(() => {
       html.mount("<b>e</b>");
       html.follow(id);
@@ -487,11 +487,11 @@ describe("in a hold", () => {
 /** The place of the second life of a pooled actor. */
 const SECOND = "translate(70px, 80px)";
 
-/** A running game with a pool of one actor that mounts the element and follows itself. */
+/** A running game with a pool of one actor that mounts an element of its own, `shot`, and follows itself. */
 async function openPool(physicsHz: number) {
   const game = await openGame(physicsHz);
   const { engine } = game.session.handle;
-  const Shot = defineShot("hud");
+  const Shot = defineShot("hud", "shot");
   const Shots = defineActorPool(Shot, { size: 1 });
   await engine.use(Shot.plugin);
   await engine.use(Shots.plugin);
@@ -602,7 +602,7 @@ it("physicsHz 60, a pooled actor made then given back in the hold before a pictu
   const { session, time, pool } = await openPool(60);
   const release = time.holdSimulation();
   pool.release(pool.acquire({ at: [300, 200] }));
-  expect(await pictures(session, 3)).toEqual([HIDDEN, HIDDEN, HIDDEN]);
+  expect(await pictures(session, 3, DT, "shot")).toEqual([HIDDEN, HIDDEN, HIDDEN]);
   release();
-  expect(await pictures(session, 3)).toEqual([HIDDEN, HIDDEN, HIDDEN]);
+  expect(await pictures(session, 3, DT, "shot")).toEqual([HIDDEN, HIDDEN, HIDDEN]);
 });
