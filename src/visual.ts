@@ -65,6 +65,7 @@ function shelfOf(engine: Engine): Shelf {
   const layer = addEntryLayer(engine, layers, LAYER, { order: 1, coordinate: "world" });
   const hooks = pluginHooks.get(layers) ?? engine.hooks;
   hooks.hook("renderer-html:frame", () => arrange(shelf));
+  hooks.hook("scene:enter", () => arrange(shelf)); // the renderer can show a level with no frame
   /** The looks whose slot left the page with its viewport. */
   const lost = (): Drawn[] => shelf.looks.filter((one) => !one.el.parentElement?.parentElement);
   const back = (): void => lost().forEach((one) => one.show());
