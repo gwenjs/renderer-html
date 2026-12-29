@@ -32,6 +32,18 @@ export const Bullet = defineActor(shot("bullet", 200));
 export const Pooled = defineActor(shot("pooled", -200));
 export const PooledPool = defineActorPool(Pooled, { size: 2 });
 
+/** A blue flag of 40 x 20 with a red square in its top left corner, which is on the actor. */
+export const Flag = defineActor(() => {
+  const id = useEntityId();
+  const html = useHTML("world", String(id));
+  onStart(() => {
+    html.mount(
+      '<div style="width:40px;height:20px;background:linear-gradient(#f00,#f00) 0 0/10px 10px no-repeat #00f"></div>',
+    );
+    html.follow(id);
+  });
+});
+
 /** A 40 x 10 bar, which the scene spawns turned and scaled: centred on its actor, or in the flow of its slot. */
 export const Bar = defineActor((props: { name: string; flow?: true }) => {
   const centred = props.flow ? "" : "position:absolute;left:-20px;top:-5px;";

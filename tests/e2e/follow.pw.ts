@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type {} from "../../fixtures/app-hold/src/plugins/lab.js";
 import { ownTheClock } from "./support/clock.js";
+import { colorsAt } from "./support/pixels.js";
 
 const FOLLOW = "http://127.0.0.1:4184/";
 const VIEWPORT = { width: 1280, height: 720 };
@@ -101,6 +102,22 @@ test("the element of a turned and scaled actor is turned and scaled about the ac
   // The bar is 40 x 10: twice as long, then turned by 90 degrees. The child is 60 units along its parent.
   // The corner of the bar in the flow is on its actor, at (-100, -100): it hangs from there.
   expect(boxes).toEqual(["turned 10x80@-200,0", "child 10x80@-200,120", "flow 10x80@-105,-60"]);
+});
+
+test("under a mirrored parent, an element is painted mirrored, not upside down", async ({ page }) => {
+  await ownTheClock(page);
+  await page.setViewportSize(VIEWPORT);
+  await page.goto(FOLLOW);
+  await page.waitForFunction(() => (window.__pending?.() ?? 0) > 0, null, { polling: 50 });
+  await page.evaluate(async () => {
+    for (let frame = 0; frame < 10; frame += 1) await window.__frame?.(1000 / 60);
+  });
+  /** The colours of a flag that hangs to the left of its actor: near its top right corner, its far end, and above it. */
+  const flag = (x: number, y: number) => colorsAt(page, [[x - 5, y + 5], [x - 5, y + 15], [x - 35, y + 15], [x - 5, y - 5], [x + 5, y + 5]]);
+  const mirrored = ["255 0 0", "0 0 255", "0 0 255", "255 255 255", "255 255 255"];
+  expect(await flag(-400, 150)).toEqual(mirrored);
+  // 100 units along its mirrored parent, so to its left.
+  expect(await flag(-500, 160)).toEqual(mirrored);
 });
 
 for (const { physicsHz, url, where, hidden } of [

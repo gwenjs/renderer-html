@@ -68,6 +68,18 @@ function drawn(session: Session, key: string): number[] {
 
 const round = (value: number): number => Math.round(value * 1e4) / 1e4;
 
+type Matrix = readonly [a: number, b: number, c: number, d: number, e: number, f: number];
+/** The CSS matrix of `[x, y, rotation, scaleX, scaleY]`: two poses with the same one are the same picture. */
+const matrixOf = ([x = 0, y = 0, turn = 0, scaleX = 1, scaleY = 1]: readonly number[]): Matrix => {
+  const [cos, sin] = [Math.cos(turn), Math.sin(turn)];
+  return [cos * scaleX, sin * scaleX, -sin * scaleY, cos * scaleY, x, y];
+};
+/** What `child` is in the world, under `parent`. */
+const under = ([a, b, c, d, e, f]: Matrix, [g, h, i, j, k, l]: Matrix): Matrix => [
+  a * g + c * h, b * g + d * h, a * i + c * j, b * i + d * j, a * k + c * l + e, b * k + d * l + f,
+];
+const near = (matrix: Matrix): string => matrix.map((part) => (Math.round(part * 100) / 100 + 0).toFixed(2)).join(" ");
+
 describe.each([60, 0])("a followed element turns and scales with its actor, physicsHz %i", (physicsHz) => {
   it("an actor turned by 90 degrees and scaled by 2 and 3, about its own place", async () => {
     const session = await openSession({}, true, physicsHz);
@@ -87,6 +99,19 @@ describe.each([60, 0])("a followed element turns and scales with its actor, phys
     parent.transform.rotateTo(0);
     await session.handle.advance(3, STEP);
     expect(drawn(session, "child")).toEqual([160, 50, 0.25, 3, 3]);
+  });
+
+  it("under a parent that is mirrored: the child is mirrored with it, not turned upside down", async () => {
+    const session = await openSession({}, true, physicsHz);
+    const parent = await spawnPart(session, "parent", { at: [100, 50] });
+    await spawnPart(session, "child", { at: [30, 10], rotation: 0.25, scale: 1.5, parent: { entityId: parent.id } });
+    for (const [rotation, x, y] of [[0, -1, 1], [0, 1, -1], [0, 1, 1], [0.5, -2, 2], [0, 1, 1]] as const) {
+      parent.transform.rotateTo(rotation);
+      parent.transform.scaleTo(x, y);
+      await session.handle.advance(3, STEP);
+      const inWorld = under(matrixOf([100, 50, rotation, x, y]), matrixOf([30, 10, 0.25, 1.5, 1.5]));
+      expect(near(matrixOf(drawn(session, "child")))).toEqual(near(inWorld));
+    }
   });
 
   it("a change of the rotation alone, of one scale alone, then the way back, are drawn", async () => {
