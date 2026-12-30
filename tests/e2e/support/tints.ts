@@ -17,6 +17,8 @@ export interface Case {
   readonly scale?: number | [number, number];
   readonly at?: readonly [number, number];
   readonly zoom?: number;
+  /** The turn of the camera, in radians. */
+  readonly camera?: number;
 }
 
 /** Three pictures of the screen later, every write is painted, and so is the pose of a new actor. */
@@ -26,8 +28,9 @@ export const settle = (page: Page) =>
   });
 
 /** The screen with one actor drawn as `look`, which then ends. */
-export async function drawn(page: Page, { look, turn = 0, scale = 1, at = [0, 0], zoom }: Case, tint?: HexColor): Promise<string> {
-  if (zoom !== undefined) await page.evaluate((much) => globalThis.__images?.camera(much), zoom);
+export async function drawn(page: Page, { look, turn = 0, scale = 1, at = [0, 0], zoom = 1, camera }: Case, tint?: HexColor): Promise<string> {
+  if (zoom !== 1 || camera !== undefined)
+    await page.evaluate(([much, rotation]) => globalThis.__images?.camera(much, rotation), [zoom, camera] as const);
   const end = await page.evaluateHandle(
     ([one, angle, size, place]) => globalThis.__images?.spawn("hero", one, place, size, angle),
     [tint === undefined ? look : { ...look, tint }, turn, scale, at] as const,
