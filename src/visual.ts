@@ -354,8 +354,9 @@ function filterOn(el: HTMLElement): Tint {
   };
 }
 
-/** WebKit puts a background on a whole pixel of the screen, before the size of the picture. */
-const snap = (at: number): number => Math.round(at * devicePixelRatio) / devicePixelRatio;
+/** WebKit puts a background on a whole pixel of the screen, before the size of the picture. A half goes away from 0. */
+const snap = (at: number): number =>
+  (Math.sign(at) * Math.round(Math.abs(at) * devicePixelRatio)) / devicePixelRatio;
 
 /** The whole pixels of the file that a picture shows. With hard pixels, the ones around decide of its sides. */
 function boxOf({ frame }: ImageLook, source: HTMLImageElement, hard: boolean): Box {

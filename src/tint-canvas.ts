@@ -64,7 +64,7 @@ export function tintCanvasIn(el: HTMLElement): TintCanvas {
   const canvas = document.createElement("canvas");
   // Against a rule of the page on every canvas.
   canvas.style.cssText =
-    "display:block;max-width:none;max-height:none;image-rendering:inherit;transform-origin:0 0";
+    "all:initial;display:block;visibility:inherit;pointer-events:inherit;cursor:inherit;image-rendering:inherit;transform-origin:0 0";
   el.append(canvas);
   let shown: HTMLImageElement | undefined;
   let part: Part | undefined;
@@ -83,7 +83,6 @@ export function tintCanvasIn(el: HTMLElement): TintCanvas {
         free();
         [shown, part] = [source, next];
         [canvas.width, canvas.height] = [box[2], box[3]];
-        [canvas.style.width, canvas.style.height] = [`${box[2]}px`, `${box[3]}px`];
       } else if (now === done) return true;
       const context = canvas.getContext("2d");
       if (part === undefined || context === null) {
