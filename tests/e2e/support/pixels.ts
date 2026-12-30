@@ -77,16 +77,17 @@ export const shot = async (page: Page): Promise<string> => (await page.screensho
 
 /**
  * How far two screens are: the largest difference of one colour of one pixel, of 255, and the pixels that differ.
- * `parts`: 3 for the red, the green and the blue, 2 for the first two.
+ * `parts`: 3 for the red, the green and the blue, 2 for the first two. `tint`: `other` is first multiplied by it.
  */
 export function apart(
   page: Page,
   one: string,
   other: string,
   parts: 2 | 3 = 3,
+  tint = "#ffffff",
 ): Promise<{ max: number; pixels: number }> {
   return page.evaluate(
-    async ({ screens, first }) => {
+    async ({ screens, first, by }) => {
       const read = async (data: string) => {
         const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
         const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
@@ -98,12 +99,12 @@ export function apart(
       if (a === undefined || b === undefined || a.length !== b.length) throw new Error("two screens of one size");
       let [max, pixels] = [0, 0];
       for (let at = 0; at < a.length; at += 4) {
-        const far = Math.max(...[0, 1, 2].slice(0, first).map((part) => Math.abs((a[at + part] ?? 0) - (b[at + part] ?? 0))));
+        const far = Math.max(...[0, 1, 2].slice(0, first).map((part) => Math.abs((a[at + part] ?? 0) - Math.round((b[at + part] ?? 0) * (by[part] ?? 1)))));
         max = Math.max(max, far);
         if (far > 0) pixels += 1;
       }
       return { max, pixels };
     },
-    { screens: [one, other], first: parts },
+    { screens: [one, other], first: parts, by: [1, 3, 5].map((at) => Number.parseInt(tint.slice(at, at + 2), 16) / 255) },
   );
 }
