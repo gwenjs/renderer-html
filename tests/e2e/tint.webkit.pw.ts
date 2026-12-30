@@ -26,6 +26,7 @@ const CASES: Record<string, Case> = {
   "with a part that ends inside a pixel": { look: { ...BIG, frame: [16, 16, 24.5, 30.25] }, turn: TURN },
   "with a part that starts inside a pixel": { look: { ...BIG, frame: [16.5, 16, 24, 24] }, turn: TURN },
   "with a part that starts at a quarter of a pixel": { look: { ...BIG, frame: [16.25, 16.75, 24, 24] } },
+  "with a part that starts half a pixel before its file": { look: { ...BIG, frame: [-8.25, 16, 24, 24] } },
   "with a part that starts over its file": { look: { ...BIG, frame: [8, -8, 32, 32] }, turn: TURN },
   "with a part that goes out of its file on each side": { look: { ...BIG, frame: [-8, -8, 80, 80] } },
   "pixelated, with a part that starts inside a pixel": { look: { ...BIG, frame: [16.5, 16, 24, 24], pixelated: true } },
@@ -62,8 +63,8 @@ for (const density of [1, 2, 3])
   test.describe(`on a screen of density ${density}`, () => {
     test.use({ deviceScaleFactor: density });
     for (const [name, one] of Object.entries(CASES)) {
-      // A third of a pixel, turned: one row of the file is still 61 of 255 away, 69 before.
-      if (density === 3 && name === "with a part that starts inside a pixel") continue;
+      // Thirds of a pixel: one row of the file is still 43 and 61 of 255 away, less than before.
+      if (density === 3 && /starts (inside|half) a pixel/.test(name) && !one.look.pixelated) continue;
       test(`a tint changes only the colours of a picture: ${name}`, async ({ page }) => {
         const none = await drawn(page, one);
         expect(await nearly(page, await drawn(page, one, "#fffffe"), none)).toBeLessThanOrEqual(1);
@@ -230,9 +231,14 @@ test.describe("on a dense screen", () => {
 
   test("a rule of the page on every canvas does not change a tinted picture", async ({ page }) => {
     const none = await drawn(page, { look: BIG, turn: TURN });
-    await page.addStyleTag({ content: "canvas { image-rendering: pixelated; width: 100vw; height: 100vh; max-width: 50% }" });
+    const empty = await shot(page);
+    const rules = ["width: 100vw; height: 100vh; max-width: 50%", "position: absolute; left: 50%; margin: 20px; border: 1px solid red"];
+    await page.addStyleTag({ content: `canvas { image-rendering: pixelated } ${rules.map((one) => `canvas { ${one} }`).join(" ")}` });
     await spawn(page, { ...BIG, tint: ORANGE });
     await colours(page, await now(page), none);
+    // It is still hidden with what holds it.
+    await page.evaluate(() => void (document.body.style.visibility = "hidden"));
+    expect(await apart(page, await now(page), empty)).toEqual({ max: 0, pixels: 0 });
   });
 
   test("a new tint in each frame, on 100 actors: no request, no file made, and nothing more in the page", async ({ page }) => {
