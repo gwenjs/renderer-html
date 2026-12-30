@@ -95,6 +95,8 @@ Le renderer crée un layer monde, `gwen:visual`, à la première boîte ou image
 
 Avec plusieurs viewports, les boîtes sont dans un seul : le `viewportId` des [options](/fr/api/options), sinon le premier.
 
+Les boîtes sont comparées à la référence commune de GWEN, un dessin dans un canvas 2D, par sa [suite de dessin](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/fr/kit/plugin-conformance.md#suite-de-dessin-drawing) : dans Chromium, à densité 1 et 2. Une couleur peut différer de 24 sur 255, et plus au bord d'une boîte ronde ou tournée. La suite ne compare pas encore les images de `useImage`.
+
 ## Coût
 
 Un jeu qui n'importe pas cette entrée paie moins de 100 octets, et aucun temps. Une boîte immobile ne coûte aucune écriture. Mesuré dans Chromium sur un ordinateur de bureau rapide (Apple M4 Max), thread principal par image : 1 000 boîtes qui bougent prennent 2,7 ms, et 5 000 prennent 12,9 ms, presque toute la durée d'une image à 60 Hz (16,7 ms). Triées par `y`, quand elles se dépassent sans cesse : 6,0 ms pour 1 000, mais 116 ms pour 5 000. Les éléments sont triés une fois par image, et seule une boîte qui en dépasse une autre est déplacée dans la page. Les images de `useImage` coûtent à peu près autant : 2,4 ms pour 1 000 qui bougent, 12,2 ms pour 5 000. Pour 1 000, c'est 3,9 ms quand chacune change aussi de `frame` dix fois par seconde, et 3,1 ms quand chacune a un `tint`, soit un filtre SVG par image. Une teinte coûte plus quand l'image tourne : 1 000 qui tournent prennent 3,4 ms sans teinte, et 9,4 ms avec une. Avec `frame` et `repeat`, chaque nouveau morceau d'un fichier est découpé et encodé une fois : ce temps n'est pas mesuré.

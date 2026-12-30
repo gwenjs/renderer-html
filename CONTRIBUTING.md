@@ -18,3 +18,13 @@ pnpm lint
 pnpm typecheck
 pnpm test
 ```
+
+The browser tests read the built files:
+
+```sh
+pnpm build
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+`pnpm test:drawing` compares the boxes with the common reference of GWEN. It needs the latest stack of GWEN and `@gwenjs/cli`, so it runs as in the Playwright job of `.github/workflows/ci.yml`: `registry.mjs run` with `--publish https://github.com/gwenjs/cli`, then `pnpm add -D @gwenjs/cli`. Do that in a copy of the repository: it changes `package.json` and `pnpm-lock.yaml`, and those changes are not committed.

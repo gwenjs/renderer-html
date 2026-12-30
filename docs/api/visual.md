@@ -95,6 +95,8 @@ The renderer makes one world layer, `gwen:visual`, at the first box or picture. 
 
 With several viewports, the boxes are in one of them: the `viewportId` of the [options](/api/options), else the first one.
 
+The boxes are compared with the common reference of GWEN, a drawing in a canvas 2D, by its [drawing suite](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/kit/plugin-conformance.md#drawing-suite-drawing): in Chromium, at density 1 and 2. A colour may differ by 24 of 255, and more on the edge of a round or turned box. The suite does not compare the pictures of `useImage` yet.
+
 ## Cost
 
 A game that does not import this entry pays less than 100 bytes, and no time. A box that does not move costs no write. Measured in Chromium on a fast desktop (Apple M4 Max), main thread per picture: 1,000 boxes that move take 2.7 ms, and 5,000 take 12.9 ms, most of the 16.7 ms of a picture at 60 Hz. Sorted by `y`, when they pass each other all the time: 6.0 ms for 1,000, but 116 ms for 5,000. The elements are sorted once per picture, and only a box that passes another one is moved in the page. Pictures cost about the same: 2.4 ms for 1,000 that move, 12.2 ms for 5,000. For 1,000, it is 3.9 ms when each one also changes its `frame` ten times a second, and 3.1 ms when each one has a `tint`, which is one SVG filter per picture. A tint costs more when the picture turns: 1,000 that turn take 3.4 ms with no tint, and 9.4 ms with one. With `frame` and `repeat`, each new part of a file is cut and encoded once: this time is not measured.
