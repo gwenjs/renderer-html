@@ -91,6 +91,9 @@ export interface HandleFollowing {
  */
 export type FrameworkRenderFn = (content: unknown, container: HTMLElement) => () => void;
 
+/** @internal Takes the turn and the scale of a slot, and returns true, or leaves them to the slot. */
+export type Carry = (rotation: number, scaleX: number, scaleY: number) => boolean;
+
 /** @internal Concrete HTMLHandle bound to a specific layer slot. */
 export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private readonly _layer: HTMLLayer;
@@ -108,13 +111,18 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
   private _cleanup: (() => void) | undefined;
   /** The tracked entity, `undefined` while the handle follows nothing. */
   private _ref: TransformRef2D | undefined;
-  /** The slot and the pose the last write targeted: a write is skipped while both are unchanged. */
-  private _placedSlot: HTMLElement | undefined;
-  private _placedX = 0;
-  private _placedY = 0;
-  private _placedRotation = 0;
-  private _placedScaleX = 1;
-  private _placedScaleY = 1;
+  /**
+   * The slot and the pose the last write targeted: a write is skipped while both are unchanged.
+   * Not private: `carryBy` of `visual.ts` reads them.
+   */
+  _placedSlot: HTMLElement | undefined;
+  _placedX = 0;
+  _placedY = 0;
+  _placedRotation = 0;
+  _placedScaleX = 1;
+  _placedScaleY = 1;
+  /** @internal Set by `carryBy` of `visual.ts`. No field is emitted: a game without a tint pays nothing. */
+  declare _carry: Carry | undefined;
   /** The followed entity and its slot while the slot is hidden until the first pose. */
   private _waitEntity: EntityId | undefined;
   private _waitSlot: HTMLDivElement | undefined;
@@ -312,7 +320,7 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
     const place = `translate(${x}px, ${y}px)`;
     // Most actors neither turn nor scale: their element gets the short text.
     slot.style.transform =
-      rotation === 0 && scaleX === 1 && scaleY === 1
+      this._carry?.(rotation, scaleX, scaleY) || (rotation === 0 && scaleX === 1 && scaleY === 1)
         ? place
         : `${place} rotate(${rotation}rad) scale(${scaleX}, ${scaleY})`;
     slot.style.position = "absolute";
