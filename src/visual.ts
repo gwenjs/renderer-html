@@ -15,7 +15,8 @@ import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gw
 import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
 import { addEntryLayer, followOwner } from "./entry-layer.js";
-import type { HTMLRendererHandle } from "./html-handle.js";
+import { HTMLHandleImpl } from "./html-handle.js";
+import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
@@ -114,7 +115,7 @@ function arrange(shelf: Shelf): void {
 function useLook<L extends VisualStyle>(
   name: string,
   look: L,
-  paint: (el: HTMLElement, now: L) => void,
+  paint: (el: HTMLElement, now: L, html: HTMLRendererHandle) => void,
 ): (change: Partial<L>) => void {
   const engine = useEngine(name);
   const entity = useEntityId(name);
@@ -131,7 +132,7 @@ function useLook<L extends VisualStyle>(
   const write = (): void => {
     reveal();
     el.style.opacity = String(now.opacity ?? 1);
-    paint(el, now);
+    paint(el, now, html);
   };
   const one: Drawn = {
     el,
@@ -241,8 +242,8 @@ function cutOf(source: HTMLImageElement, frame: NonNullable<ImageLook["frame"]>)
   return url;
 }
 
-/** The element is laid out in pixels of the file, and `scale` gives it its size in the world. */
-function paintImage({ style }: HTMLElement, now: ImageLook, source: HTMLImageElement): void {
+/** The element is laid out in pixels of the file. Returns the transform that gives it its size in the world. */
+function paintImage({ style }: HTMLElement, now: ImageLook, source: HTMLImageElement): string {
   const { frame, repeat } = now;
   const { naturalWidth, naturalHeight } = source;
   const [x, y, fw, fh] = frame ?? [0, 0, naturalWidth, naturalHeight];
@@ -252,7 +253,7 @@ function paintImage({ style }: HTMLElement, now: ImageLook, source: HTMLImageEle
   const [copyW, copyH] = repeat ?? [w, h];
   if (repeat && !(copyW > 0 && copyH > 0)) {
     style.backgroundImage = "none";
-    return;
+    return "";
   }
   const across = repeat ? (w / copyW) * fw : fw;
   const down = repeat ? (h / copyH) * fh : fh;
@@ -265,35 +266,90 @@ function paintImage({ style }: HTMLElement, now: ImageLook, source: HTMLImageEle
   style.height = `${high}px`;
   style.clipPath =
     wide === across && high === down ? "" : `inset(0 ${wide - across}px ${high - down}px 0)`;
-  style.transform =
-    `scale(${copyW / fw}, ${copyH / fh}) translate(${left}px, ${top}px) ` +
-    `scale(${now.flipX ? -1 : 1}, ${now.flipY ? -1 : 1})`;
   const cut = frame && repeat ? cutOf(source, frame) : undefined;
   style.backgroundImage = `url(${JSON.stringify(cut ?? now.image.url)})`;
   style.backgroundPosition = cut ? "0 0" : `${-x}px ${-y}px`;
   style.backgroundSize = cut ? `${fw}px ${fh}px` : `${naturalWidth}px ${naturalHeight}px`;
   style.backgroundRepeat = repeat ? "repeat" : "no-repeat";
+  return (
+    `scale(${copyW / fw}, ${copyH / fh}) translate(${left}px, ${top}px) ` +
+    `scale(${now.flipX ? -1 : 1}, ${now.flipY ? -1 : 1})`
+  );
 }
 
 let tints = 0;
 
-/** Multiply the colours of `el` by a filter it holds: no second picture to wait for, as a mask has. */
-function paintTint(el: HTMLElement, tint: HexColor | undefined): void {
-  if (tint === undefined) {
-    el.style.filter = "";
-    return;
-  }
-  if (el.firstElementChild === null) {
-    const id = `gwen-tint-${tints++}`;
-    el.innerHTML =
-      `<svg width="0" height="0" style="position:absolute"><filter id="${id}" x="0" y="0" width="1" ` +
-      `height="1" color-interpolation-filters="sRGB"><feColorMatrix/></filter></svg>`;
-  }
-  const digits = tint.length === 4 ? tint.replace(/\w/g, "$&$&") : tint;
-  const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(digits.slice(at, at + 2), 16) / 255);
-  const matrix = `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`;
-  el.querySelector("feColorMatrix")?.setAttribute("values", matrix);
-  el.style.filter = `url(#${el.querySelector("filter")?.id})`;
+/** The tint of one picture: `pic` draws it, in an element that holds the filter. */
+interface Tint {
+  readonly pic: HTMLElement;
+  /** `own`: the transform of the picture on its actor. */
+  paint(color: HexColor, own: string): void;
+  readonly carry: Carry;
+}
+
+/**
+ * Multiply the colours of a picture by a filter: no second picture to wait for, as a mask has.
+ * The browser draws what a filter holds upright, then turns the result: smoothed twice, it is
+ * softer. So nothing over the filter turns: `pic`, in it, carries the turn and the scale of the actor.
+ * With no turn, all is over the filter, as with no tint: the browser then samples the same pixels.
+ */
+function tintOf(el: HTMLElement): Tint {
+  const id = `gwen-tint-${tints++}`;
+  const pic = document.createElement("div");
+  pic.style.transformOrigin = "0 0";
+  // The zone of the filter, about the actor: what is out of it is cut. No picture is that large.
+  el.innerHTML =
+    `<svg width="0" height="0" style="position:absolute"><filter id="${id}" filterUnits="userSpaceOnUse" ` +
+    `x="-1e7" y="-1e7" width="2e7" height="2e7" color-interpolation-filters="sRGB">` +
+    `<feColorMatrix/></filter></svg>`;
+  el.prepend(pic);
+  el.style.backgroundImage = "none";
+  el.style.clipPath = el.style.transform = "";
+  el.style.filter = `url(#${id})`;
+  const matrix = el.querySelector("feColorMatrix");
+  let own = "";
+  let pose = "";
+  const place = (): void => {
+    pic.style.transform = pose && pose + own;
+    el.style.transform = pose ? "" : own;
+  };
+  return {
+    pic,
+    paint(color, now) {
+      const digits = color.length === 4 ? color.replace(/\w/g, "$&$&") : color;
+      const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(digits.slice(at, at + 2), 16) / 255);
+      matrix?.setAttribute("values", `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`);
+      own = now;
+      place();
+    },
+    carry(rotation, x, y) {
+      const quarters = rotation / (Math.PI / 2);
+      const near = Math.round(quarters);
+      // In degrees, a quarter turn is exact: in radians, it takes 1/16 of the pixel next to each one.
+      const turn = Math.abs(quarters - near) < 1e-6 ? `${near * 90}deg` : `${rotation}rad`;
+      const now = rotation === 0 ? "" : `rotate(${turn}) scale(${x}, ${y}) `;
+      if (now !== pose) {
+        pose = now;
+        place();
+      } // else it only moves
+      return pose !== "";
+    },
+  };
+}
+
+/**
+ * From now on `carry` takes the turn of the slot, and the scale with it. `undefined`: the slot has them again.
+ * Not in WebKit, on iOS too: it draws a filter at one pixel for each unit of what holds it. In units of the
+ * world, a camera with a zoom would then enlarge a small picture. In pixels of the file, it stays sharp.
+ */
+function carryBy(html: HTMLRendererHandle, carry: Carry | undefined): void {
+  if (!(html instanceof HTMLHandleImpl) || navigator.vendor.startsWith("Apple")) return;
+  html._carry = carry;
+  const [turn, x, y] = [html._placedRotation, html._placedScaleX, html._placedScaleY];
+  const none = carry?.(turn, x, y) || (turn === 0 && x === 1 && y === 1);
+  const pose = none ? "" : ` rotate(${turn}rad) scale(${x}, ${y})`;
+  const slot = html._placedSlot;
+  if (slot) slot.style.transform = `translate(${html._placedX}px, ${html._placedY}px)${pose}`;
 }
 
 /**
@@ -306,6 +362,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let load: Load | undefined;
   let url = "";
   let gone = false;
+  let tint: Tint | undefined;
   const ask = (now: ImageLook): Load => {
     const asked = loadOf(engine, now.image);
     url = now.image.url;
@@ -324,15 +381,27 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     );
     return asked;
   };
-  const set = useLook<ImageLook>("useImage", { ...look }, (el, now) => {
+  const set = useLook<ImageLook>("useImage", { ...look }, (el, now, html) => {
     if (load === undefined || now.image.url !== url) load = ask(now);
     if (look.pixelated) el.style.imageRendering = "pixelated";
-    if (load.source === undefined) {
+    const { source } = load;
+    // White multiplies by one: a filter would only round the pixels of the sides.
+    const color = source === undefined || /^#f+$/i.test(now.tint ?? "#f") ? undefined : now.tint;
+    if ((color === undefined) !== (tint === undefined)) {
+      tint = color && tintOf(el);
+      if (tint === undefined) {
+        el.replaceChildren();
+        el.style.filter = "";
+      }
+      carryBy(html, tint?.carry);
+    }
+    if (source === undefined) {
       el.style.backgroundImage = "none";
       return;
     }
-    paintImage(el, now, load.source);
-    paintTint(el, now.tint);
+    const own = paintImage(tint?.pic ?? el, now, source);
+    if (tint === undefined || color === undefined) el.style.transform = own;
+    else tint.paint(color, own);
   });
   onCleanup(() => void (gone = true));
   return {
