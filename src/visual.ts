@@ -18,7 +18,7 @@ import { addEntryLayer, followOwner } from "./entry-layer.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
-import { fits, tintCanvasIn } from "./tint-canvas.js";
+import { canPaint, tintCanvasIn } from "./tint-canvas.js";
 import type { Box, Rgb } from "./tint-canvas.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
@@ -354,16 +354,27 @@ function filterOn(el: HTMLElement): Tint {
   };
 }
 
+/** WebKit puts a background on a whole pixel of the screen, before the size of the picture. */
+const snap = (at: number): number => Math.round(at * devicePixelRatio) / devicePixelRatio;
+
 /** The whole pixels of the file that a picture shows. With hard pixels, the ones around decide of its sides. */
 function boxOf({ frame }: ImageLook, source: HTMLImageElement, hard: boolean): Box {
   const { naturalWidth, naturalHeight } = source;
   const [x, y, w, h] = frame ?? [0, 0, naturalWidth, naturalHeight];
   const around = hard ? 1 : 0;
-  const [left, top] = [Math.max(0, Math.floor(x) - around), Math.max(0, Math.floor(y) - around)];
-  const right = Math.min(naturalWidth, Math.ceil(x + w) + around);
-  const bottom = Math.min(naturalHeight, Math.ceil(y + h) + around);
-  return [left, top, right - left, bottom - top];
+  const side = (from: number, size: number, most: number): [from: number, size: number] => {
+    const start = Math.max(0, Math.floor(snap(from)) - around);
+    return [start, Math.min(most, Math.ceil(snap(from) + size) + around) - start];
+  };
+  const [[left, wide], [top, high]] = [side(x, w, naturalWidth), side(y, h, naturalHeight)];
+  return [left, top, wide, high];
 }
+
+/** A canvas stops a file that moves, and enlarges the pixels of a drawing: these two keep a filter. */
+const canvasFor = (now: ImageLook, source: HTMLImageElement, hard: boolean): boolean =>
+  !now.repeat &&
+  !/^data:image\/(gif|svg)|\.(gif|svg)([?#]|$)/i.test(now.image.url) &&
+  canPaint(source, boxOf(now, source, hard));
 
 /** For WebKit: a canvas in the element, whose size and place are those of a picture with no tint. */
 function canvasOn(el: HTMLElement, hard: boolean): Tint {
@@ -375,8 +386,8 @@ function canvasOn(el: HTMLElement, hard: boolean): Tint {
       el.style.backgroundImage = "none";
       const box = boxOf(now, source, hard);
       const { frame: [x, y, w, h] = [0, 0, box[2], box[3]] } = now;
-      const [left, top] = [box[0] - x, box[1] - y];
-      canvas.style.margin = `${top}px 0 0 ${left}px`;
+      const [left, top] = [box[0] - snap(x), box[1] - snap(y)];
+      canvas.style.transform = `translate(${left}px, ${top}px)`;
       const more =
         left < 0 || top < 0 || left + box[2] > Math.ceil(w) || top + box[3] > Math.ceil(h);
       el.style.overflow = more ? "hidden" : "";
@@ -449,7 +460,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     const color = source === undefined || /^#f+$/i.test(now.tint ?? "#f") ? undefined : now.tint;
     if (color === undefined) {
       if (tint) turn(html);
-    } else if (webkit && source && !now.repeat && fits(boxOf(now, source, hard))) {
+    } else if (webkit && !gone && source && canvasFor(now, source, hard)) {
       if (tint?.by !== "canvas") turn(html, () => canvasOn(el, hard));
     } else if (tint?.by !== "filter") turn(html, () => filterOn(el));
     if (source === undefined) {

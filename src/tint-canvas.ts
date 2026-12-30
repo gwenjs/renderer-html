@@ -18,16 +18,20 @@ export type Rgb = readonly [r: number, g: number, b: number];
 
 export interface TintCanvas {
   readonly style: CSSStyleDeclaration;
-  /** `false`: the browser gives no canvas, or not the pixels of the file. */
+  /** `false`: the browser gives no canvas, or not the pixels of the file. `canPaint` then says so too. */
   paint(source: HTMLImageElement, box: Box, rgb: Rgb): boolean;
-  /** The actor ends: leaves the pixels of the part. What the canvas shows stays, whatever is painted then. */
+  /** The actor ends: leaves the pixels of the part. What the canvas shows stays. */
   leave(): void;
   /** Takes the canvas off, and gives its memory back now: the browser waits for a collection. */
   drop(): void;
 }
 
+/** The files that the browser gave no canvas for, or no pixels. */
+const refused = new WeakSet<HTMLImageElement>();
+
 /** A canvas and the pixels of its part take 12 bytes for each pixel: 12 MB at most. An iPhone has little memory. */
-export const fits = ([, , w, h]: Box): boolean => w > 0 && h > 0 && w * h <= 1024 * 1024;
+export const canPaint = (source: HTMLImageElement, [, , w, h]: Box): boolean =>
+  w > 0 && h > 0 && w * h <= 1024 * 1024 && !refused.has(source);
 
 function partOf(source: HTMLImageElement, box: Box): Part | undefined {
   const known = parts.get(source) ?? new Map<string, Part>();
@@ -40,15 +44,15 @@ function partOf(source: HTMLImageElement, box: Box): Part | undefined {
     canvas.width = w;
     canvas.height = h;
     const context = canvas.getContext("2d", { willReadFrequently: true });
-    if (context === null) return undefined;
-    context.drawImage(source, -x, -y);
-    let mixed: ImageData;
+    let mixed: ImageData | undefined;
+    context?.drawImage(source, -x, -y);
     try {
-      mixed = context.getImageData(0, 0, w, h);
+      mixed = context?.getImageData(0, 0, w, h);
     } catch {
-      return undefined; // A file that was sent to another origin on its way: its pixels are closed.
+      // A file that was sent to another origin on its way: its pixels are closed.
     }
     canvas.width = 0;
+    if (mixed === undefined) return undefined;
     part = { key, plain: mixed.data.slice(), mixed, users: 0 };
     known.set(key, part);
   }
@@ -58,12 +62,13 @@ function partOf(source: HTMLImageElement, box: Box): Part | undefined {
 
 export function tintCanvasIn(el: HTMLElement): TintCanvas {
   const canvas = document.createElement("canvas");
-  canvas.style.display = "block";
+  // Against a rule of the page on every canvas.
+  canvas.style.cssText =
+    "display:block;max-width:none;max-height:none;image-rendering:inherit;transform-origin:0 0";
   el.append(canvas);
   let shown: HTMLImageElement | undefined;
   let part: Part | undefined;
   let done = "";
-  let ended = false;
   const free = (): void => {
     if (part && shown && (part.users -= 1) === 0) parts.get(shown)?.delete(part.key);
     part = undefined;
@@ -72,17 +77,19 @@ export function tintCanvasIn(el: HTMLElement): TintCanvas {
   return {
     style: canvas.style,
     paint(source, box, rgb) {
-      if (ended) return true;
       const now = rgb.join();
       if (part === undefined || source !== shown || part.key !== box.join()) {
         const next = partOf(source, box);
         free();
         [shown, part] = [source, next];
-        if (part === undefined) return false;
         [canvas.width, canvas.height] = [box[2], box[3]];
+        [canvas.style.width, canvas.style.height] = [`${box[2]}px`, `${box[3]}px`];
       } else if (now === done) return true;
       const context = canvas.getContext("2d");
-      if (context === null) return false;
+      if (part === undefined || context === null) {
+        refused.add(source);
+        return false;
+      }
       const { plain, mixed } = part;
       const { data } = mixed;
       const [r, g, b] = rgb;
@@ -95,10 +102,7 @@ export function tintCanvasIn(el: HTMLElement): TintCanvas {
       done = now;
       return true;
     },
-    leave() {
-      ended = true;
-      free();
-    },
+    leave: free,
     drop() {
       free();
       canvas.width = 0;
