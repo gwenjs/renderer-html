@@ -71,3 +71,39 @@ export async function film(page: Page, points: readonly Point[]) {
     );
   };
 }
+
+/** The screen, to compare with `apart`. */
+export const shot = async (page: Page): Promise<string> => (await page.screenshot()).toString("base64");
+
+/**
+ * How far two screens are: the largest difference of one colour of one pixel, of 255, and the pixels that differ.
+ * `parts`: 3 for the red, the green and the blue, 2 for the first two.
+ */
+export function apart(
+  page: Page,
+  one: string,
+  other: string,
+  parts: 2 | 3 = 3,
+): Promise<{ max: number; pixels: number }> {
+  return page.evaluate(
+    async ({ screens, first }) => {
+      const read = async (data: string) => {
+        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+        if (context === null) throw new Error("no 2d context");
+        context.drawImage(bitmap, 0, 0);
+        return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+      };
+      const [a, b] = await Promise.all(screens.map(read));
+      if (a === undefined || b === undefined || a.length !== b.length) throw new Error("two screens of one size");
+      let [max, pixels] = [0, 0];
+      for (let at = 0; at < a.length; at += 4) {
+        const far = Math.max(...[0, 1, 2].slice(0, first).map((part) => Math.abs((a[at + part] ?? 0) - (b[at + part] ?? 0))));
+        max = Math.max(max, far);
+        if (far > 0) pixels += 1;
+      }
+      return { max, pixels };
+    },
+    { screens: [one, other], first: parts },
+  );
+}
