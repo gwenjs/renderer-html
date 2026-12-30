@@ -11,7 +11,7 @@ export default defineConfig({
   outputDir: path.join(root, "test-results"),
   testMatch: "**/*.pw.ts",
   retries: 0,
-  workers: 1,
+  workers: 3,
   reporter: [["list"]],
   use: { baseURL: "http://127.0.0.1:4181", trace: "retain-on-failure" },
   // app-shop (a modal pause) on 4181, the base URL; app-town (a keepAlive scene) on 4182;
@@ -39,7 +39,7 @@ export default defineConfig({
   })),
   // Safari draws a filter another way than Chromium: `*.webkit.pw.ts` reads the pixels of WebKit.
   projects: [
-    { name: "chromium", testIgnore: "**/*.webkit.pw.ts", use: { ...desktopChrome } },
-    { name: "webkit", testMatch: "**/*.webkit.pw.ts", use: { ...desktopSafari } },
+    { name: "chromium", testIgnore: "**/*.webkit.pw.ts", workers: 1, use: { ...desktopChrome } },
+    { name: "webkit", testMatch: "**/*.webkit.pw.ts", fullyParallel: true, use: { ...desktopSafari } },
   ],
 });
