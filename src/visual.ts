@@ -18,6 +18,8 @@ import { addEntryLayer, followOwner } from "./entry-layer.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
+import { fits, tintCanvasIn } from "./tint-canvas.js";
+import type { Box, Rgb } from "./tint-canvas.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type {
@@ -279,21 +281,32 @@ function paintImage({ style }: HTMLElement, now: ImageLook, source: HTMLImageEle
 
 let tints = 0;
 
-/** The tint of one picture: `pic` draws it, in an element that holds the filter. */
+/** `#rgb` or `#rrggbb`, each colour from 0 to 1. */
+function rgbOf(color: HexColor): Rgb {
+  const digits = color.length === 4 ? color.replace(/\w/g, "$&$&") : color;
+  const part = (at: number): number => Number.parseInt(digits.slice(at, at + 2), 16) / 255;
+  return [part(1), part(3), part(5)];
+}
+
+/** The tint of one picture, by a filter or in a canvas. */
 interface Tint {
-  readonly pic: HTMLElement;
-  /** `own`: the transform of the picture on its actor. */
-  paint(color: HexColor, own: string): void;
-  readonly carry: Carry;
+  readonly by: "filter" | "canvas";
+  /** `false`: this way cannot draw it. */
+  draw(now: ImageLook, source: HTMLImageElement, color: HexColor): boolean;
+  readonly carry?: Carry;
+  /** The actor ends: the picture stays until its slot goes. */
+  leave?(): void;
+  /** Takes off what the tint added to the page. */
+  drop(): void;
 }
 
 /**
  * Multiply the colours of a picture by a filter: no second picture to wait for, as a mask has.
  * The browser draws what a filter holds upright, then turns the result: smoothed twice, it is
- * softer. So nothing over the filter turns: `pic`, in it, carries the turn and the scale of the actor.
+ * softer. So nothing over the filter turns: `pic`, in it, draws the picture, with the turn and the scale of the actor.
  * With no turn, all is over the filter, as with no tint: the browser then samples the same pixels.
  */
-function tintOf(el: HTMLElement): Tint {
+function filterOn(el: HTMLElement): Tint {
   const id = `gwen-tint-${tints++}`;
   const pic = document.createElement("div");
   pic.style.transformOrigin = "0 0";
@@ -314,13 +327,17 @@ function tintOf(el: HTMLElement): Tint {
     el.style.transform = pose ? "" : own;
   };
   return {
-    pic,
-    paint(color, now) {
-      const digits = color.length === 4 ? color.replace(/\w/g, "$&$&") : color;
-      const [r, g, b] = [1, 3, 5].map((at) => Number.parseInt(digits.slice(at, at + 2), 16) / 255);
+    by: "filter",
+    draw(now, source, color) {
+      const [r, g, b] = rgbOf(color);
       matrix?.setAttribute("values", `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`);
-      own = now;
+      own = paintImage(pic, now, source);
       place();
+      return true;
+    },
+    drop() {
+      el.replaceChildren();
+      el.style.filter = "";
     },
     carry(rotation, x, y) {
       const quarters = rotation / (Math.PI / 2);
@@ -337,10 +354,46 @@ function tintOf(el: HTMLElement): Tint {
   };
 }
 
+/** The whole pixels of the file that a picture shows. With hard pixels, the ones around decide of its sides. */
+function boxOf({ frame }: ImageLook, source: HTMLImageElement, hard: boolean): Box {
+  const { naturalWidth, naturalHeight } = source;
+  const [x, y, w, h] = frame ?? [0, 0, naturalWidth, naturalHeight];
+  const around = hard ? 1 : 0;
+  const [left, top] = [Math.max(0, Math.floor(x) - around), Math.max(0, Math.floor(y) - around)];
+  const right = Math.min(naturalWidth, Math.ceil(x + w) + around);
+  const bottom = Math.min(naturalHeight, Math.ceil(y + h) + around);
+  return [left, top, right - left, bottom - top];
+}
+
+/** For WebKit: a canvas in the element, whose size and place are those of a picture with no tint. */
+function canvasOn(el: HTMLElement, hard: boolean): Tint {
+  const canvas = tintCanvasIn(el);
+  return {
+    by: "canvas",
+    draw(now, source, color) {
+      el.style.transform = paintImage(el, now, source);
+      el.style.backgroundImage = "none";
+      const box = boxOf(now, source, hard);
+      const { frame: [x, y, w, h] = [0, 0, box[2], box[3]] } = now;
+      const [left, top] = [box[0] - x, box[1] - y];
+      canvas.style.margin = `${top}px 0 0 ${left}px`;
+      const more =
+        left < 0 || top < 0 || left + box[2] > Math.ceil(w) || top + box[3] > Math.ceil(h);
+      el.style.overflow = more ? "hidden" : "";
+      return canvas.paint(source, box, rgbOf(color));
+    },
+    leave: canvas.leave,
+    drop() {
+      canvas.drop();
+      el.style.overflow = "";
+    },
+  };
+}
+
 /**
  * From now on `carry` takes the turn of the slot, and the scale with it. `undefined`: the slot has them again.
  * Not in WebKit, on iOS too: it draws a filter at one pixel for each unit of what holds it. In units of the
- * world, a camera with a zoom would then enlarge a small picture. In pixels of the file, it stays sharp.
+ * world, a camera with a zoom would then enlarge a small picture. In pixels of the file, less so.
  */
 function carryBy(html: HTMLRendererHandle, carry: Carry | undefined): void {
   if (!(html instanceof HTMLHandleImpl) || navigator.vendor.startsWith("Apple")) return;
@@ -363,6 +416,13 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let url = "";
   let gone = false;
   let tint: Tint | undefined;
+  const webkit = navigator.vendor.startsWith("Apple");
+  const hard = look.pixelated === true;
+  const turn = (html: HTMLRendererHandle, make?: () => Tint): void => {
+    tint?.drop();
+    tint = make?.();
+    carryBy(html, tint?.carry);
+  };
   const ask = (now: ImageLook): Load => {
     const asked = loadOf(engine, now.image);
     url = now.image.url;
@@ -383,27 +443,29 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   };
   const set = useLook<ImageLook>("useImage", { ...look }, (el, now, html) => {
     if (load === undefined || now.image.url !== url) load = ask(now);
-    if (look.pixelated) el.style.imageRendering = "pixelated";
+    if (hard) el.style.imageRendering = "pixelated";
     const { source } = load;
     // White multiplies by one: a filter would only round the pixels of the sides.
     const color = source === undefined || /^#f+$/i.test(now.tint ?? "#f") ? undefined : now.tint;
-    if ((color === undefined) !== (tint === undefined)) {
-      tint = color && tintOf(el);
-      if (tint === undefined) {
-        el.replaceChildren();
-        el.style.filter = "";
-      }
-      carryBy(html, tint?.carry);
-    }
+    if (color === undefined) {
+      if (tint) turn(html);
+    } else if (webkit && source && !now.repeat && fits(boxOf(now, source, hard))) {
+      if (tint?.by !== "canvas") turn(html, () => canvasOn(el, hard));
+    } else if (tint?.by !== "filter") turn(html, () => filterOn(el));
     if (source === undefined) {
       el.style.backgroundImage = "none";
       return;
     }
-    const own = paintImage(tint?.pic ?? el, now, source);
-    if (tint === undefined || color === undefined) el.style.transform = own;
-    else tint.paint(color, own);
+    if (tint === undefined || color === undefined) el.style.transform = paintImage(el, now, source);
+    else if (!tint.draw(now, source, color)) {
+      turn(html, () => filterOn(el));
+      tint.draw(now, source, color);
+    }
   });
-  onCleanup(() => void (gone = true));
+  onCleanup(() => {
+    gone = true;
+    tint?.leave?.();
+  });
   return {
     set(change) {
       if (change.tint !== undefined) checkHexColor(change.tint);
