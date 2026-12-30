@@ -24,10 +24,17 @@ jobs:
     name: conformance
     uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@832689f10a422c6dd7635b027bfb2d0eec7fabb1
 
-  # Decision 12: the Chromium lines of this repo run here, on built fixture games.
+  # Decision 12: the browser lines of this repo run here, on built fixture games.
+  # WebKit on macOS: it draws with the library of Safari there, and with another one on Linux.
   e2e:
-    name: Chromium (Playwright)
-    runs-on: ubuntu-latest
+    name: ${{ matrix.name }} (Playwright)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Chromium, project: chromium, os: ubuntu-latest }
+          - { name: WebKit, project: webkit, os: macos-latest }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
       GWEN_REF: v1-alpha
@@ -62,19 +69,19 @@ jobs:
           repository: gwenjs/gwen
           run-id: ${{ steps.stack-run.outputs.run-id }}
           github-token: ${{ github.token }}
-      - name: Install the stack, build, run the Chromium specs
+      - name: Install the stack, build, run the specs
         run: |
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
-            --cmd "pnpm exec playwright install --with-deps chromium" \
-            --cmd "pnpm run test:e2e"
+            --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
+            --cmd "pnpm run test:e2e --project=${{ matrix.project }}"
       - name: Upload Playwright results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results
+          name: e2e-results-${{ matrix.project }}
           path: test-results
           retention-days: 3
           if-no-files-found: ignore

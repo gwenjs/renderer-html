@@ -1,8 +1,8 @@
 import path from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
-const desktopChrome = devices["Desktop Chrome"];
-if (desktopChrome === undefined) throw new Error("Desktop Chrome device is absent");
+const { "Desktop Chrome": desktopChrome, "Desktop Safari": desktopSafari } = devices;
+if (!desktopChrome || !desktopSafari) throw new Error("a desktop device is absent");
 
 const root = path.resolve(import.meta.dirname, "../..");
 
@@ -37,5 +37,9 @@ export default defineConfig({
     timeout: 120_000,
     reuseExistingServer: false,
   })),
-  projects: [{ name: "chromium", use: { ...desktopChrome } }],
+  // Safari draws a filter another way than Chromium: `*.webkit.pw.ts` reads the pixels of WebKit.
+  projects: [
+    { name: "chromium", testIgnore: "**/*.webkit.pw.ts", use: { ...desktopChrome } },
+    { name: "webkit", testMatch: "**/*.webkit.pw.ts", use: { ...desktopSafari } },
+  ],
 });

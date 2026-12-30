@@ -3,21 +3,9 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { HexColor, ImageLook } from "../../src/visual.js";
 import { apart, colorsAt, film, painted, shot, VIEWPORT } from "./support/pixels.js";
+import { drawn, elements, nearly, open, settle, SOFT, SOLID, TURN } from "./support/tints.js";
+import type { Case } from "./support/tints.js";
 
-/** 64 x 64, no two pixels alike: `solid` has no clear pixel, `soft` has a different alpha for each one. */
-const ref = (key: "solid" | "soft") => ({ kind: "image", key, url: `/${key}.png` }) as const;
-const PART = { frame: [16, 16, 32, 32] } as const;
-const SOLID: ImageLook = { ...PART, image: ref("solid") };
-const SOFT: ImageLook = { ...PART, image: ref("soft") };
-const TURN = Math.PI / 6;
-
-interface Case {
-  readonly look: ImageLook;
-  readonly turn?: number;
-  readonly scale?: number | [number, number];
-  readonly at?: readonly [number, number];
-  readonly zoom?: number;
-}
 const SIZES: Record<string, Case> = {
   "at size 1": { look: SOLID },
   enlarged: { look: { ...SOLID, w: 96 } },
@@ -45,26 +33,6 @@ const CLEAR: Record<string, Case> = {
   "half clear": { look: { ...SOFT, w: 96 }, turn: TURN },
   "half clear, opacity 0.5": { look: { ...SOFT, w: 96, opacity: 0.5 }, turn: TURN },
 };
-
-/** Three pictures of the screen later, every write is painted, and so is the pose of a new actor. */
-const settle = (page: Page) =>
-  page.evaluate(async () => {
-    for (let left = 3; left > 0; left -= 1) await new Promise(requestAnimationFrame);
-  });
-
-/** The screen with one actor drawn as `look`, which then ends. */
-async function drawn(page: Page, { look, turn = 0, scale = 1, at = [0, 0], zoom }: Case, tint?: HexColor): Promise<string> {
-  if (zoom !== undefined) await page.evaluate((much) => globalThis.__images?.camera(much), zoom);
-  const end = await page.evaluateHandle(
-    ([one, angle, size, place]) => globalThis.__images?.spawn("hero", one, place, size, angle),
-    [tint === undefined ? look : { ...look, tint }, turn, scale, at] as const,
-  );
-  await settle(page);
-  const screen = await shot(page);
-  await end.evaluate((stop) => stop?.());
-  await settle(page);
-  return screen;
-}
 
 /** The same picture on a plain canvas, tinted before it is drawn, as `@gwenjs/renderer-canvas` does. */
 async function onCanvas(page: Page, { look, turn = 0 }: Case, tint: HexColor = "#ffffff"): Promise<string> {
@@ -101,36 +69,9 @@ async function onCanvas(page: Page, { look, turn = 0 }: Case, tint: HexColor = "
   return screen;
 }
 
-/**
- * How far a picture tinted with `#fffffe` is from the same one with no tint, by its red and its green: that tint
- * multiplies them by one, so nothing but the filter can change them. The blue, which it changes, is for the canvas.
- */
-const nearly = async (page: Page, tinted: string, none: string) => (await apart(page, tinted, none, 2)).max;
-
-/** The elements that draw the actors: the pictures, and what a tint adds. */
-const elements = (page: Page) => page.locator("[data-gwen-slot] *").count();
-
 test.beforeEach(async ({ page, baseURL }) => {
   await page.setViewportSize(VIEWPORT);
-  await page.goto(baseURL?.replace("4181", "4188") ?? "");
-  await expect.poll(() => page.evaluate(() => globalThis.__images !== undefined), "the game runs").toBe(true);
-  const files = await page.evaluate(() => {
-    let seed = 7;
-    const next = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) >> 16) & 255;
-    return [255, undefined].map((alpha) => {
-      const canvas = document.createElement("canvas");
-      canvas.width = canvas.height = 64;
-      const pixels = new ImageData(64, 64);
-      pixels.data.forEach((_, at) => void (pixels.data[at] = at % 4 === 3 ? (alpha ?? next()) : next()));
-      canvas.getContext("2d")?.putImageData(pixels, 0, 0);
-      return canvas.toDataURL().split(",")[1] ?? "";
-    });
-  });
-  for (const [at, { image }] of [SOLID, SOFT].entries()) {
-    const body = Buffer.from(files[at] ?? "", "base64");
-    await page.route(`**${image.url}`, (route) => route.fulfill({ body, contentType: "image/png" }));
-    await page.evaluate((file) => globalThis.__images?.preload(file), image);
-  }
+  await open(page, baseURL);
 });
 
 for (const [name, one] of Object.entries(SIZES))
@@ -188,8 +129,8 @@ test("nothing is cut: a large ground of small copies is whole with a tint", asyn
   expect(await nearly(page, await drawn(page, one, "#fffffe"), await drawn(page, one))).toBeLessThanOrEqual(1);
 });
 
-test("in WebKit, the slot keeps the turn: a filter in units of the world is a blur under a zoom", async ({ page, baseURL }) => {
-  // The suite runs in Chromium: this checks the way that is chosen, not the pixels of WebKit.
+test("in WebKit, the slot keeps the turn, and the picture is painted in a canvas", async ({ page, baseURL }) => {
+  // Its pixels are read in `tint.webkit.pw.ts`. Here, Chromium takes its way, which it chooses by the vendor.
   await page.addInitScript(() => Object.defineProperty(navigator, "vendor", { value: "Apple Computer, Inc." }));
   await page.goto(baseURL?.replace("4181", "4188") ?? "");
   await expect.poll(() => page.evaluate(() => globalThis.__images !== undefined)).toBe(true);
@@ -199,6 +140,7 @@ test("in WebKit, the slot keeps the turn: a filter in units of the world is a bl
   }, SOLID);
   await settle(page);
   await expect(page.locator("[data-gwen-slot]")).toHaveAttribute("style", /rotate\(0\.5rad\)/);
+  await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(1);
 });
 
 test("a turned camera does not turn the world, and a tint still changes a picture by 1 of 255 at most", async ({ page }) => {
