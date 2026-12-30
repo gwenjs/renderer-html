@@ -29,8 +29,7 @@ export const settle = (page: Page) =>
 
 /** The screen with one actor drawn as `look`, which then ends. */
 export async function drawn(page: Page, { look, turn = 0, scale = 1, at = [0, 0], zoom = 1, camera }: Case, tint?: HexColor): Promise<string> {
-  if (zoom !== 1 || camera !== undefined)
-    await page.evaluate(([much, rotation]) => globalThis.__images?.camera(much, rotation), [zoom, camera] as const);
+  await page.evaluate(([much, rotation]) => globalThis.__images?.camera(much, rotation), [zoom, camera] as const);
   const end = await page.evaluateHandle(
     ([one, angle, size, place]) => globalThis.__images?.spawn("hero", one, place, size, angle),
     [tint === undefined ? look : { ...look, tint }, turn, scale, at] as const,

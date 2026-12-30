@@ -99,7 +99,9 @@ export function apart(
       if (a === undefined || b === undefined || a.length !== b.length) throw new Error("two screens of one size");
       let [max, pixels] = [0, 0];
       for (let at = 0; at < a.length; at += 4) {
-        const far = Math.max(...[0, 1, 2].slice(0, first).map((part) => Math.abs((a[at + part] ?? 0) - Math.round((b[at + part] ?? 0) * (by[part] ?? 1)))));
+        let far = 0;
+        for (let part = 0; part < first; part += 1)
+          far = Math.max(far, Math.abs((a[at + part] ?? 0) - Math.round((b[at + part] ?? 0) * (by[part] ?? 1))));
         max = Math.max(max, far);
         if (far > 0) pixels += 1;
       }

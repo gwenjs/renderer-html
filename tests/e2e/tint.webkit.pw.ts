@@ -52,20 +52,26 @@ const now = async (page: Page) => {
 const colours = async (page: Page, tinted: string, none: string, tint: HexColor = ORANGE, most = 2) =>
   expect((await apart(page, tinted, none, 3, tint)).max).toBeLessThanOrEqual(most);
 
-test.beforeEach(async ({ page, baseURL }) => {
-  await page.setViewportSize({ width: 480, height: 360 });
+const VIEWPORT = { width: 480, height: 360 };
+const start = async (page: Page, baseURL?: string) => {
   await open(page, baseURL);
   // On black, a pixel of the side is multiplied like the others.
   await page.evaluate(() => void (document.body.style.background = "#000"));
-});
+};
 
 for (const density of [1, 2, 3])
   test.describe(`on a screen of density ${density}`, () => {
-    test.use({ deviceScaleFactor: density });
+    // One game for the poses of a worker: opening it takes half of the time of a pose.
+    let page: Page;
+    test.beforeAll(async ({ browser, baseURL }) => {
+      page = await browser.newPage({ deviceScaleFactor: density, viewport: VIEWPORT });
+      await start(page, baseURL);
+    });
+    test.afterAll(() => page.close());
     for (const [name, one] of Object.entries(CASES)) {
       // Thirds of a pixel: one row of the file is still 43 and 61 of 255 away, less than before.
       if (density === 3 && /starts (inside|half) a pixel/.test(name) && !one.look.pixelated) continue;
-      test(`a tint changes only the colours of a picture: ${name}`, async ({ page }) => {
+      test(`a tint changes only the colours of a picture: ${name}`, async () => {
         const none = await drawn(page, one);
         expect(await nearly(page, await drawn(page, one, "#fffffe"), none)).toBeLessThanOrEqual(1);
         await colours(page, await drawn(page, one, ORANGE), none, ORANGE, one.look.image === SOFT.image ? 3 : 2);
@@ -74,7 +80,8 @@ for (const density of [1, 2, 3])
   });
 
 test.describe("on a dense screen", () => {
-  test.use({ deviceScaleFactor: 2 });
+  test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
+  test.beforeEach(({ page, baseURL }) => start(page, baseURL));
 
   test("a tint stays right when the part, the size or the file changes, and once it is gone", async ({ page }) => {
     const other = { ...BIG, frame: [4, 8, 24, 40] } as const;
