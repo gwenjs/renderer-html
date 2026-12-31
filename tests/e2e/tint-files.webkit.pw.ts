@@ -260,7 +260,7 @@ test.describe("on a dense screen", () => {
         globalThis.__images?.spawn(`a${at}`, { image: file, frame: [at, 0, 512, 512], w: 40, tint }, [(at % 8) * 60 - 210, 0]);
     }, [image, ORANGE] as const);
     // All are made in one frame, the 11th: it takes 0.1 s, or 5 s on a slow machine. So frames are counted, not seconds.
-    // A slow one frees some before they are shown, and makes them again: `made` is then more than 24.
+    // Less the ones that are freed: 24 are left, whatever the browser has collected.
     const kept = async (frames: number) => {
       await settle(page, frames);
       return count.evaluate(({ made, freed }) => made - freed);
