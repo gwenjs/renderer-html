@@ -65,6 +65,15 @@ describe('HTMLRenderer (defineRendererService)', () => {
     expect(() => service.allocateHandle('ghost', 'slot-1')).toThrow()
   })
 
+  it('after unmount(), getLayerElement() says that the layer is unknown, as allocateHandle() does', () => {
+    service.mount(document.createElement('div'))
+    service.unmount()
+
+    const unknown = expect.objectContaining({ code: 'RENDERER:UNKNOWN_LAYER', layerName: 'hud' })
+    expect(() => service.allocateHandle('hud', 'slot-1')).toThrow(unknown)
+    expect(() => service.getLayerElement('hud')).toThrow(unknown)
+  })
+
   it('flush() calls reportLayer with active slot counts', () => {
     const reportLayer = vi.fn()
     const reportFrameTime = vi.fn()
