@@ -159,6 +159,35 @@ export const counted = (page: Page) =>
   });
 
 /**
+ * Follows the files that the page makes from now on. `ready` waits, 600 frames at most, until all are decoded and 15
+ * frames have passed with no other: more than the 10 before a picture asks for one, or for which a new one is held.
+ */
+export const filesOf = (page: Page) =>
+  page.evaluateHandle(() => {
+    const { toBlob } = HTMLCanvasElement.prototype;
+    const { decode } = HTMLImageElement.prototype;
+    let [asked, waiting] = [0, 0];
+    HTMLCanvasElement.prototype.toBlob = function (call, ...given) {
+      [asked, waiting] = [asked + 1, waiting + 1];
+      toBlob.call(this, (blob) => {
+        call(blob);
+        waiting -= 1;
+      }, ...given);
+    };
+    HTMLImageElement.prototype.decode = async function () {
+      waiting += 1;
+      await decode.call(this).finally(() => (waiting -= 1));
+    };
+    return {
+      ready: async () => {
+        for (let [left, quiet] = [600, 0]; left > 0 && quiet < 15; left -= 1) {
+          await new Promise(requestAnimationFrame);
+          quiet = asked > 0 && waiting === 0 ? quiet + 1 : 0;
+        }
+      },
+    };
+  });
+/**
  * From now on, the clock of the page only goes on by what the test passes: a crowd that is over counts for 4 seconds
  * more, and a slow machine cannot end them in the middle of a measure.
  */
