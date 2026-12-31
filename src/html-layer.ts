@@ -88,6 +88,8 @@ export class HTMLLayer {
   /** Who wrote the last place of a slot: a followed pose (`true`) or the game (`false`). */
   private readonly _places = new WeakMap<HTMLDivElement, boolean>();
   private readonly _log: IGwenLogger | undefined;
+  /** The zoom of the last camera transform. */
+  zoom = 1;
   readonly layerName: string;
   readonly def: HTMLLayerDef;
   /** The read-only view an extension gets of this layer: one frozen object for the layer's life. */
@@ -98,7 +100,7 @@ export class HTMLLayer {
     layerName: string,
     def: HTMLLayerDef,
     log?: IGwenLogger,
-    private readonly _stretch: Readonly<Stretch> = NONE,
+    readonly stretch: Readonly<Stretch> = NONE,
   ) {
     this.layerName = layerName;
     this.def = def;
@@ -294,9 +296,8 @@ export class HTMLLayer {
 
       const tx = place.width / 2 - camX * (this.def.parallax?.x ?? 1) * zoom;
       const ty = place.height / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
-      const { x, y } = this._stretch;
-      const stretch = x === 1 && y === 1 ? "" : `scale(${x}, ${y}) `;
-      this._inner.style.transform = `${stretch}translate(${tx}px, ${ty}px) scale(${zoom})`;
+      this._inner.style.transform = `${this.stretch.css}translate(${tx}px, ${ty}px) scale(${zoom})`;
+      this.zoom = zoom;
       for (const [slot, scene] of this._unplaced) {
         if (arriving !== undefined && scene === arriving) continue;
         this._unplaced.delete(slot);
@@ -322,7 +323,7 @@ export class HTMLLayer {
 
   private _clip({ x, y, width, height }: Readonly<ViewportPlace>): void {
     const { style } = this.element;
-    const stretch = this._stretch;
+    const stretch = this.stretch;
     // Reset right/bottom so inset:0 from LayerManager does not fight width/height.
     style.right = "auto";
     style.bottom = "auto";

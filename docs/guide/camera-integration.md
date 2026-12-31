@@ -35,6 +35,9 @@ A canvas renderer then stretches its picture to the element. In such a game, a w
 picture. The content of a screen layer is not: it is in pixels of the page, so a text keeps its size, while
 `useScreen()` counts in pixels of the game. The box of a screen layer with a `viewportId` still covers its viewport.
 
+A game with no size of its own takes the one of its element: it is not stretched. This is so too in a `body` that
+writes no height, where the game takes the room left in the window.
+
 ### Between two steps
 
 With a fixed step (`physicsHz`), a world layer is drawn between the last two steps of

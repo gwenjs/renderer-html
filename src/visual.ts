@@ -347,24 +347,13 @@ function fileOn(el: HTMLElement): Tint {
 }
 
 /** How many pixels of the screen a pixel of the file takes, on its shortest side. */
-function grainOf(
-  now: ImageLook,
-  source: HTMLImageElement,
-  el: HTMLElement,
-  html: HTMLRendererHandle,
-): number {
+function grainOf(now: ImageLook, source: HTMLImageElement, html: HTMLRendererHandle): number {
   const { part, copy } = sidesOf(now, source);
-  const camera = el.parentElement?.parentElement?.style.transform ?? "";
-  let [x, y] = html instanceof HTMLHandleImpl ? [html._placedScaleX, html._placedScaleY] : [1, 1];
-  // `scale(zoom)`, after `scale(x, y)` when the page stretches the game.
-  for (const [, wide, high = wide] of camera.matchAll(/scale\(([^,)]+)(?:, ([^)]+))?\)/g)) {
-    x *= Number(wide);
-    y *= Number(high);
-  }
-  return (
-    Math.min(Math.abs((copy[0] / part[2]) * x), Math.abs((copy[1] / part[3]) * y)) *
-    devicePixelRatio
-  );
+  if (!(html instanceof HTMLHandleImpl)) return 1;
+  const { stretch, zoom } = html._layer;
+  const x = (copy[0] / part[2]) * html._placedScaleX * stretch.x;
+  const y = (copy[1] / part[3]) * html._placedScaleY * stretch.y;
+  return Math.min(Math.abs(x), Math.abs(y)) * zoom * devicePixelRatio;
 }
 
 /**
@@ -424,7 +413,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     if (gone || !canTake(now, source, hard)) return "filter";
     // Hard pixels are as right in a canvas. Up to 1.1, a picture that comes near keeps its way: both are right there.
     const enough = tint?.by === "file" ? 1.1 : 1;
-    if (!now.repeat && (hard || grainOf(now, source, el, html) >= enough)) return "canvas";
+    if (!now.repeat && (hard || grainOf(now, source, html) >= enough)) return "canvas";
     const dye = dyeOf(now, source, color, ask && calm >= CALM);
     if (now.repeat || !now.frame) return "file";
     const box = boxOf(now, source, 0);
@@ -467,7 +456,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
         ? undefined
         : () => {
             const nudged =
-              !!now.frame && !now.repeat && !hard && grainOf(now, source, el, html) < 1;
+              !!now.frame && !now.repeat && !hard && grainOf(now, source, html) < 1;
             if (nudged !== (el.style.scale !== "")) el.style.scale = nudged ? NUDGE : "";
             const before = part;
             part = boxOf(now, source, 0).join();
