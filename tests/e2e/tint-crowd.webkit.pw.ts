@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { AssetRef, HexColor } from "../../src/visual.js";
-import { counted, settle, start, VIEWPORT, white } from "./support/tints.js";
+import { clock, counted, OVER, settle, start, VIEWPORT, white } from "./support/tints.js";
 
 const TINTS = ["#ff8800", "#00ff88", "#8800ff", "#88ff00", "#0088ff"] as const;
 /** `count` parts from `first`, each for `held` frames. Each part and colour is a file of 0.26 MB: 61 are 16 MB. */
@@ -15,18 +15,18 @@ interface Play {
   /** The part of each frame, again and again. Each actor is 7 frames later than the one before, or `apart`. */
   readonly turn: readonly number[];
   readonly apart?: number;
-  /** Plays this long first, in ms, and counts nothing. */
-  readonly wait?: number;
+  /** Plays first until no canvas shows for a whole turn, 600 frames at most, and counts nothing. */
+  readonly sharp?: boolean;
   readonly frames: number;
   readonly from?: number;
 }
 
 /**
  * An actor for each colour, 5 at least, plays `turn`. Gives the changes of way, the most canvases in a frame, and the
- * ones that are left. A frame can take 30 ms on the CI, and a test has 30 s: play some 400 frames in a test at most.
+ * ones that are left.
  */
-const play = (page: Page, { image, tints, turn, frames, apart = 7, wait = 0, from = 0 }: Play) =>
-  page.evaluate(async ([file, colors, shown, count, later, ms, first]) => {
+const play = (page: Page, { image, tints, turn, frames, apart = 7, sharp = false, from = 0 }: Play) =>
+  page.evaluate(async ([file, colors, shown, count, later, first, files]) => {
     const all = Array.from({ length: Math.max(5, colors.length) }, (_, i) => `a${i}`);
     const partOf = (frame: number, i: number) => shown[(frame + i * later) % shown.length] ?? 0;
     const lookOf = (frame: number, i: number) => ({ frame: [partOf(frame, i) * 20, 0, 256, 256], tint: colors[i % colors.length] }) as const;
@@ -39,7 +39,10 @@ const play = (page: Page, { image, tints, turn, frames, apart = 7, wait = 0, fro
       frame += 1;
       await new Promise(requestAnimationFrame);
     };
-    for (const end = performance.now() + ms; performance.now() < end; ) await next();
+    for (let [left, none] = [600, 0]; files && left > 0 && none < shown.length; left -= 1) {
+      await next();
+      none = canvases() > 0 ? 0 : none + 1;
+    }
     let changes = 0;
     let most = 0;
     const watch = new MutationObserver((seen) => void (changes += seen.filter(({ addedNodes }) => addedNodes.length > 0).length));
@@ -50,122 +53,17 @@ const play = (page: Page, { image, tints, turn, frames, apart = 7, wait = 0, fro
     }
     watch.disconnect();
     return { changes, most, left: canvases() };
-  }, [image, tints, turn, frames, apart, wait, from] as const);
+  }, [image, tints, turn, frames, apart, from, sharp] as const);
 
 test.describe("a crowd of small tinted pictures", () => {
   test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
   test.beforeEach(({ page, baseURL }) => start(page, baseURL));
 
-  test("over the limit, with a part that stays ten times longer than the others: none changes", async ({ page }) => {
-    const image = await white(page);
-    const count = await counted(page);
-    // 80 files.
-    const turn = [...parts(1, 0, 20), ...parts(15, 1)];
-    await play(page, { image, tints: TINTS, turn, frames: 150 });
-    const before = await count.evaluate(({ made }) => made);
-    expect(await play(page, { image, tints: TINTS, turn, frames: 100, from: 150 })).toEqual({ changes: 0, most: 5, left: 5 });
-    expect(await count.evaluate(({ made }) => made) - before).toBe(0);
-  });
-
-  test("over the limit, with a part that stays 14 to 55 frames, never the same: none changes", async ({ page }) => {
-    const image = await white(page);
-    // 4 turns of 16 parts, 251 frames. 80 files.
-    const turn = [24, 38, 14, 55].flatMap((held) => [...parts(1, 0, held), ...parts(15, 1)]);
-    await play(page, { image, tints: TINTS, turn, frames: 130, apart: 50 });
-    expect(await play(page, { image, tints: TINTS, turn, frames: 130, from: 130, apart: 50 })).toEqual({ changes: 0, most: 5, left: 5 });
-  });
-
-  test("under the limit, a long animation does not count for longer when it is played again", async ({ page }) => {
-    const image = await white(page);
-    const walk = { image, tints: TINTS, turn: parts(4, 17), apart: 0 } as const;
-    // 80 files, twice, with 64 parts of the walk between.
-    await play(page, { ...walk, turn: parts(16), frames: 32 });
-    await play(page, { ...walk, frames: 128, from: 32 });
-    await play(page, { ...walk, turn: parts(16), frames: 32, from: 160 });
-    // The turn is the one of the walk again, and 4 seconds later the crowd is over.
-    await play(page, { ...walk, frames: 64, from: 192 });
-    expect(await play(page, { ...walk, wait: 4000, frames: 32, from: 256 })).toEqual({ changes: 0, most: 0, left: 0 });
-  });
-
-  test("under the limit, parts that show once do not count: an intro, then a hit in a walk", async ({ page }) => {
-    const image = await white(page);
-    // 80 parts in their colour, once. Then 20.
-    await play(page, { image, tints: TINTS, turn: parts(16), frames: 32, apart: 0 });
-    const walk = { image, tints: TINTS, turn: parts(4, 17), apart: 0 } as const;
-    await play(page, { ...walk, frames: 64, from: 32 });
-    expect(await play(page, { ...walk, frames: 64, from: 96 })).toEqual({ changes: 0, most: 0, left: 0 });
-    await play(page, { image, tints: TINTS, turn: [25], frames: 4, from: 160 });
-    // The hit stays as it came. The walk has its files.
-    await play(page, { ...walk, frames: 4, from: 164 });
-    expect(await play(page, { ...walk, frames: 64, from: 168 })).toEqual({ changes: 0, most: 0, left: 0 });
-  });
-
-  test("under the limit again, the pictures have their files back 4 seconds later", async ({ page }) => {
-    const image = await white(page);
-    const crowd = { image, turn: parts(16), apart: 6 } as const;
-    expect((await play(page, { ...crowd, tints: TINTS, frames: 96 })).left).toBe(5);
-    // 48 files of 61.
-    expect((await play(page, { ...crowd, tints: TINTS.slice(0, 3), wait: 4000, frames: 96, from: 96 })).left).toBe(0);
-  });
-
-  test("a crowd that is gone does not count", async ({ page }) => {
-    const image = await white(page);
-    await page.evaluate(async ([file, tints]) => {
-      const frameOf = (time: number) => ({ frame: [(time % 16) * 20, 0, 256, 256] }) as const;
-      const ends = tints.map((tint, i) => globalThis.__images?.spawn(`b${i}`, { image: file, w: 40, tint, ...frameOf(0) }, [i * 44, 90]));
-      for (let frame = 0; frame < 64; frame += 1) {
-        for (const i of tints.keys()) globalThis.__images?.set(`b${i}`, frameOf(Math.floor(frame / 2)));
-        await new Promise(requestAnimationFrame);
-      }
-      for (const end of ends) end?.();
-    }, [image, TINTS] as const);
-    // 48 files, in other parts than the 80 of the first crowd.
-    expect((await play(page, { image, tints: TINTS.slice(0, 3), turn: parts(16, 20), apart: 6, wait: 4000, frames: 96 })).left).toBe(0);
-  });
-
-  test("over the limit, a picture set after its actor has ended takes nothing from the count of the others", async ({ page }) => {
-    const image = await white(page);
-    const left = await page.evaluate(async ([file, tints]) => {
-      const frameOf = (time: number) => ({ frame: [(time % 16) * 20, 0, 256, 256] }) as const;
-      const names = tints.flatMap((_, i) => [`stays${i}`, `ends${i}`]);
-      // Two actors in each colour, with the same animation: the same 80 files.
-      const ends = names.map((name, i) => globalThis.__images?.spawn(name, { image: file, w: 40, tint: tints[i >> 1], ...frameOf(0) }, [i * 44 - 200, 0]));
-      let frame = 0;
-      const play = async (frames: number, moving: readonly string[]) => {
-        for (const last = frame + frames; frame < last; frame += 1) {
-          for (const name of moving) globalThis.__images?.set(name, frameOf(Math.floor(frame / 4)));
-          await new Promise(requestAnimationFrame);
-        }
-        return document.querySelectorAll("[data-gwen-slot] canvas").length;
-      };
-      const before = await play(160, names);
-      for (const [i, end] of ends.entries()) if (i % 2) end?.();
-      // A GIF has no canvas and no file.
-      for (const name of names.filter((_, i) => i % 2)) globalThis.__images?.set(name, { image: { kind: "image", key: "late", url: "/late.gif" } });
-      return { before, after: await play(400, names.filter((_, i) => i % 2 === 0)) };
-    }, [image, TINTS] as const);
-    expect(left).toEqual({ before: 10, after: 5 });
-  });
-
+  // The first test of a worker waits for its browser too, some 7 s on the CI: the short ones come first.
   test("two colours written in six ways are two colours", async ({ page }) => {
     const image = await white(page);
     const tints = ["#ffaa00", "#00aaff", "#FFAA00", "#00AAFF", "#fa0", "#0af"] as const;
-    expect((await play(page, { image, tints, turn: parts(16), apart: 6, frames: 120 })).left).toBe(0);
-  });
-
-  test("over the limit, a long pause changes nothing", async ({ page }) => {
-    const image = await white(page);
-    const count = await counted(page);
-    const crowd = { image, tints: TINTS, turn: parts(16), apart: 6 } as const;
-    await play(page, { ...crowd, frames: 96 });
-    // More than the 240 frames after which a picture has stopped.
-    await settle(page, 260);
-    await page.requestGC();
-    // Each one stayed on its part, so each one has its file: it leaves it once.
-    const before = await count.evaluate(({ made }) => made);
-    await play(page, { ...crowd, frames: 8, from: 96 });
-    expect(await play(page, { ...crowd, frames: 32, from: 104 })).toEqual({ changes: 0, most: 5, left: 5 });
-    expect(await count.evaluate(({ made }) => made) - before).toBe(0);
+    expect((await play(page, { image, tints, turn: parts(16), apart: 6, sharp: true, frames: 32 })).left).toBe(0);
   });
 
   test("40 pictures that stay still take another colour with no canvas", async ({ page }) => {
@@ -188,6 +86,128 @@ test.describe("a crowd of small tinted pictures", () => {
       return canvases;
     });
     expect(seen).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  test("over the limit, with a part that stays ten times longer than the others: none changes", async ({ page }) => {
+    const image = await white(page);
+    const count = await counted(page);
+    // 80 files.
+    const turn = [...parts(1, 0, 20), ...parts(15, 1)];
+    await play(page, { image, tints: TINTS, turn, frames: 150 });
+    const before = await count.evaluate(({ made }) => made);
+    expect(await play(page, { image, tints: TINTS, turn, frames: 100, from: 150 })).toEqual({ changes: 0, most: 5, left: 5 });
+    expect(await count.evaluate(({ made }) => made) - before).toBe(0);
+  });
+
+  test("over the limit, with a part that stays 14 to 55 frames, never the same: none changes", async ({ page }) => {
+    const image = await white(page);
+    // 4 turns of 16 parts, 251 frames. 80 files.
+    const turn = [24, 38, 14, 55].flatMap((held) => [...parts(1, 0, held), ...parts(15, 1)]);
+    await play(page, { image, tints: TINTS, turn, frames: 130, apart: 50 });
+    expect(await play(page, { image, tints: TINTS, turn, frames: 130, from: 130, apart: 50 })).toEqual({ changes: 0, most: 5, left: 5 });
+  });
+
+  test("under the limit, a long animation does not count for longer when it is played again", async ({ page }) => {
+    const image = await white(page);
+    const time = await clock(page);
+    const walk = { image, tints: TINTS, turn: parts(4, 17), apart: 0 } as const;
+    // 80 files, twice, with 64 parts of the walk between.
+    await play(page, { ...walk, turn: parts(16), frames: 32 });
+    await play(page, { ...walk, frames: 128, from: 32 });
+    await play(page, { ...walk, turn: parts(16), frames: 32, from: 160 });
+    // The turn has 20 parts, for as many parts, and then the 4 of the walk again: far sooner than the 80 parts between the attacks.
+    await play(page, { ...walk, frames: 96, from: 192 });
+    await time.evaluate(({ pass }, ms) => pass(ms), OVER);
+    expect(await play(page, { ...walk, sharp: true, frames: 32, from: 288 })).toEqual({ changes: 0, most: 0, left: 0 });
+  });
+
+  test("under the limit, parts that show once do not count: an intro, then a hit in a walk", async ({ page }) => {
+    const image = await white(page);
+    // A crowd that was seen would be there to the end.
+    await clock(page);
+    // 80 parts in their colour, once. Then 20.
+    await play(page, { image, tints: TINTS, turn: parts(16), frames: 32, apart: 0 });
+    const walk = { image, tints: TINTS, turn: parts(4, 17), apart: 0 } as const;
+    expect(await play(page, { ...walk, sharp: true, frames: 32, from: 32 })).toEqual({ changes: 0, most: 0, left: 0 });
+    await play(page, { image, tints: TINTS, turn: [25], frames: 4, from: 64 });
+    // The hit stays as it came. The walk has its files.
+    await play(page, { ...walk, frames: 4, from: 68 });
+    expect(await play(page, { ...walk, frames: 64, from: 72 })).toEqual({ changes: 0, most: 0, left: 0 });
+  });
+
+  test("under the limit again, the pictures have their files back 4 seconds later", async ({ page }) => {
+    const image = await white(page);
+    const time = await clock(page);
+    const crowd = { image, turn: parts(16), apart: 6 } as const;
+    expect((await play(page, { ...crowd, tints: TINTS, frames: 96 })).left).toBe(5);
+    // 48 files of 61.
+    const fewer = { ...crowd, tints: TINTS.slice(0, 3) } as const;
+    expect((await play(page, { ...fewer, frames: 64, from: 96 })).left).toBe(5);
+    await time.evaluate(({ pass }, ms) => pass(ms), OVER);
+    expect(await play(page, { ...fewer, sharp: true, frames: 32, from: 160 })).toEqual({ changes: 0, most: 0, left: 0 });
+  });
+
+  test("a crowd that is gone does not count", async ({ page }) => {
+    const image = await white(page);
+    const time = await clock(page);
+    await page.evaluate(async ([file, tints]) => {
+      const frameOf = (time: number) => ({ frame: [(time % 16) * 20, 0, 256, 256] }) as const;
+      const ends = tints.map((tint, i) => globalThis.__images?.spawn(`b${i}`, { image: file, w: 40, tint, ...frameOf(0) }, [i * 44, 90]));
+      for (let frame = 0; frame < 64; frame += 1) {
+        for (const i of tints.keys()) globalThis.__images?.set(`b${i}`, frameOf(Math.floor(frame / 2)));
+        await new Promise(requestAnimationFrame);
+      }
+      for (const end of ends) end?.();
+    }, [image, TINTS] as const);
+    // 48 files, in other parts than the 80 of the first crowd.
+    const next = { image, tints: TINTS.slice(0, 3), turn: parts(16, 20), apart: 6 } as const;
+    expect((await play(page, { ...next, frames: 64 })).left).toBe(5);
+    await time.evaluate(({ pass }, ms) => pass(ms), OVER);
+    expect(await play(page, { ...next, sharp: true, frames: 32, from: 64 })).toEqual({ changes: 0, most: 0, left: 0 });
+  });
+
+  test("over the limit, a picture set after its actor has ended takes nothing from the count of the others", async ({ page }) => {
+    const image = await white(page);
+    const time = await clock(page);
+    const left = await page.evaluate(async ([file, tints, { pass }, over]) => {
+      const frameOf = (time: number) => ({ frame: [(time % 16) * 20, 0, 256, 256] }) as const;
+      const names = tints.flatMap((_, i) => [`stays${i}`, `ends${i}`]);
+      // Two actors in each colour, with the same animation: the same 80 files.
+      const ends = names.map((name, i) => globalThis.__images?.spawn(name, { image: file, w: 40, tint: tints[i >> 1], ...frameOf(0) }, [i * 44 - 200, 0]));
+      let frame = 0;
+      const play = async (frames: number, moving: readonly string[]) => {
+        for (const last = frame + frames; frame < last; frame += 1) {
+          for (const name of moving) globalThis.__images?.set(name, frameOf(Math.floor(frame / 2)));
+          await new Promise(requestAnimationFrame);
+        }
+        return document.querySelectorAll("[data-gwen-slot] canvas").length;
+      };
+      const before = await play(96, names);
+      for (const [i, end] of ends.entries()) if (i % 2) end?.();
+      // A GIF has no canvas and no file.
+      for (const name of names.filter((_, i) => i % 2)) globalThis.__images?.set(name, { image: { kind: "image", key: "late", url: "/late.gif" } });
+      const stay = names.filter((_, i) => i % 2 === 0);
+      await play(32, stay);
+      // Were the crowd over, the pictures would have their files.
+      pass(over);
+      return { before, after: await play(128, stay) };
+    }, [image, TINTS, time, OVER] as const);
+    expect(left).toEqual({ before: 10, after: 5 });
+  });
+
+  test("over the limit, a long pause changes nothing", async ({ page }) => {
+    const image = await white(page);
+    const count = await counted(page);
+    const crowd = { image, tints: TINTS, turn: parts(16), apart: 6 } as const;
+    await play(page, { ...crowd, frames: 96 });
+    // More than the 240 frames after which a picture has stopped.
+    await settle(page, 260);
+    await page.requestGC();
+    // Each one stayed on its part, so each one has its file: it leaves it once.
+    const before = await count.evaluate(({ made }) => made);
+    await play(page, { ...crowd, frames: 8, from: 96 });
+    expect(await play(page, { ...crowd, frames: 32, from: 104 })).toEqual({ changes: 0, most: 5, left: 5 });
+    expect(await count.evaluate(({ made }) => made) - before).toBe(0);
   });
 
   test("a file with no colour that is decoded after the coloured one is there for another colour", async ({ page }) => {

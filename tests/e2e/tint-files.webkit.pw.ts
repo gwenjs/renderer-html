@@ -1,6 +1,6 @@
 /** In WebKit, the pictures drawn with fewer pixels than their file has: the change of way, and the files of a tint (#91). */
 import { expect, test } from "@playwright/test";
-import { BIG, change, colours, counted, filtered, known, ORANGE, settle, SOLID, spawn, start, VIEWPORT, white } from "./support/tints.js";
+import { BIG, change, clock, colours, counted, filtered, known, ORANGE, OVER, settle, SOLID, spawn, start, VIEWPORT, white } from "./support/tints.js";
 
 test.describe("on a dense screen", () => {
   test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
@@ -215,8 +215,10 @@ test.describe("on a dense screen", () => {
     test(`an animated crowd of ${colors} colours: its parts ${how}, and no turn makes a file or changes one`, async ({ page }) => {
       const image = await white(page);
       const count = await counted(page);
-      const turn = (first: number, frames: number, used: number = colors) =>
-        page.evaluate(async ([file, many, from, length]) => {
+      const time = await clock(page);
+      /** `sharp`: 600 frames at most, until no canvas shows for a whole turn. */
+      const turn = (first: number, frames: number, used: number = colors, sharp = false) =>
+        page.evaluate(async ([file, many, from, length, files]) => {
           const partAt = (frame: number, i: number) => [((Math.floor(frame / 4) + i * 3) % 16) * 50, 0, 256, 256] as const;
           const tints = ["#ff8800", "#00ff88", "#8800ff", "#88ff00", "#0088ff"] as const;
           const all = Array.from({ length: 10 }, (_, i) => `a${i}`);
@@ -228,16 +230,18 @@ test.describe("on a dense screen", () => {
           let changes = 0;
           const watch = new MutationObserver((seen) => void (changes += seen.filter(({ addedNodes }) => addedNodes.length > 0).length));
           for (const el of document.querySelectorAll("[data-gwen-slot] > div")) watch.observe(el, { childList: true });
-          for (let frame = from; frame < from + length; frame += 1) {
+          const canvases = () => document.querySelectorAll("[data-gwen-slot] canvas").length;
+          for (let [frame, none] = [from, 0]; frame < from + length && !(files && none >= 64); frame += 1) {
             if (frame % 4 === 0) for (const [i, name] of all.entries()) globalThis.__images?.set(name, { frame: partAt(frame, i), tint: tints[i % many] });
             await new Promise(requestAnimationFrame);
+            none = canvases() > 0 ? 0 : none + 1;
           }
           watch.disconnect();
-          return { changes, canvases: document.querySelectorAll("[data-gwen-slot] canvas").length };
-        }, [image, used, first, frames] as const);
+          return { changes, canvases: canvases() };
+        }, [image, used, first, frames, sharp] as const);
       // The first turn has new parts, and the second one makes the files. With the ones of no colour, that can be over
       // 16 MB for a moment: the third one makes again what was lost.
-      await turn(0, 224);
+      await turn(0, canvases > 0 ? 224 : 600, colors, canvases === 0);
       const before = await count.evaluate(({ made }) => made);
       // A file that is not held any more is lost now, not when the browser likes.
       await page.requestGC();
@@ -248,7 +252,9 @@ test.describe("on a dense screen", () => {
       // 61 files are 16 MB.
       if (canvases > 0) expect(before).toBeLessThanOrEqual(61);
       // With one colour, all the parts are files again, 4 seconds later.
-      expect((await turn(288, 340, 1)).canvases).toBe(0);
+      await turn(288, 64, 1);
+      await time.evaluate(({ pass }, ms) => pass(ms), OVER);
+      expect((await turn(352, 600, 1, true)).canvases).toBe(0);
     });
 
   test("the files of the parts that are shown no more are freed, but the last 16 MB", async ({ page }) => {
