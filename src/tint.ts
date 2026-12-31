@@ -48,6 +48,9 @@ export function hold(file: HTMLImageElement): void {
   }
 }
 
+/** The new ones, each for two frames: its picture then shows it. A slow frame can free more than the last ones before. */
+const fresh = new Set<HTMLImageElement>();
+
 /** The files that animations come back to: their pixels, and the last frame that asked for each one. */
 const wanted = new Map<string, readonly [pixels: number, frame: number]>();
 let sum = 0;
@@ -94,6 +97,8 @@ export function fileOf(source: HTMLImageElement, box: Box, rgb: Rgb, ask: boolea
     ended.register(made, made.src);
     await made.decode();
     hold(made);
+    fresh.add(made);
+    requestAnimationFrame(() => requestAnimationFrame(() => fresh.delete(made)));
     known.set(key, new WeakRef(made));
   };
   make().catch(() => undefined);
