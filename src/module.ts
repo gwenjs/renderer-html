@@ -56,7 +56,7 @@ export default defineGwenModule<RendererHtmlModuleOptions>({
       name: "@gwenjs/renderer-html",
       requires: {
         services: ["layerManager", "viewportManager", "transform:2d"],
-        optional: ["cameraManager"],
+        optional: ["cameraManager", "screenService"],
       },
       provides: ["renderer:html", "renderer-html:extension"],
       options,

@@ -23,7 +23,7 @@ import {
 import type { ContentAdapterHost } from "./content-adapters.js";
 import type { HtmlLayerView } from "./extension.js";
 import { HTMLLayer } from "./html-layer.js";
-import type { HTMLLayerDef, HTMLLayerTemplate } from "./html-layer.js";
+import type { HTMLLayerDef, HTMLLayerTemplate, ViewportPlace } from "./html-layer.js";
 import { LeavingSlots } from "./leaving-slots.js";
 import {
   HTMLHandleImpl,
@@ -83,6 +83,12 @@ export interface HTMLRendererOptions {
    * poses through it. Optional: a service built without an engine has none, and `follow` throws.
    */
   transforms?: TransformReader2D;
+  /**
+   * Writes where a viewport is in the page, in CSS pixels, set by the plugin: the pixels that GWEN
+   * gives to every renderer. `false`, or a service built without an engine: the region of the
+   * viewport times the size of the page.
+   */
+  placeViewport?: (viewportId: string, out: ViewportPlace) => boolean;
   /**
    * The content adapters of the engine, set by the plugin: handles try them on content that is
    * neither a string nor an element, before `renderFn`. Optional: a service built without an
@@ -213,6 +219,16 @@ export const HTMLRenderer = defineRendererService<
 
   let containerW = 0;
   let containerH = 0;
+  /** One place for every viewport: `placeOf` fills it, nothing is allocated for a picture. */
+  const place: ViewportPlace = { x: 0, y: 0, width: 0, height: 0 };
+  function placeOf(viewportId: string, region: ViewportRegion): ViewportPlace {
+    if (opts.placeViewport?.(viewportId, place)) return place;
+    place.x = region.x * containerW;
+    place.y = region.y * containerH;
+    place.width = region.width * containerW;
+    place.height = region.height * containerH;
+    return place;
+  }
   let _container: HTMLElement | undefined;
   /** First viewport ID seen by any service method — used as global fallback for layers with no explicit binding. */
   let _firstViewportId: string | undefined;
@@ -332,9 +348,10 @@ export const HTMLRenderer = defineRendererService<
         region: ViewportRegion,
       ): void {
         trackFirstViewport(viewportId);
+        placeOf(viewportId, region);
         for (const layer of htmlLayers.values()) {
           if (resolveViewport(layer) !== viewportId) continue;
-          layer.applyTransform(camX, camY, zoom, containerW, containerH, region, leaving.arriving);
+          layer.applyTransform(camX, camY, zoom, place, leaving.arriving);
         }
       },
 
@@ -369,7 +386,7 @@ export const HTMLRenderer = defineRendererService<
           opts.log?.debug("template layer instantiated", { name, viewportId });
           // Apply an initial clip (camera at origin, zoom 1) so the layer is
           // positioned correctly before the first engine:render frame.
-          layer.applyTransform(0, 0, 1, containerW, containerH, region);
+          layer.applyTransform(0, 0, 1, placeOf(viewportId, region));
         }
         _templateLayersByViewport.set(viewportId, views);
         return views;

@@ -18,7 +18,6 @@
 
 import type { GwenSceneName, IGwenLogger } from "@gwenjs/schema";
 import type { LayerDef } from "@gwenjs/renderer-core";
-import type { ViewportRegion } from "@gwenjs/schema";
 import type { HtmlLayerView } from "./extension.js";
 
 /**
@@ -39,6 +38,14 @@ export interface HTMLLayerDef extends LayerDef {
  * viewport added at runtime. `viewportId` is injected automatically — do not set it here.
  */
 export type HTMLLayerTemplate = Omit<HTMLLayerDef, "viewportId">;
+
+/** Where a viewport is in the page, in CSS pixels. Not always whole: it is whole in pixels of the screen. */
+export interface ViewportPlace {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
 
 export class HTMLLayer {
   /** The root <div> element for this layer. Mounted by LayerManager. */
@@ -249,10 +256,10 @@ export class HTMLLayer {
    * Apply the orthographic camera transform for this layer.
    *
    * Behaviour by layer type:
-   * - **World layer**: outer div clipped to region + inner div gets
-   *   `translate(vpW/2 − camX·px·zoom, vpH/2 − camY·py·zoom) scale(zoom)`,
+   * - **World layer**: outer div clipped to `place` + inner div gets
+   *   `translate(width/2 − camX·px·zoom, height/2 − camY·py·zoom) scale(zoom)`,
    *   where `px`/`py` are `def.parallax` (read on every call, `1` when unset).
-   * - **Screen layer + viewportId**: outer div clipped to region, no camera transform.
+   * - **Screen layer + viewportId**: outer div clipped to `place`, no camera transform.
    * - **Screen layer, no viewportId**: no-op — fullscreen via LayerManager.
    *
    * Entity slots using `syncWorldPosition(wx, wy)` need no changes —
@@ -262,36 +269,21 @@ export class HTMLLayer {
    * @param camX       - Camera world X (center of viewport).
    * @param camY       - Camera world Y (center of viewport).
    * @param zoom       - Pixels per world unit (1 = no zoom, 2 = magnified 2×).
-   * @param containerW - Total container width in CSS pixels.
-   * @param containerH - Total container height in CSS pixels.
-   * @param region     - Normalised viewport region [0–1].
+   * @param place      - The viewport in the page. It is read, not kept.
    * @param arriving   - The scene whose new slots stay hidden: the one it replaces is still there.
    */
   applyTransform(
     camX: number,
     camY: number,
     zoom: number,
-    containerW: number,
-    containerH: number,
-    region: ViewportRegion,
+    place: Readonly<ViewportPlace>,
     arriving?: GwenSceneName,
   ): void {
     if (this.def.coordinate === "world") {
-      const vpX = region.x * containerW;
-      const vpY = region.y * containerH;
-      const vpW = region.width * containerW;
-      const vpH = region.height * containerH;
+      this._clip(place);
 
-      // Reset right/bottom so inset:0 from LayerManager does not fight width/height.
-      this.element.style.right = "auto";
-      this.element.style.bottom = "auto";
-      this.element.style.left = `${vpX}px`;
-      this.element.style.top = `${vpY}px`;
-      this.element.style.width = `${vpW}px`;
-      this.element.style.height = `${vpH}px`;
-
-      const tx = vpW / 2 - camX * (this.def.parallax?.x ?? 1) * zoom;
-      const ty = vpH / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
+      const tx = place.width / 2 - camX * (this.def.parallax?.x ?? 1) * zoom;
+      const ty = place.height / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
       this._inner.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`;
       for (const [slot, scene] of this._unplaced) {
         if (arriving !== undefined && scene === arriving) continue;
@@ -303,28 +295,28 @@ export class HTMLLayer {
 
     // Screen layer with viewportId: clip to viewport region, no camera transform.
     if (this.def.viewportId !== undefined) {
-      const vpX = region.x * containerW;
-      const vpY = region.y * containerH;
-      const vpW = region.width * containerW;
-      const vpH = region.height * containerH;
-
       // position + overflow are set here rather than in the constructor because
       // they only apply when viewportId is present at the HTMLLayerDef level —
       // a screen layer without viewportId stays fullscreen (managed by LayerManager)
       // and must not be clipped or absolutely positioned.
-      // Reset right/bottom so inset:0 from LayerManager does not fight width/height.
-      this.element.style.right = "auto";
-      this.element.style.bottom = "auto";
       this.element.style.position = "absolute";
       this.element.style.overflow = "hidden";
-      this.element.style.left = `${vpX}px`;
-      this.element.style.top = `${vpY}px`;
-      this.element.style.width = `${vpW}px`;
-      this.element.style.height = `${vpH}px`;
+      this._clip(place);
       return;
     }
 
     // Screen layer without viewportId: fullscreen via LayerManager — no-op.
+  }
+
+  private _clip({ x, y, width, height }: Readonly<ViewportPlace>): void {
+    const { style } = this.element;
+    // Reset right/bottom so inset:0 from LayerManager does not fight width/height.
+    style.right = "auto";
+    style.bottom = "auto";
+    style.left = `${x}px`;
+    style.top = `${y}px`;
+    style.width = `${width}px`;
+    style.height = `${height}px`;
   }
 
   /** A new world slot waits for the camera transform to be shown. */

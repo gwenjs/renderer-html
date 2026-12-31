@@ -17,10 +17,12 @@ frame without any extra setup in entity code.
   previous camera position.
 - **Per-layer viewport binding** (`viewportId`): each layer can declare which viewport
   it belongs to. Screen layers with a `viewportId` are clipped to that viewport's
-  region.
+  region. A layer ends on the same pixel of the screen as its viewport in a canvas
+  renderer, also when the page has an odd size.
 
 The plugin reads `cameraManager` and `viewportManager` from the engine, both
-provided by the render host. It applies the transform of every active
+provided by the render host, and the pixels of each viewport from `screenService` when
+the game has one. It applies the transform of every active
 orthographic camera in the `engine:render` hook. A viewport with no active
 orthographic camera (no camera provider, no camera for that viewport, an inactive
 camera or a perspective one) uses a virtual camera at `(0, 0)` with zoom 1: without

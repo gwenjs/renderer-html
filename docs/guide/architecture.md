@@ -75,7 +75,7 @@ translate(vpW/2 − camX·zoom, vpH/2 − camY·zoom) scale(zoom)
 ```
 
 Where:
-- `vpW / vpH` — viewport size in CSS pixels
+- `vpW / vpH` — viewport size in CSS pixels, from the pixels of the screen that GWEN gives to the viewport
 - `camX / camY` — camera world-space centre
 - `zoom` — pixels per world unit (1 = no zoom, 2 = world magnified 2×)
 
@@ -92,7 +92,9 @@ the element centre and the translate math would be incorrect.
 
 LayerManager sets `inset: 0` on all registered layer elements (equivalent to
 `top: 0; right: 0; bottom: 0; left: 0`). World and viewport-bound screen layers override
-`left`, `top`, `width`, and `height` with pixel values derived from the normalised region.
+`left`, `top`, `width`, and `height` with the pixels that GWEN gives to the viewport
+(`writeViewportRect`), the same ones as in a canvas renderer. Without a `screenService`, or before
+it has measured the page, a layer uses the region times the size of the page.
 Without explicitly resetting `right: auto; bottom: auto`, the inherited `inset: 0` values
 would conflict with the explicit `width`/`height`, causing incorrect sizing.
 

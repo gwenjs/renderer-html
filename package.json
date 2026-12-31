@@ -91,7 +91,8 @@
         "transform:2d"
       ],
       "optional": [
-        "cameraManager"
+        "cameraManager",
+        "screenService"
       ]
     }
   }

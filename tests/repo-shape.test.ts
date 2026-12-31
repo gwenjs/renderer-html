@@ -62,7 +62,7 @@ describe("repository shape", () => {
       provides: ["renderer:html", "renderer-html:extension"],
       requires: {
         services: ["layerManager", "viewportManager", "transform:2d"],
-        optional: ["cameraManager"],
+        optional: ["cameraManager", "screenService"],
       },
     });
   });
