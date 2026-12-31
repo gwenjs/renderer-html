@@ -28,6 +28,8 @@ Call it in the factory of an actor, a system or a scene: `useHudText(name, corne
 - The text goes away with its owner. While its scene sleeps or its actor waits in its pool, it is hidden and takes no place. Under a modal scene it stays shown.
 - A click on a text goes to the game under it.
 
+The [HUD suite](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/kit/plugin-conformance.md#hud) of GWEN checks the corners, the stack, the empty texts and `set` on screenshots: in Chromium, at density 1 and 2.
+
 ## Style
 
 White with a dark outline, 22px monospace: it can be read on any background. The default style weighs nothing, so one normal rule of yours wins, wherever your sheet is. Two rules lose: one inside `@layer`, and one with no specificity (`*`, `:where(...)`) in a sheet that comes before.

@@ -71,11 +71,11 @@ jobs:
           github-token: ${{ github.token }}
       - name: Install the stack, build, run the specs
         run: |
-          # The drawing suite runs in Chromium and needs `gwen`. @gwenjs/cli is added here, not in package.json: each
+          # The drawing and HUD suites run in Chromium and need `gwen`. @gwenjs/cli is added here, not in package.json: each
           # repository that installs this one from the throw-away registry would have to publish the CLI first.
-          drawing=()
+          suites=()
           if [ "${{ matrix.project }}" = chromium ]; then
-            drawing=(--publish https://github.com/gwenjs/cli --cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm run test:drawing")
+            suites=(--publish https://github.com/gwenjs/cli --cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm run test:drawing" --cmd "pnpm run test:hud")
           fi
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
@@ -83,7 +83,7 @@ jobs:
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
             --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
-            "${drawing[@]}"
+            "${suites[@]}"
       - name: Upload Playwright results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
