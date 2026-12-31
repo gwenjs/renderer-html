@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 declare global {
   interface Window {
     pageErrors?: string[];
+    endPictures?: () => Picture[];
   }
 }
 
@@ -51,6 +52,59 @@ export const paintedWith = (page: Page, css: string, selector: string) =>
     const round = (value: number) => Math.round(value * 1000) / 1000;
     return { box: [x, y, width, height].map(round), stretch: round((game?.clientWidth ?? 0) / (window.stretchedLab?.width() ?? 0)) };
   }, [css, selector] as const);
+
+/** A picture, once the browser has laid it out: the width of the element, and the scale of the box and of the canvas. */
+export interface Picture {
+  element: number;
+  layer: number;
+  /** `undefined`: no canvas. */
+  canvas: number | undefined;
+}
+
+/**
+ * Each picture while `gesture` runs, from the first one with a new size. A read between two pictures, once the window has
+ * its new size and before the page is told of it, is no picture: it is left out.
+ */
+export async function picturesOf(page: Page, gesture: () => Promise<unknown>): Promise<Picture[]> {
+  await page.evaluate(() => {
+    const game = document.getElementById("game");
+    const box = game?.querySelector('[data-gwen-slot="box"] button');
+    if (!game || !box) throw new Error("no game in the page");
+    const canvas = game.querySelector("canvas");
+    const round = (value: number) => Math.round(value * 1000) / 1000;
+    const wide = (el: Element) => el.getBoundingClientRect().width;
+    const pictures: Picture[] = [];
+    const before = game.clientWidth;
+    let told = before;
+    const observer = new ResizeObserver(() => (told = game.clientWidth));
+    observer.observe(game);
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => {
+      const element = game.clientWidth;
+      if (element !== told || (element === before && !pictures.length)) return;
+      pictures.push({
+        element,
+        layer: round(wide(box) / 16),
+        canvas: canvas ? round((wide(canvas) * devicePixelRatio) / canvas.width) : undefined,
+      });
+    };
+    let frame = 0;
+    const next = () => {
+      channel.port2.postMessage(0);
+      frame = requestAnimationFrame(next);
+    };
+    frame = requestAnimationFrame(next);
+    window.endPictures = () => {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      channel.port1.close();
+      return pictures;
+    };
+  });
+  await gesture();
+  await settle(page);
+  return page.evaluate(() => window.endPictures?.() ?? []);
+}
 
 export async function giveCss(page: Page, css: string): Promise<void> {
   await page.evaluate((rule) => document.getElementById("game")?.setAttribute("style", rule), css);
