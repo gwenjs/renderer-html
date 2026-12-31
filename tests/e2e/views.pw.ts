@@ -119,8 +119,8 @@ test("a frame makes no rectangle for a viewport", () =>
     await page.evaluate(() => window.viewsLab?.add(1000));
     const many = await frameBytes(page);
     process.stdout.write(`VIEWPORT_BYTES ${JSON.stringify({ two, many, each: (many - two) / 1000 })}\n`);
-    // Each viewport costs 31 bytes, as before. With a rectangle for each one: 167.
-    expect((many - two) / 1000).toBeLessThan(90);
+    // Each viewport costs 31 bytes, as before. With a rectangle for each one: 106 or more.
+    expect((many - two) / 1000).toBeLessThan(60);
   }));
 
 for (const density of [1, 1.25, 1.5, 2])
@@ -135,13 +135,14 @@ for (const density of [1, 1.25, 1.5, 2])
                 const given = await show(page, { kind, size, at, down, filmed });
                 const seen = JSON.stringify(await runsOf(page, down));
                 const wanted = JSON.stringify(given.map((sides, i) => ({ color: COLORS[i], sides })));
+                const which = `${size} at ${at}${down ? " down" : ""}${filmed ? " filmed" : ""}`;
                 const middles = kind === "world" ? await middlesOf(page, down) : [];
                 middles.forEach((middle, i) => {
                   const [from, to] = given[i] ?? [0, 0];
                   // The browser keeps a side to 1/64 of a CSS pixel.
-                  if (Math.abs(middle - (from + to) / 2) > 0.05) wrong.push(`${size} at ${at}: the middle is ${middle}, of ${from} to ${to}`);
+                  if (Math.abs(middle - (from + to) / 2) > 0.05) wrong.push(`${which}: the middle is ${middle}, of ${from} to ${to}`);
                 });
-                if (seen !== wanted) wrong.push(`${size} at ${at}${down ? " down" : ""}${filmed ? " filmed" : ""}: ${seen}, not ${wanted}`);
+                if (seen !== wanted) wrong.push(`${which}: ${seen}, not ${wanted}`);
               }
         expect(wrong).toEqual([]);
       }));
