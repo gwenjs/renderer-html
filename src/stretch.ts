@@ -25,6 +25,8 @@ function writesHeight(body: HTMLElement, css: CSSStyleDeclaration): boolean {
   body.style.contain = "size";
   const writes = body.clientHeight > Math.ceil(sum(css.paddingTop, css.paddingBottom));
   body.style.contain = contain;
+  // Laid out again now: an observer would see the size without the content, then tell an error of the page.
+  void body.clientHeight;
   return writes;
 }
 
