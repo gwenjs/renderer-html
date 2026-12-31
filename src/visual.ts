@@ -19,8 +19,9 @@ import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
 import { boxOf, paintImage, sidesOf } from "./picture.js";
-import { canTake, canvasOn, crowded, fileOf, fits, hold, PLAIN, rgbOf, want } from "./tint.js";
+import { canTake, canvasOn, fileOf, fits, hold, PLAIN, rgbOf } from "./tint.js";
 import type { Tint } from "./tint.js";
+import { crowded, Loop, NONE, want } from "./tint-crowd.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type {
@@ -313,7 +314,7 @@ const CALM = 10;
 /** The part of a picture in its colour, as a file. */
 function dyeOf(now: ImageLook, source: HTMLImageElement, color: HexColor, ask: boolean) {
   const box = (now.repeat && now.frame) || boxOf(now, source, 0);
-  return fits(box) ? fileOf(source, box, rgbOf(color), ask) : undefined;
+  return fits(box[2] * box[3]) ? fileOf(source, box, rgbOf(color), ask) : undefined;
 }
 
 /**
@@ -331,9 +332,9 @@ function fileOn(el: HTMLElement): Tint {
     by: "file",
     draw(now, source, color) {
       dye = dyeOf(now, source, color, false);
-      // Not with the file in this colour: held too, it would take the place of the ones that show.
-      const cuts = !dye && now.frame && !now.repeat;
-      cut = cuts ? fileOf(source, boxOf(now, source, 0), PLAIN, false) : undefined;
+      cut =
+        now.frame && !now.repeat ? fileOf(source, boxOf(now, source, 0), PLAIN, false) : undefined;
+      // Not both among the last ones: the cut waits here for another colour, and would take the place of a dye.
       const file = dye ?? cut;
       if (file) hold(file);
       late = () => !dye && dyeOf(now, source, color, false) !== undefined;
@@ -384,17 +385,20 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let url = "";
   let gone = false;
   /** For WebKit, at each frame: paint again when a zoom, a scale or a decoded file asks for another way. */
-  let check: ((frame: number) => void) | undefined;
+  let check: (() => void) | undefined;
   /** The part of the last frame, and for how many frames. */
   let part = "";
   let stay = 0;
   /** A part is one that stays after so many: more than the last one, that moved on. */
   let wait = CALM;
-  /** The last parts, and whether this one is back. */
-  const shown = new Set<string>();
-  let back = false;
-  /** The animations of the page want more files than it holds: the parts that move on stay in a canvas. */
-  let crowd = false;
+  const loop = new Loop();
+  /** For how many frames the part before stayed. */
+  let held = 0;
+  /** This part stays: the animation, if there was one, has stopped on it. */
+  let still = false;
+  /** The files that this animation wants. */
+  let wish = NONE;
+  let wishes = false;
   /** The colour, and the number of frames since it came. */
   let last: HexColor | undefined;
   let calm = 0;
@@ -419,14 +423,15 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     const enough = tint?.by === "file" ? 1.1 : 1;
     if (!now.repeat && (hard || grainOf(now, source, html) >= enough)) return "canvas";
     const box = boxOf(now, source, 0);
-    const moves = !now.repeat && now.frame && (part !== box.join() || stay < wait);
-    if (crowd && moves) return "canvas";
+    const moves = !now.repeat && now.frame && (part !== box.join() || !still);
+    // Its files would be made again at each turn.
+    if (moves && crowded()) return "canvas";
     const dye = dyeOf(now, source, color, ask && calm >= CALM);
     if (now.repeat || !now.frame) return "file";
     if (!dye && !fileOf(source, box, PLAIN, ask)) return "canvas";
     // A part that moves on soon stays as it came: it would go from soft to sharp each time. After that, for a colour
     // that stays, its own file comes at once: no filter for so few frames.
-    const soon = stay < wait || (!dye && calm >= CALM && fits(box));
+    const soon = stay < wait || (!dye && calm >= CALM && fits(box[2] * box[3]));
     return tint?.by === "canvas" && part === box.join() && soon ? "canvas" : "file";
   };
   const ask = (now: ImageLook): Load => {
@@ -460,34 +465,38 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     check =
       !webkit() || !source || !canTake(now, source, hard)
         ? undefined
-        : (frame) => {
+        : () => {
             const nudged = !!now.frame && !now.repeat && !hard && grainOf(now, source, html) < 1;
             if (nudged !== (el.style.scale !== "")) el.style.scale = nudged ? NUDGE : "";
             const before = part;
-            part = boxOf(now, source, 0).join();
-            if (part !== before) wait = CALM + (stay < 60 ? stay : 0);
-            stay = part === before ? stay + 1 : 0;
-            if (stay === 1) {
-              const again = shown.has(part);
-              if (shown.size === 64) shown.clear();
-              shown.add(part);
-              // The first time that a part is back, the animation is known: all its files are wanted.
-              if (again && nudged && color !== undefined && calm >= CALM)
-                for (const one of back ? [part] : shown) {
-                  const [, , w = 0, h = 0] = one.split(",").map(Number);
-                  const file = `${now.image.url} ${one} ${fits([0, 0, w, h]) ? color : ""}`;
-                  want(file, w * h, frame);
-                }
-              back = again;
+            const box = boxOf(now, source, 0);
+            part = box.join();
+            if (part !== before) {
+              wait = CALM + (stay < 60 ? stay : 0);
+              if (stay > 0) held = stay;
             }
-            crowd = crowded(frame);
+            stay = part === before ? stay + 1 : 0;
+            if (stay === 1) loop.next(`${now.image.url} ${part}`, box[2] * box[3], held);
+            still = stay >= wait && stay >= CALM + loop.longest;
+            const wanting = nudged && color !== undefined && calm >= CALM && !still;
+            if (wanting !== wishes || (wanting && stay === 1)) {
+              const rgb = color === undefined ? "" : rgbOf(color).join();
+              const nameOf = (one: string, pixels: number): string =>
+                `${one} ${fits(pixels) ? rgb : ""}`;
+              wish = want(wanting ? loop.files(nameOf) : NONE, wish);
+              wishes = wanting;
+            }
             if (color === undefined) return;
             calm += 1;
             // A file for a part that stays or comes back: not for each one of a picture that scrolls.
-            const ask = stay >= wait || (stay > 0 && back);
+            const ask = stay >= wait || (stay > 0 && loop.back);
             if (wayOf(el, now, source, html, color, ask) !== tint?.by || tint.late?.())
               set({ tint: now.tint });
           };
+    if (!check) {
+      wish = want(NONE, wish);
+      wishes = false;
+    }
     if (color === undefined) {
       if (tint) turn(html);
     } else if (source) {
@@ -507,11 +516,11 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       tint.draw(now, source, color);
     }
   });
-  if (webkit())
-    onCleanup(hooksOf(engine).hook("renderer-html:frame", ({ frameCount }) => check?.(frameCount)));
+  if (webkit()) onCleanup(hooksOf(engine).hook("renderer-html:frame", () => check?.()));
   onCleanup(() => {
     gone = true;
     check = undefined;
+    want(NONE, wish);
     tint?.leave?.();
   });
   return {

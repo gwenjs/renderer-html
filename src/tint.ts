@@ -5,6 +5,7 @@ import type { Carry } from "./html-handle.js";
 import { boxOf, paintImage, snap } from "./picture.js";
 import { canPaint, tintCanvasIn } from "./tint-canvas.js";
 import type { Box, Rgb } from "./tint-canvas.js";
+import { MOST } from "./tint-crowd.js";
 
 /** `#rgb` or `#rrggbb`, each colour from 0 to 1. */
 export function rgbOf(color: HexColor): Rgb {
@@ -28,14 +29,15 @@ export interface Tint {
 }
 
 /** Parts of a file in one colour, each as a file. The pictures that show one hold it. */
-const files = new WeakMap<HTMLImageElement, Map<string, WeakRef<HTMLImageElement> | "asked">>();
+type State = HTMLImageElement | WeakRef<HTMLImageElement> | "asked";
+const files = new WeakMap<HTMLImageElement, Map<string, State>>();
+const read = (state: State | undefined): HTMLImageElement | undefined =>
+  state === "asked" ? undefined : state instanceof WeakRef ? state.deref() : state;
 
 /** Frees the address of a file that nothing holds any more. */
 const ended = new FinalizationRegistry<string>((url) => URL.revokeObjectURL(url));
 
-/** The pixels of the files that are held: 4 million, 16 MB. */
-const MOST = 4e6;
-/** The last ones, held for an animation that comes back to them. */
+/** The last ones, held for an animation that comes back to them: `MOST` pixels. */
 const recent = new Set<HTMLImageElement>();
 let held = 0;
 export function hold(file: HTMLImageElement): void {
@@ -48,42 +50,15 @@ export function hold(file: HTMLImageElement): void {
   }
 }
 
-/** The new ones, each for two frames: its picture then shows it. A slow frame can free more than the last ones before. */
-const fresh = new Set<HTMLImageElement>();
-
-/** The files that animations come back to: their pixels, and the last frame that asked for each one. */
-const wanted = new Map<string, readonly [pixels: number, frame: number]>();
-let sum = 0;
-let crowd = false;
-export function want(file: string, pixels: number, frame: number): void {
-  if (!wanted.delete(file)) sum += pixels;
-  wanted.set(file, [pixels, frame]);
-}
-
-/**
- * Whether the animations of the last 240 frames want more files than the ones that are held: each file would be
- * made again at each turn. It ends at three quarters, or a crowd at the limit would change its way all the time.
- */
-export function crowded(frame: number): boolean {
-  for (const [file, [pixels, at]] of wanted) {
-    // Before too: another engine counts from 0.
-    if (Math.abs(frame - at) <= 240) break;
-    wanted.delete(file);
-    sum -= pixels;
-  }
-  crowd = sum > (crowd ? 0.75 * MOST : MOST);
-  return crowd;
-}
-
 /** The part in this colour, as a file that CSS paints at once: not yet decoded, a frame would be empty. */
 export function fileOf(source: HTMLImageElement, box: Box, rgb: Rgb, ask: boolean) {
-  const known = files.get(source) ?? new Map<string, WeakRef<HTMLImageElement> | "asked">();
+  const known = files.get(source) ?? new Map<string, State>();
   files.set(source, known);
   const key = [...box, ...rgb].join();
   const state = known.get(key);
-  const file = state === "asked" ? undefined : state?.deref();
+  const file = read(state);
   if (file || !ask || state === "asked") return file;
-  for (const [old, one] of known) if (one !== "asked" && !one.deref()) known.delete(old);
+  for (const [old, one] of known) if (one !== "asked" && !read(one)) known.delete(old);
   known.set(key, "asked");
   const make = async (): Promise<void> => {
     const canvas = tintCanvasIn(document.createElement("div"));
@@ -97,9 +72,16 @@ export function fileOf(source: HTMLImageElement, box: Box, rgb: Rgb, ask: boolea
     ended.register(made, made.src);
     await made.decode();
     hold(made);
-    fresh.add(made);
-    requestAnimationFrame(() => requestAnimationFrame(() => fresh.delete(made)));
-    known.set(key, new WeakRef(made));
+    // Held here until its pictures had a frame to show it: when many are made at once, the last 16 MB are not all.
+    // Ten frames of the screen: a game can have fewer of them than it.
+    known.set(key, made);
+    let left = 10;
+    const leave = (): void => {
+      left -= 1;
+      if (left > 0) requestAnimationFrame(leave);
+      else known.set(key, new WeakRef(made));
+    };
+    leave();
   };
   make().catch(() => undefined);
   return undefined;
@@ -137,4 +119,4 @@ export function canvasOn(el: HTMLElement, hard: boolean): Tint {
 }
 
 /** A large part gets no file for its colour. */
-export const fits = ([, , w, h]: Box): boolean => w * h <= 256 * 256;
+export const fits = (pixels: number): boolean => pixels <= 256 * 256;
