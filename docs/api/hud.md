@@ -28,7 +28,7 @@ Call it in the factory of an actor, a system or a scene: `useHudText(name, corne
 - The text goes away with its owner. While its scene sleeps or its actor waits in its pool, it is hidden and takes no place. Under a modal scene it stays shown.
 - A click on a text goes to the game under it.
 
-The [HUD suite](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/kit/plugin-conformance.md#hud-suite-hud) of GWEN checks the corners, the stack, the empty texts and `set` on screenshots: in Chromium, at density 1 and 2.
+The [HUD suite](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/kit/plugin-conformance.md#hud-suite-hud) of GWEN checks the place and the life of the texts on screenshots: in Chromium, at density 1 and 2.
 
 ## Style
 
