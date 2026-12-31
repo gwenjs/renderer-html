@@ -40,6 +40,24 @@ test.describe("over the limit", () => {
       expect(await stops(game, { turn: RUN }, [0.9, 1.1])).toEqual([true, false]);
     });
 
+  for (const rate of [30, 120])
+    test(`a picture that stops after an animation that it plays once is sharp 4 seconds later at ${rate} frames a second`, async ({ page }) => {
+      const game = await stage(page, { rate });
+      await game.play({ turn: parts(4, 25, rate * 0.9), seconds: 3.6, apart: 0 });
+      // The three others are a crowd: 63 files.
+      expect(await stops(game, { turn: parts(21) }, [3, 3.2])).toEqual([true, false]);
+    });
+
+  test("poses of 1.2 to 3 seconds in no order do not go from soft to sharp", async ({ page }) => {
+    const { play } = await stage(page);
+    // Longer than all the poses that follow: it is not forgotten, and the crowd is there to the end.
+    await play({ turn: parts(24), seconds: 2.4 });
+    const poses = [[0, 1.2], [3, 2.6], [1, 3], [4, 1.4], [0, 2.2], [2, 1.2], [5, 2.8], [1, 1.3], [3, 3], [2, 1.5]] as const;
+    const turn = poses.flatMap(([part, seconds]) => parts(1, 25 + part, seconds * 30));
+    await play({ turn, seconds: 0.1 });
+    expect(await play({ turn, seconds: 20 })).toMatchObject({ changes: 0, soft: 4 });
+  });
+
   test("a picture that stops is sharp after twice the longest pose of its animation", async ({ page }) => {
     const game = await stage(page);
     expect(await stops(game, { turn: await posed(game, 1.4) }, [2.7, 3.1])).toEqual([true, false]);
@@ -55,7 +73,7 @@ test.describe("over the limit", () => {
       const act = await next(page);
       const game = await stage(page);
       await posed(game, 3);
-      await game.play({ ...act, seconds: 1.4 });
+      await game.play({ ...act, seconds: 2.4 });
       expect(await stops(game, act, [0.9, 1.1])).toEqual([true, false]);
     });
   forgets("the animation", async () => ({ turn: parts(16, 20) }));
@@ -63,10 +81,10 @@ test.describe("over the limit", () => {
 
   test("a pause does not count for a picture that stops, but it does in a scene over it", async ({ page }) => {
     const game = await stage(page);
-    await game.play({ turn: RUN, seconds: 1.6 });
+    await game.play({ turn: RUN, seconds: 2.4 });
     await stops(game, { turn: RUN }, [0.5]);
     await page.evaluate(() => void globalThis.__images?.cover());
-    const over = await game.play({ turn: RUN, seconds: 1.6, still: 1, over: true });
+    const over = await game.play({ turn: RUN, seconds: 2.4, still: 1, over: true });
     expect([over.first, over.over]).toEqual([true, true]);
     // It has stopped too.
     const both = await game.play({ turn: RUN, seconds: 1.1, still: 1 });
@@ -84,6 +102,14 @@ test.describe("over the limit", () => {
     expect((await play({ turn: SLOW, seconds: 1.8 })).soft).toBe(4);
     // 4 seconds with no crowd, and the time that its last turn takes to be forgotten.
     expect((await play({ turn: SLOW, seconds: 1.2 })).soft).toBe(0);
+  });
+
+  test("a picture that is set after its actor has ended takes nothing from the count of the others", async ({ page }) => {
+    const { play, leave } = await stage(page, { twins: true });
+    expect((await play({ turn: RUN, seconds: 2.4 })).soft).toBe(8);
+    await leave();
+    // The four others want 64 files. Were they counted out, the crowd would end after 4 seconds.
+    expect((await play({ turn: RUN, seconds: 5 })).soft).toBe(4);
   });
 
   test("a rare attack in a long walk changes no picture and makes no file, once it came back", async ({ page }) => {
