@@ -406,10 +406,11 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   /** A part is one that stays after so many: more than the last one, that moved on. */
   let wait = CALM;
   const loop = new Loop();
+  useEntityId("useImage"); // out of an actor, it throws before it adds the layer
   const { clock, crowd } = shelfOf(engine);
   const scope = getCurrentScope();
-  /** When this part came. */
-  let since = 0;
+  /** When this part came, on both clocks: a pool can give the actor to a scene that has the other one. */
+  let since = { ...clock };
   /** This part stays: the animation, if there was one, has stopped on it. */
   let still = false;
   /** The files that this animation wants. */
@@ -487,19 +488,16 @@ export const useImage: VisualEntry["useImage"] = (look) => {
             const before = part;
             const box = boxOf(now, source, 0);
             part = box.join();
-            const time = scope?.realTime ? clock.real : clock.game;
+            const rest = scope?.realTime ? clock.real - since.real : clock.game - since.game;
             if (part !== before) {
               wait = CALM + (stay < 60 ? stay : 0);
-              if (stay > 0) loop.left(time - since);
-              since = time;
+              if (stay > 0) loop.left(rest);
+              since = { ...clock };
             }
             stay = part === before ? stay + 1 : 0;
             const other = stay === 1 && loop.next(`${numberOf(source)} ${part}`, box[2] * box[3]);
-            // A pose of an animation stays too: it would go from soft to sharp at each turn. So twice the longest one,
-            // from 1 to 4 seconds.
-            const rest = time - since;
-            still =
-              loop.turn > 0 ? rest >= 4 || (rest >= 1 && rest >= 2 * loop.longest()) : stay >= wait;
+            // A pose of an animation stays too: it would go from soft to sharp at each turn.
+            still = loop.moved ? stay > 0 && rest >= 1 && rest >= loop.stop() : stay >= wait;
             const wanting = nudged && color !== undefined && calm >= CALM && !still;
             if (wanting !== wishes || (wanting && other)) {
               const rgb = color === undefined ? "" : rgbOf(color).join();
