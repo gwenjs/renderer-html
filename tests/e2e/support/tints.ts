@@ -1,6 +1,6 @@
 /** The pictures of the tint tests, in Chromium and in WebKit: how they are drawn, and how far two of them are. */
 import { expect } from "@playwright/test";
-import type { Page } from "@playwright/test";
+import type { Browser, Page } from "@playwright/test";
 import type { HexColor, ImageLook } from "../../../src/visual.js";
 import { apart, shot } from "./pixels.js";
 
@@ -159,16 +159,17 @@ export const counted = (page: Page) =>
   });
 
 /**
- * Follows the files that the page makes from now on. `ready` waits, 600 frames at most, until all are decoded and 15
- * frames have passed with no other: more than the 10 before a picture asks for one, or for which a new one is held.
+ * Follows the files that the page makes from now on. `ready` waits, 600 frames at most, until all are decoded and 30
+ * frames have passed with no other: more than the 10 before a picture asks for one, or for which a new one is held, and
+ * for a game that draws one frame of the screen in two.
  */
 export const filesOf = (page: Page) =>
   page.evaluateHandle(() => {
     const { toBlob } = HTMLCanvasElement.prototype;
     const { decode } = HTMLImageElement.prototype;
-    let [asked, waiting] = [0, 0];
+    let waiting = 0;
     HTMLCanvasElement.prototype.toBlob = function (call, ...given) {
-      [asked, waiting] = [asked + 1, waiting + 1];
+      waiting += 1;
       toBlob.call(this, (blob) => {
         call(blob);
         waiting -= 1;
@@ -180,9 +181,9 @@ export const filesOf = (page: Page) =>
     };
     return {
       ready: async () => {
-        for (let [left, quiet] = [600, 0]; left > 0 && quiet < 15; left -= 1) {
+        for (let [left, quiet] = [600, 0]; left > 0 && quiet < 30; left -= 1) {
           await new Promise(requestAnimationFrame);
-          quiet = asked > 0 && waiting === 0 ? quiet + 1 : 0;
+          quiet = waiting === 0 ? quiet + 1 : 0;
         }
       },
     };
@@ -205,4 +206,15 @@ export const start = async (page: Page, baseURL?: string) => {
   await open(page, baseURL);
   // On black, a pixel of the side is multiplied like the others.
   await page.evaluate(() => void (document.body.style.background = "#000"));
+};
+/**
+ * For `beforeAll`: the first page of a worker, and its first tinted pictures, take some seconds on a slow machine. They
+ * are not the time of the first test.
+ */
+export const warm = async (browser: Browser, baseURL?: string) => {
+  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: VIEWPORT });
+  await start(page, baseURL);
+  await spawn(page, { image: await white(page), frame: [0, 0, 256, 256], w: 40, tint: ORANGE });
+  await settle(page, 30);
+  await page.close();
 };

@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { AssetRef, HexColor } from "../../src/visual.js";
-import { clock, counted, filesOf, OVER, settle, start, VIEWPORT, white } from "./support/tints.js";
+import { clock, counted, filesOf, OVER, settle, start, VIEWPORT, warm, white } from "./support/tints.js";
 
 const TINTS = ["#ff8800", "#00ff88", "#8800ff", "#88ff00", "#0088ff"] as const;
 /** `count` parts from `first`, each for `held` frames. Each part and colour is a file of 0.26 MB: 61 are 16 MB. */
@@ -57,9 +57,9 @@ const play = (page: Page, { image, tints, turn, frames, apart = 7, sharp = false
 
 test.describe("a crowd of small tinted pictures", () => {
   test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
+  test.beforeAll(({ browser, baseURL }) => warm(browser, baseURL));
   test.beforeEach(({ page, baseURL }) => start(page, baseURL));
 
-  // The first test of a worker waits for its browser too, some 7 s on the CI: the short ones come first.
   test("two colours written in six ways are two colours", async ({ page }) => {
     const image = await white(page);
     const tints = ["#ffaa00", "#00aaff", "#FFAA00", "#00AAFF", "#fa0", "#0af"] as const;
@@ -176,14 +176,18 @@ test.describe("a crowd of small tinted pictures", () => {
       // Two actors in each colour, with the same animation: the same 80 files.
       const ends = names.map((name, i) => globalThis.__images?.spawn(name, { image: file, w: 40, tint: tints[i >> 1], ...frameOf(0) }, [i * 44 - 200, 0]));
       let frame = 0;
+      /** The fewest canvases in a frame: with a wrong count, they come and go. */
       const play = async (frames: number, moving: readonly string[]) => {
+        let fewest = names.length;
         for (const last = frame + frames; frame < last; frame += 1) {
           for (const name of moving) globalThis.__images?.set(name, frameOf(Math.floor(frame / 2)));
           await new Promise(requestAnimationFrame);
+          fewest = Math.min(fewest, document.querySelectorAll("[data-gwen-slot] canvas").length);
         }
-        return document.querySelectorAll("[data-gwen-slot] canvas").length;
+        return fewest;
       };
-      const before = await play(96, names);
+      await play(80, names);
+      const before = await play(16, names);
       for (const [i, end] of ends.entries()) if (i % 2) end?.();
       // A GIF has no canvas and no file.
       for (const name of names.filter((_, i) => i % 2)) globalThis.__images?.set(name, { image: { kind: "image", key: "late", url: "/late.gif" } });

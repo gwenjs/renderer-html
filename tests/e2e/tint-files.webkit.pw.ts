@@ -1,9 +1,10 @@
 /** In WebKit, the pictures drawn with fewer pixels than their file has: the change of way, and the files of a tint (#91). */
 import { expect, test } from "@playwright/test";
-import { BIG, change, clock, colours, counted, filtered, known, ORANGE, OVER, settle, SOLID, spawn, start, VIEWPORT, white } from "./support/tints.js";
+import { BIG, change, clock, colours, counted, filesOf, filtered, known, ORANGE, OVER, settle, SOLID, spawn, start, VIEWPORT, warm, white } from "./support/tints.js";
 
 test.describe("on a dense screen", () => {
   test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
+  test.beforeAll(({ browser, baseURL }) => warm(browser, baseURL));
   test.beforeEach(({ page, baseURL }) => start(page, baseURL));
 
   test("no picture is empty or has the old colour when a zoom makes it smaller than its file, then larger", async ({ page }) => {
@@ -34,6 +35,7 @@ test.describe("on a dense screen", () => {
     await spawn(page, look);
     await settle(page);
     const none = await part();
+    const files = await filesOf(page);
     await page.evaluate(async (url) => {
       const other = Object.assign(new Image(), { src: url });
       other.style.cssText = "position:fixed;left:0;top:0";
@@ -52,7 +54,7 @@ test.describe("on a dense screen", () => {
     }, SOLID.image.url);
     for (const tint of [undefined, ORANGE] as const) {
       await change(page, { tint });
-      await settle(page, 6);
+      await files.evaluate(({ ready }) => ready());
       // 5, as for each picture smaller than its file.
       await colours(page, await part(), none, tint ?? "#ffffff", 5);
     }
@@ -127,6 +129,7 @@ test.describe("on a dense screen", () => {
     test(`100 actors with one colour that stays: one file at most, and nothing to filter when they move${name}`, async ({ page }) => {
       await known(page, look, ORANGE, files > 0);
       const count = await counted(page);
+      const made = await filesOf(page);
       const first = await page.evaluate(async (one) => {
         for (let i = 0; i < 100; i += 1)
           globalThis.__images?.spawn(`a${i}`, { ...one, tint: (["#fa0", "#ffaa00", "#FFAA00"] as const)[i % 3] }, [(i % 12) * 40 - 220, Math.floor(i / 12) * 40 - 160], 1, i);
@@ -134,7 +137,7 @@ test.describe("on a dense screen", () => {
         return document.querySelectorAll('[data-gwen-slot] > div[style*="filter("]').length;
       }, look);
       expect(first).toBe(files * 100);
-      await settle(page, 30);
+      await made.evaluate(({ ready }) => ready());
       expect(await filtered(page)).toBe(0);
       // A size, a side or a pose leaves the colour, and its file.
       await page.evaluate((w) => globalThis.__images?.set("a1", { w, flipX: true }), (look.w ?? 30) - 1);
@@ -261,18 +264,18 @@ test.describe("on a dense screen", () => {
     const image = await white(page);
     await page.evaluate((file) => globalThis.__images?.preload(file), image);
     const count = await counted(page);
+    const files = await filesOf(page);
     // 24 parts of 1 MB each.
     await page.evaluate(([file, tint]) => {
       for (let at = 0; at < 24; at += 1)
         globalThis.__images?.spawn(`a${at}`, { image: file, frame: [at, 0, 512, 512], w: 40, tint }, [(at % 8) * 60 - 210, 0]);
     }, [image, ORANGE] as const);
-    // All are made in one frame, the 11th: it takes 0.1 s, or 5 s on a slow machine. So frames are counted, not seconds.
     // Less the ones that are freed: 24 are left, whatever the browser has collected.
-    const kept = async (frames: number) => {
-      await settle(page, frames);
+    const kept = async () => {
+      await files.evaluate(({ ready }) => ready());
       return count.evaluate(({ made, freed }) => made - freed);
     };
-    expect(await kept(30)).toBe(24);
+    expect(await kept()).toBe(24);
     expect(await page.locator("[data-gwen-slot] canvas").count()).toBe(0);
     await page.evaluate(() => {
       for (let at = 0; at < 24; at += 1) globalThis.__images?.set(`a${at}`, { frame: [0, 0, 512, 512] });
@@ -282,7 +285,7 @@ test.describe("on a dense screen", () => {
       await settle(page, 3);
       await page.requestGC();
     }
-    const left = await kept(3);
+    const left = await kept();
     expect(left).toBeLessThanOrEqual(19);
     expect(left).toBeGreaterThanOrEqual(15);
   });
