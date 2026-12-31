@@ -209,8 +209,8 @@ export const decodings = async (page: Page) => {
   };
 };
 /**
- * From now on, the clock of the page only goes on by what the test passes: a crowd that is over counts for 4 seconds
- * more, and a slow machine cannot end them in the middle of a measure.
+ * From now on, the clock of the page only goes on by what the test passes. A crowd does not read it: it counts the
+ * seconds of the game. `tint-time.webkit.pw.ts` has the tests that end one.
  */
 export const clock = (page: Page) =>
   page.evaluateHandle(() => {

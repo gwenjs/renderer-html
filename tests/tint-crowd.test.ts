@@ -72,29 +72,44 @@ describe("the loop of an animation", () => {
     expect([run(64), run(65)]).toEqual([64, 0]);
   });
 
-  /** Each part with the seconds for which it stays. */
-  const longest = (loop: Loop, shown: readonly (readonly [part: string, seconds: number])[]): number => {
+  /** Each part with the seconds for which it stays. Gives the seconds after which the animation has stopped. */
+  const stop = (loop: Loop, shown: readonly (readonly [part: string, seconds: number])[]): number => {
     for (const [part, seconds] of shown) {
       loop.next(part, 100);
       loop.left(seconds);
     }
-    return loop.longest();
+    return loop.stop();
   };
+  const [a, b, c] = [["a", 0.1], ["b", 1.5], ["c", 0.1]] as const;
+  const [x, y] = [["x", 0.1], ["y", 0.1]] as const;
 
-  it("has the longest pose of its turns, whatever the last one was", () => {
+  it("has stopped after twice the longest pose of its turns, whatever the last one was", () => {
     const loop = new Loop();
-    const turn = [["a", 0.1], ["b", 2], ["c", 0.1]] as const;
-    const short = [["a", 0.1], ["b", 0.1], ["c", 0.1]] as const;
-    expect(longest(loop, [...turn, ...turn, ...turn])).toBe(2);
-    expect(longest(loop, [...short, ...short])).toBe(2);
+    expect(stop(loop, [a, b, c, a, b, c, a, b, c])).toBe(3);
+    expect(stop(loop, [a, ["b", 0.1], c, a])).toBe(3);
+  });
+
+  it("has stopped after 1 second at least, and 4 at most", () => {
+    expect(stop(new Loop(), [x, y, x, y, x])).toBe(1);
+    expect(stop(new Loop(), [x, ["y", 3], x, ["y", 3], x])).toBe(4);
+  });
+
+  it("has stopped after 4 seconds until a whole turn has no new part", () => {
+    const loop = new Loop();
+    expect([x, y, x, y, x].map((part) => stop(loop, [part]))).toEqual([4, 4, 4, 4, 1]);
+    expect([stop(loop, [["z", 0.1]]), stop(loop, [x])]).toEqual([4, 4]);
   });
 
   it("forgets the longest pose with the animation, and does not have it again when it comes back", () => {
     const loop = new Loop();
-    const [a, b] = [["a", 2], ["b", 0.1]] as const;
-    longest(loop, [a, b, a, b, a, b]);
-    expect(longest(loop, [["x", 0.1], ["y", 0.1], ["x", 0.1], ["y", 0.1]])).toBe(0.1);
-    expect(longest(loop, [["a", 0.1], b])).toBe(0.1);
+    stop(loop, [a, b, a, b, a, b]);
+    expect(stop(loop, [x, y, x, y, x, y, x, y])).toBe(1);
+    expect(stop(loop, [a, ["b", 0.1], a, ["b", 0.1], a, ["b", 0.1], a, ["b", 0.1]])).toBe(1);
+  });
+
+  it("has moved once it showed two parts", () => {
+    const loop = new Loop();
+    expect([loop.moved, (loop.next("a", 100), loop.moved), (loop.next("b", 100), loop.moved)]).toEqual([false, false, true]);
   });
 });
 

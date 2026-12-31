@@ -77,21 +77,22 @@ export interface Act {
 }
 
 /**
- * Four actors, each in its colour, the fewest for a crowd. `play` gives the changes of way, the files made, and at the end the
- * actors that are soft, in a canvas: how many, and whether the first one and `over` are.
+ * Four actors, each in its colour, the fewest for a crowd. `play` gives the changes of way, the files made, and at the
+ * end the actors that are soft, in a canvas: how many, and whether the first one and `over` are. `twins`: four more,
+ * with the same parts and colours. `leave` ends them, then still sets them, as a game can.
  */
-export async function stage(page: Page, { rate = 30 }: { rate?: number } = {}) {
+export async function stage(page: Page, { rate = 30, twins = false }: { rate?: number; twins?: boolean } = {}) {
   await page.setViewportSize(VIEWPORT);
   const image = await white(page);
-  const game = await page.evaluateHandle(([file, tints, { frame, made }, fps]) => {
-    const all = tints.map((_, i) => `a${i}`);
-    for (const [i, name] of all.entries())
-      globalThis.__images?.spawn(name, { image: file, frame: [0, 0, 256, 256], w: 40, tint: tints[i] }, [i * 44 - 200, 0]);
+  const game = await page.evaluateHandle(([file, tints, { frame, made }, fps, two]) => {
+    const all = (two ? [...tints, ...tints] : tints).map((_, i) => `a${i}`);
+    const ends = all.map((name, i) =>
+      globalThis.__images?.spawn(name, { image: file, frame: [0, 0, 256, 256], w: 40, tint: tints[i % 4] }, [i * 44 - 200, 0]));
     const slots = () => [...document.querySelectorAll("[data-gwen-slot]")];
     const soft = (slot: Element | undefined) => !!slot?.querySelector("canvas");
     let at = 0;
-    return async ({ turn, seconds, apart = 7, still = 0, image: other = file, over = false }: Act) => {
-      const lookOf = (i: number) => ({ image: other, frame: [(turn[(at + i * apart) % turn.length] ?? 0) * 20, 0, 256, 256] }) as const;
+    const play = async ({ turn, seconds, apart = 7, still = 0, image: other = file, over = false }: Act) => {
+      const lookOf = (i: number) => ({ image: other, frame: [(turn[(at + (i % 4) * apart) % turn.length] ?? 0) * 20, 0, 256, 256] }) as const;
       let changes = 0;
       const watch = new MutationObserver((seen) => void (changes += seen.filter(({ addedNodes }) => addedNodes.length > 0).length));
       for (const slot of slots()) if (slot.firstElementChild) watch.observe(slot.firstElementChild, { childList: true });
@@ -104,6 +105,14 @@ export async function stage(page: Page, { rate = 30 }: { rate?: number } = {}) {
       watch.disconnect();
       return { changes, files: made() - before, soft: slots().filter(soft).length, first: soft(slots()[0]), over: soft(slots()[all.length]) };
     };
-  }, [image, TINTS, await pace(page, rate), rate] as const);
-  return { play: (act: Act) => game.evaluate((run, one) => run(one), act) };
+    const leave = () => {
+      for (const end of ends.splice(4)) end?.();
+      for (const name of all.splice(4)) globalThis.__images?.set(name, { image: { kind: "image", key: "late", url: "/late.gif" } });
+    };
+    return { play, leave };
+  }, [image, TINTS, await pace(page, rate), rate, twins] as const);
+  return {
+    play: (act: Act) => game.evaluate(({ play }, one) => play(one), act),
+    leave: () => game.evaluate(({ leave }) => leave()),
+  };
 }
