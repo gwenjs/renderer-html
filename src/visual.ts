@@ -11,15 +11,16 @@ import { onCleanup, useEngine } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import { checkHexColor, pictureOf, RendererErrorCodes } from "@gwenjs/renderer-core";
 import type { Picture } from "@gwenjs/renderer-core";
-import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
+import type { BoxLook, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
 import { addEntryLayer, followOwner } from "./entry-layer.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
-import { canPaint, tintCanvasIn } from "./tint-canvas.js";
-import type { Box, Rgb } from "./tint-canvas.js";
+import { paintImage } from "./picture.js";
+import { canvasFor, canvasOn, rgbOf } from "./tint.js";
+import type { Tint } from "./tint.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type {
@@ -226,79 +227,7 @@ function loadOf(engine: Engine, image: ImageLook["image"]): Load {
   return load;
 }
 
-/** Parts of a file, by `frame`, each as a file: CSS repeats a whole picture only. */
-const cuts = new WeakMap<HTMLImageElement, Map<string, string>>();
-
-function cutOf(source: HTMLImageElement, frame: NonNullable<ImageLook["frame"]>): string {
-  const known = cuts.get(source) ?? new Map<string, string>();
-  cuts.set(source, known);
-  const cut = known.get(frame.join());
-  if (cut !== undefined) return cut;
-  const canvas = document.createElement("canvas");
-  const [x, y, w, h] = frame;
-  canvas.width = w;
-  canvas.height = h;
-  canvas.getContext("2d")?.drawImage(source, x, y, w, h, 0, 0, w, h);
-  const url = canvas.toDataURL();
-  known.set(frame.join(), url);
-  return url;
-}
-
-/** The element is laid out in pixels of the file. Returns the transform that gives it its size in the world. */
-function paintImage({ style }: HTMLElement, now: ImageLook, source: HTMLImageElement): string {
-  const { frame, repeat } = now;
-  const { naturalWidth, naturalHeight } = source;
-  const [x, y, fw, fh] = frame ?? [0, 0, naturalWidth, naturalHeight];
-  // A side never given: that of one copy, else the ratio of the part, else its size.
-  const w = now.w ?? repeat?.[0] ?? (now.h === undefined ? fw : (now.h * fw) / fh);
-  const h = now.h ?? repeat?.[1] ?? (now.w === undefined ? fh : (now.w * fh) / fw);
-  const [copyW, copyH] = repeat ?? [w, h];
-  if (repeat && !(copyW > 0 && copyH > 0)) {
-    style.backgroundImage = "none";
-    return "";
-  }
-  const across = repeat ? (w / copyW) * fw : fw;
-  const down = repeat ? (h / copyH) * fh : fh;
-  const [ax, ay] = now.anchor ?? [0.5, 0.5];
-  const left = (now.flipX ? 1 - ax : -ax) * across;
-  const top = (now.flipY ? 1 - ay : -ay) * down;
-  // The browser rounds a side to whole pixels: it gets the next one, and `clip-path` cuts the rest.
-  const [wide, high] = [Math.ceil(across), Math.ceil(down)];
-  style.width = `${wide}px`;
-  style.height = `${high}px`;
-  style.clipPath =
-    wide === across && high === down ? "" : `inset(0 ${wide - across}px ${high - down}px 0)`;
-  const cut = frame && repeat ? cutOf(source, frame) : undefined;
-  style.backgroundImage = `url(${JSON.stringify(cut ?? now.image.url)})`;
-  style.backgroundPosition = cut ? "0 0" : `${-x}px ${-y}px`;
-  style.backgroundSize = cut ? `${fw}px ${fh}px` : `${naturalWidth}px ${naturalHeight}px`;
-  style.backgroundRepeat = repeat ? "repeat" : "no-repeat";
-  return (
-    `scale(${copyW / fw}, ${copyH / fh}) translate(${left}px, ${top}px) ` +
-    `scale(${now.flipX ? -1 : 1}, ${now.flipY ? -1 : 1})`
-  );
-}
-
 let tints = 0;
-
-/** `#rgb` or `#rrggbb`, each colour from 0 to 1. */
-function rgbOf(color: HexColor): Rgb {
-  const digits = color.length === 4 ? color.replace(/\w/g, "$&$&") : color;
-  const part = (at: number): number => Number.parseInt(digits.slice(at, at + 2), 16) / 255;
-  return [part(1), part(3), part(5)];
-}
-
-/** The tint of one picture, by a filter or in a canvas. */
-interface Tint {
-  readonly by: "filter" | "canvas";
-  /** `false`: this way cannot draw it. */
-  draw(now: ImageLook, source: HTMLImageElement, color: HexColor): boolean;
-  readonly carry?: Carry;
-  /** The actor ends: the picture stays until its slot goes. */
-  leave?(): void;
-  /** Takes off what the tint added to the page. */
-  drop(): void;
-}
 
 /**
  * Multiply the colours of a picture by a filter: no second picture to wait for, as a mask has.
@@ -350,54 +279,6 @@ function filterOn(el: HTMLElement): Tint {
         place();
       } // else it only moves
       return pose !== "";
-    },
-  };
-}
-
-/** WebKit puts a background on a whole pixel of the screen, before the size of the picture. A half goes away from 0. */
-const snap = (at: number): number =>
-  (Math.sign(at) * Math.round(Math.abs(at) * devicePixelRatio)) / devicePixelRatio;
-
-/** The whole pixels of the file that a picture shows. With hard pixels, the ones around decide of its sides. */
-function boxOf({ frame }: ImageLook, source: HTMLImageElement, hard: boolean): Box {
-  const { naturalWidth, naturalHeight } = source;
-  const [x, y, w, h] = frame ?? [0, 0, naturalWidth, naturalHeight];
-  const around = hard ? 1 : 0;
-  const side = (from: number, size: number, most: number): [from: number, size: number] => {
-    const start = Math.max(0, Math.floor(snap(from)) - around);
-    return [start, Math.min(most, Math.ceil(snap(from) + size) + around) - start];
-  };
-  const [[left, wide], [top, high]] = [side(x, w, naturalWidth), side(y, h, naturalHeight)];
-  return [left, top, wide, high];
-}
-
-/** A canvas stops a file that moves, and enlarges the pixels of a drawing: these two keep a filter. */
-const canvasFor = (now: ImageLook, source: HTMLImageElement, hard: boolean): boolean =>
-  !now.repeat &&
-  !/^data:image\/(gif|svg)|\.(gif|svg)([?#]|$)/i.test(now.image.url) &&
-  canPaint(source, boxOf(now, source, hard));
-
-/** For WebKit: a canvas in the element, whose size and place are those of a picture with no tint. */
-function canvasOn(el: HTMLElement, hard: boolean): Tint {
-  const canvas = tintCanvasIn(el);
-  return {
-    by: "canvas",
-    draw(now, source, color) {
-      el.style.transform = paintImage(el, now, source);
-      el.style.backgroundImage = "none";
-      const box = boxOf(now, source, hard);
-      const { frame: [x, y, w, h] = [0, 0, box[2], box[3]] } = now;
-      const [left, top] = [box[0] - snap(x), box[1] - snap(y)];
-      canvas.style.transform = `translate(${left}px, ${top}px)`;
-      const more =
-        left < 0 || top < 0 || left + box[2] > Math.ceil(w) || top + box[3] > Math.ceil(h);
-      el.style.overflow = more ? "hidden" : "";
-      return canvas.paint(source, box, rgbOf(color));
-    },
-    leave: canvas.leave,
-    drop() {
-      canvas.drop();
-      el.style.overflow = "";
     },
   };
 }
