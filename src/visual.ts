@@ -10,12 +10,17 @@ import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import { GwenError } from "@gwenjs/schema";
-import { checkHexColor, pictureOf, RendererErrorCodes } from "@gwenjs/renderer-core";
+import {
+  checkHexColor,
+  pictureOf,
+  RendererErrorCodes,
+  useOwnerVisibility,
+} from "@gwenjs/renderer-core";
 import type { Picture } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
-import { addEntryLayer, followOwner } from "./entry-layer.js";
+import { addEntryLayer } from "./entry-layer.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
@@ -177,14 +182,12 @@ function useLook<L extends VisualStyle>(
   shelf.stale = true;
   write();
 
-  followOwner(
-    engine,
-    (to) => {
-      awake = to;
-      reveal();
-    },
-    true,
-  );
+  // The slot hides with its scene, on the picture that shows the next one.
+  const show = (to: boolean): void => {
+    awake = to;
+    reveal();
+  };
+  useOwnerVisibility(name, show, { sleepHides: false });
   onCleanup(() => void shelf.looks.splice(shelf.looks.indexOf(one), 1));
 
   return (change) => {
