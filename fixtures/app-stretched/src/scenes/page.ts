@@ -1,5 +1,5 @@
 import { HTMLRendererPlugin } from "@gwenjs/renderer-html";
-import { RenderHostPlugin, ScreenPlugin, StaticSizeProvider } from "@gwenjs/renderer-core";
+import { BrowserSizeProvider, RenderHostPlugin, ScreenPlugin, StaticSizeProvider } from "@gwenjs/renderer-core";
 import { defineActor, useActor } from "#gwen/actor";
 import { createEngine, withCleanup } from "#gwen/core";
 import { defineScene, onEnter } from "#gwen/scene";
@@ -13,6 +13,8 @@ export interface StretchedLab {
   /** `main` on the left half, `right` on the other one. */
   halves(): void;
   clicks(): number;
+  /** The width of the game, in CSS pixels. */
+  width(): number;
   /** Spawns an actor at (0, 0) drawn as `look`. */
   draw(look: ImageLook): Promise<void>;
 }
@@ -23,16 +25,30 @@ declare global {
   }
 }
 
-/** Starts a second game in `#game`. `?640x360`: it has this size of its own, whatever its element has. */
+/**
+ * Starts a second game in `#game`, or in `body` with `?body`. `?640x360`: it has this size of its own, whatever its element has.
+ * `?late`: it takes the size of its element at the start of the next picture.
+ */
 export const Page = defineScene("page", () => {
   onEnter(async () => {
-    const container = document.getElementById("game");
+    const container = location.search === "?body" ? document.body : document.getElementById("game");
     if (container === null) throw new Error("no #game in the page");
     const [, width, height] = /^\?(\d+)x(\d+)$/.exec(location.search) ?? [];
     const own = { width: Number(width), height: Number(height), dpr: devicePixelRatio };
     const engine = await createEngine({ variant: "light", maxEntities: 16 });
     await engine.use(RenderHostPlugin({ container }));
-    await engine.use(ScreenPlugin(width ? { sizeProvider: StaticSizeProvider(own) } : {}));
+    const element = BrowserSizeProvider(container);
+    let tell: (() => void) | undefined;
+    engine.hooks.hook("engine:tick", () => {
+      tell?.();
+      tell = undefined;
+    });
+    const late: typeof element = {
+      getSize: () => element.getSize(),
+      subscribe: (told) => element.subscribe((...size) => (tell = () => told(...size))),
+    };
+    const sizeProvider = width ? StaticSizeProvider(own) : late;
+    await engine.use(ScreenPlugin(width || location.search === "?late" ? { sizeProvider } : {}));
     await engine.use(
       HTMLRendererPlugin({
         layers: {
@@ -74,6 +90,7 @@ export const Page = defineScene("page", () => {
         viewports.set("right", { x: 0.5, y: 0, width: 0.5, height: 1 });
       },
       clicks: () => clicks,
+      width: () => engine.inject("screenService").getOrCreateInfo("main").pixels.width / devicePixelRatio,
       async draw(look) {
         const Picture = defineActor(() => void useImage(look));
         await engine.use(Picture.plugin);
