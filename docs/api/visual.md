@@ -72,7 +72,7 @@ It has `anchor`, `order`, `opacity` and `visible` like a box, and these fields. 
 
 - In development, a colour that is not `#rgb` or `#rrggbb` throws `RENDERER:COLOR_INVALID`.
 - The box moves, turns and scales with the drawn pose of its actor. An actor with no transform is at `(0, 0)`: the centre of the screen when there is no camera.
-- Nothing is drawn while the actor waits in its pool or its scene sleeps. Under a modal scene it stays drawn. The box goes away with its actor.
+- Nothing is drawn while the actor waits in its pool, while the game pauses it, or while its scene sleeps. Under a modal scene it stays drawn. The box goes away with its actor. A pause made under a modal scene counts when that scene closes. A box or an image made in the `enter` of a `useStates()` state does not see a pause of the actor: it stays drawn.
 
 ## In a kit
 

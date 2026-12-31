@@ -72,7 +72,7 @@ Elle a `anchor`, `order`, `opacity` et `visible` comme une boîte, et ces champs
 
 - En développement, une couleur qui n'est pas `#rgb` ou `#rrggbb` lève `RENDERER:COLOR_INVALID`.
 - La boîte bouge, tourne et change d'échelle avec la pose dessinée de son acteur. Un acteur sans transform est en `(0, 0)` : le centre de l'écran quand il n'y a pas de caméra.
-- Rien n'est dessiné tant que l'acteur attend dans son pool ou que sa scène dort. Sous une scène modale, la boîte reste dessinée. Elle disparaît avec son acteur.
+- Rien n'est dessiné tant que l'acteur attend dans son pool, que le jeu le met en pause ou que sa scène dort. Sous une scène modale, la boîte reste dessinée. Elle disparaît avec son acteur. Une pause faite sous une scène modale compte quand cette scène se ferme. Une boîte ou une image créée dans le `enter` d'un état de `useStates()` ne voit pas la pause de l'acteur : elle reste dessinée.
 
 ## Dans un kit
 

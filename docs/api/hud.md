@@ -25,7 +25,7 @@ Call it in the factory of an actor, a system or a scene: `useHudText(name, corne
 - Texts of one corner are stacked, the first made on top.
 - The text is shown as you write it: spaces are kept, `\n` starts a line, a long text is not wrapped, and HTML is plain text.
 - An empty text takes no place.
-- The text goes away with its owner. While its scene sleeps or its actor waits in its pool, it is hidden and takes no place. Under a modal scene it stays shown.
+- The text goes away with its owner. While its scene sleeps, while its actor waits in its pool, or while the game pauses its owner, it is hidden and takes no place. Under a modal scene it stays shown. A pause made under a modal scene counts when that scene closes. A text made in the `enter` of a `useStates()` state does not see a pause of the actor: it stays shown.
 - A click on a text goes to the game under it.
 
 The [HUD suite](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/kit/plugin-conformance.md#hud-suite-hud) of GWEN checks the place and the life of the texts on screenshots: in Chromium, at density 1 and 2.

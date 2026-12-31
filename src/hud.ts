@@ -5,9 +5,10 @@
 
 import { onCleanup, useEngine } from "#gwen/core";
 import { GwenContextError, GwenContextErrorCodes } from "@gwenjs/kit";
+import { HUD_TEXT_STYLE, useOwnerVisibility } from "@gwenjs/renderer-core";
 import type { HudEntry } from "@gwenjs/schema";
 import "./augment.js";
-import { addEntryLayer, followOwner } from "./entry-layer.js";
+import { addEntryLayer } from "./entry-layer.js";
 import type { HTMLLayer } from "./html-layer.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
@@ -16,11 +17,6 @@ export type { HudEntry } from "@gwenjs/schema";
 type Corner = Parameters<HudEntry["useHudText"]>[1];
 
 const LAYER = "gwen:hud";
-
-/** `:where` weighs nothing: a rule of some specificity, outside `@layer`, wins in any sheet. */
-const STYLE =
-  ":where([data-gwen-hud]){font:22px monospace;white-space:pre;color:#fff;" +
-  "text-shadow:1px 1px #000,-1px -1px #000,1px -1px #000,-1px 1px #000,0 0 3px #000}";
 
 /** What the texts of one renderer share. */
 interface Shelf {
@@ -38,7 +34,7 @@ function shelfOf(engine: ReturnType<typeof useEngine>): Shelf {
   const known = shelves.get(layers);
   if (known !== undefined) return known;
   const sheet = document.createElement("style");
-  sheet.textContent = STYLE;
+  sheet.textContent = HUD_TEXT_STYLE;
   const corner = (side: string): HTMLElement => {
     const el = document.createElement("div");
     el.style.cssText = `position:absolute;top:12px;${side}:16px;text-align:${side}`;
@@ -81,7 +77,7 @@ export const useHudText: HudEntry["useHudText"] = (name, corner) => {
   el.style.cssText = "";
   el.dataset.gwenHud = name;
   // `display`, not `visibility`: a hidden text keeps no empty line in the corner.
-  followOwner(engine, (shown) => void (el.style.display = shown ? "" : "none"));
+  useOwnerVisibility("useHudText", (shown) => void (el.style.display = shown ? "" : "none"));
   shelf.corners[corner].append(el);
   return { set: (text) => void (el.textContent = text) };
 };
