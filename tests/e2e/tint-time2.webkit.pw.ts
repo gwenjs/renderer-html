@@ -3,10 +3,10 @@ import { parts, stage } from "./support/pace.js";
 import { start, VIEWPORT, warm } from "./support/tints.js";
 test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
 test.beforeAll(({ browser, baseURL }) => warm(browser, baseURL));
-for (const mode of ["alone", "", "noput", "turns", "noturn", "hidden", "nobar"])
-  test(`mode ${mode}`, async ({ page, baseURL }) => {
+for (const [at, mode] of ["", "turns", "noput", "noturn", "turns", ""].entries())
+  test(`mode ${at} ${mode}`, async ({ page, baseURL }) => {
     test.setTimeout(120_000);
-    if (mode !== "alone") await new Promise((done) => setTimeout(done, 100));
+  
     const begin = Date.now();
     await start(page, baseURL);
     const opened = Date.now() - begin;

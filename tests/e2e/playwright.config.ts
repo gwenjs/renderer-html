@@ -44,7 +44,7 @@ export default defineConfig({
     { name: "chromium", testIgnore: "**/*.webkit.pw.ts", workers: 1, use: { ...desktopChrome } },
     {
       name: "webkit",
-      testMatch: "**/profile.webkit.pw.ts",
+      testMatch: "**/*.webkit.pw.ts",
       fullyParallel: true,
       // A trace films the page for each test. In WebKit, the film of a page that tests share never ends: with one more
       // for each test, a test of 0.3 s takes 16 s after 75 of them. The trace keeps all but the film.
