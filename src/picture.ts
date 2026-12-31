@@ -21,19 +21,32 @@ function cutOf(source: HTMLImageElement, frame: NonNullable<ImageLook["frame"]>)
   return url;
 }
 
-/** The element is laid out in pixels of the file. Returns the transform that gives it its size in the world. */
+/** The part of the file, the size of the picture, then the size of one copy of the part. */
+export function sidesOf(now: ImageLook, source: HTMLImageElement) {
+  const { frame, repeat } = now;
+  const part = frame ?? ([0, 0, source.naturalWidth, source.naturalHeight] as const);
+  const [, , fw, fh] = part;
+  // A side never given: that of one copy, else the ratio of the part, else its size.
+  const w = now.w ?? repeat?.[0] ?? (now.h === undefined ? fw : (now.h * fw) / fh);
+  const h = now.h ?? repeat?.[1] ?? (now.w === undefined ? fh : (now.w * fh) / fw);
+  return { part, w, h, copy: repeat ?? ([w, h] as const) };
+}
+
+/** Laid out in pixels of the file. Returns what scales it to the world. `tinted`: what CSS draws for the file or its cut part. */
 export function paintImage(
   { style }: HTMLElement,
   now: ImageLook,
   source: HTMLImageElement,
+  tinted?: (file: string) => string,
 ): string {
   const { frame, repeat } = now;
   const { naturalWidth, naturalHeight } = source;
-  const [x, y, fw, fh] = frame ?? [0, 0, naturalWidth, naturalHeight];
-  // A side never given: that of one copy, else the ratio of the part, else its size.
-  const w = now.w ?? repeat?.[0] ?? (now.h === undefined ? fw : (now.h * fw) / fh);
-  const h = now.h ?? repeat?.[1] ?? (now.w === undefined ? fh : (now.w * fh) / fw);
-  const [copyW, copyH] = repeat ?? [w, h];
+  const {
+    part: [x, y, fw, fh],
+    w,
+    h,
+    copy: [copyW, copyH],
+  } = sidesOf(now, source);
   if (repeat && !(copyW > 0 && copyH > 0)) {
     style.backgroundImage = "none";
     return "";
@@ -49,10 +62,12 @@ export function paintImage(
   style.height = `${high}px`;
   style.clipPath =
     wide === across && high === down ? "" : `inset(0 ${wide - across}px ${high - down}px 0)`;
-  const cut = frame && repeat ? cutOf(source, frame) : undefined;
-  style.backgroundImage = `url(${JSON.stringify(cut ?? now.image.url)})`;
-  style.backgroundPosition = cut ? "0 0" : `${-x}px ${-y}px`;
-  style.backgroundSize = cut ? `${fw}px ${fh}px` : `${naturalWidth}px ${naturalHeight}px`;
+  const box = frame && (repeat ? frame : tinted && boxOf(now, source, 0));
+  const file = `url(${JSON.stringify(frame && repeat ? cutOf(source, frame) : now.image.url)})`;
+  style.backgroundImage = tinted?.(file) ?? file;
+  const at = !box ? [-x, -y] : repeat ? [0, 0] : [box[0] - snap(x), box[1] - snap(y)];
+  style.backgroundPosition = `${at[0]}px ${at[1]}px`;
+  style.backgroundSize = `${box?.[2] ?? naturalWidth}px ${box?.[3] ?? naturalHeight}px`;
   style.backgroundRepeat = repeat ? "repeat" : "no-repeat";
   return (
     `scale(${copyW / fw}, ${copyH / fh}) translate(${left}px, ${top}px) ` +
@@ -65,10 +80,9 @@ export const snap = (at: number): number =>
   (Math.sign(at) * Math.round(Math.abs(at) * devicePixelRatio)) / devicePixelRatio;
 
 /** The whole pixels of the file that a picture shows. With hard pixels, the ones around decide of its sides. */
-export function boxOf({ frame }: ImageLook, source: HTMLImageElement, hard: boolean): Box {
+export function boxOf({ frame }: ImageLook, source: HTMLImageElement, around: number): Box {
   const { naturalWidth, naturalHeight } = source;
   const [x, y, w, h] = frame ?? [0, 0, naturalWidth, naturalHeight];
-  const around = hard ? 1 : 0;
   const side = (from: number, size: number, most: number): [from: number, size: number] => {
     const start = Math.max(0, Math.floor(snap(from)) - around);
     return [start, Math.min(most, Math.ceil(snap(from) + size) + around) - start];

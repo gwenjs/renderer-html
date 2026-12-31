@@ -18,6 +18,8 @@ export type Rgb = readonly [r: number, g: number, b: number];
 
 export interface TintCanvas {
   readonly style: CSSStyleDeclaration;
+  /** What it shows, as a file. */
+  file(): Promise<Blob | null>;
   /** `false`: the browser gives no canvas, or not the pixels of the file. `canPaint` then says so too. */
   paint(source: HTMLImageElement, box: Box, rgb: Rgb): boolean;
   /** The actor ends: leaves the pixels of the part. What the canvas shows stays. */
@@ -76,6 +78,7 @@ export function tintCanvasIn(el: HTMLElement): TintCanvas {
   };
   return {
     style: canvas.style,
+    file: () => new Promise((give) => canvas.toBlob(give)),
     paint(source, box, rgb) {
       const now = rgb.join();
       if (part === undefined || source !== shown || part.key !== box.join()) {

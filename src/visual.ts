@@ -11,15 +11,15 @@ import { onCleanup, useEngine } from "#gwen/core";
 import { GwenError } from "@gwenjs/schema";
 import { checkHexColor, pictureOf, RendererErrorCodes } from "@gwenjs/renderer-core";
 import type { Picture } from "@gwenjs/renderer-core";
-import type { BoxLook, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
+import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
 import { addEntryLayer, followOwner } from "./entry-layer.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
-import { paintImage } from "./picture.js";
-import { canvasFor, canvasOn, rgbOf } from "./tint.js";
+import { boxOf, paintImage, sidesOf } from "./picture.js";
+import { canTake, canvasOn, fileOf, fits, hold, PLAIN, rgbOf } from "./tint.js";
 import type { Tint } from "./tint.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
@@ -35,6 +35,14 @@ export type {
 type Engine = ReturnType<typeof useEngine>;
 
 const LAYER = "gwen:visual";
+
+/** Safari, and each browser of iOS. */
+const webkit = (): boolean => navigator.vendor.startsWith("Apple");
+/**
+ * Upright and smaller than its file at the same scale on both sides, WebKit draws a part with the pixels around it,
+ * on another grid. A cut does not have them. Two scales that differ give it the grid of all the others.
+ */
+const NUDGE = "1 1.00001";
 
 /** One look: its element is the only child of a slot of the layer, and the slot has the pose. */
 interface Drawn {
@@ -60,6 +68,9 @@ interface Shelf {
 /** The looks of each renderer, by the `layers` record of its service. */
 const shelves = new WeakMap<object, Shelf>();
 
+const hooksOf = (engine: Engine) =>
+  pluginHooks.get(engine.inject("renderer:html").layers) ?? engine.hooks;
+
 function shelfOf(engine: Engine): Shelf {
   const { layers } = engine.inject("renderer:html");
   const known = shelves.get(layers);
@@ -67,7 +78,7 @@ function shelfOf(engine: Engine): Shelf {
   const shelf: Shelf = { looks: [], made: 0, stale: false };
   shelves.set(layers, shelf);
   const layer = addEntryLayer(engine, layers, LAYER, { order: 1, coordinate: "world" });
-  const hooks = pluginHooks.get(layers) ?? engine.hooks;
+  const hooks = hooksOf(engine);
   hooks.hook("renderer-html:frame", () => arrange(shelf));
   hooks.hook("scene:enter", () => arrange(shelf)); // the renderer can show a level with no frame
   /** The looks whose slot left the page with its viewport. */
@@ -229,6 +240,22 @@ function loadOf(engine: Engine, image: ImageLook["image"]): Load {
 
 let tints = 0;
 
+/** An SVG filter in the element, that multiplies by a colour. */
+function matrixIn(el: HTMLElement, zone: string): { url: string; mix(color: HexColor): void } {
+  const id = `gwen-tint-${tints++}`;
+  el.innerHTML =
+    `<svg width="0" height="0" style="position:absolute"><filter id="${id}" ${zone} ` +
+    `color-interpolation-filters="sRGB"><feColorMatrix/></filter></svg>`;
+  const matrix = el.querySelector("feColorMatrix");
+  return {
+    url: `url(#${id})`,
+    mix(color) {
+      const [r, g, b] = rgbOf(color);
+      matrix?.setAttribute("values", `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`);
+    },
+  };
+}
+
 /**
  * Multiply the colours of a picture by a filter: no second picture to wait for, as a mask has.
  * The browser draws what a filter holds upright, then turns the result: smoothed twice, it is
@@ -236,19 +263,17 @@ let tints = 0;
  * With no turn, all is over the filter, as with no tint: the browser then samples the same pixels.
  */
 function filterOn(el: HTMLElement): Tint {
-  const id = `gwen-tint-${tints++}`;
   const pic = document.createElement("div");
   pic.style.transformOrigin = "0 0";
   // The zone of the filter, about the actor: what is out of it is cut. No picture is that large.
-  el.innerHTML =
-    `<svg width="0" height="0" style="position:absolute"><filter id="${id}" filterUnits="userSpaceOnUse" ` +
-    `x="-1e7" y="-1e7" width="2e7" height="2e7" color-interpolation-filters="sRGB">` +
-    `<feColorMatrix/></filter></svg>`;
+  const { url, mix } = matrixIn(
+    el,
+    `filterUnits="userSpaceOnUse" x="-1e7" y="-1e7" width="2e7" height="2e7"`,
+  );
   el.prepend(pic);
   el.style.backgroundImage = "none";
   el.style.clipPath = el.style.transform = "";
-  el.style.filter = `url(#${id})`;
-  const matrix = el.querySelector("feColorMatrix");
+  el.style.filter = url;
   let own = "";
   let pose = "";
   const place = (): void => {
@@ -258,8 +283,7 @@ function filterOn(el: HTMLElement): Tint {
   return {
     by: "filter",
     draw(now, source, color) {
-      const [r, g, b] = rgbOf(color);
-      matrix?.setAttribute("values", `${r} 0 0 0 0 0 ${g} 0 0 0 0 0 ${b} 0 0 0 0 0 1 0`);
+      mix(color);
       own = paintImage(pic, now, source);
       place();
       return true;
@@ -283,13 +307,70 @@ function filterOn(el: HTMLElement): Tint {
   };
 }
 
+/** After so many frames with the same colour, the tint is worth a file. */
+const CALM = 10;
+
+/** The part of a picture in its colour, as a file. */
+function dyeOf(now: ImageLook, source: HTMLImageElement, color: HexColor, ask: boolean) {
+  const box = (now.repeat && now.frame) || boxOf(now, source, 0);
+  return fits(box) ? fileOf(source, box, rgbOf(color), ask) : undefined;
+}
+
+/**
+ * For WebKit: CSS filters the file, then draws it like any other. The only way that is right for a picture drawn
+ * with fewer pixels than its file has, and for `repeat`. The part is cut first: CSS would filter a whole sheet each
+ * time. And it filters again each time that the picture moves, too slow for a crowd: a colour that stays gets a file.
+ */
+function fileOn(el: HTMLElement): Tint {
+  const { url, mix } = matrixIn(el, `x="0" y="0" width="1" height="1"`);
+  /** Held while they show. */
+  let dye: HTMLImageElement | undefined;
+  let cut: HTMLImageElement | undefined;
+  let late = (): boolean => false;
+  return {
+    by: "file",
+    draw(now, source, color) {
+      dye = dyeOf(now, source, color, false);
+      cut =
+        now.frame && !now.repeat ? fileOf(source, boxOf(now, source, 0), PLAIN, false) : undefined;
+      for (const file of [cut, dye]) if (file) hold(file);
+      late = () => !dye && dyeOf(now, source, color, false) !== undefined;
+      mix(color);
+      el.style.transform = paintImage(el, now, source, (file) =>
+        dye ? `url(${dye.src})` : `filter(${cut ? `url(${cut.src})` : file}, ${url})`,
+      );
+      return true;
+    },
+    late: () => late(),
+    drop: () => el.replaceChildren(),
+  };
+}
+
+/** How many pixels of the screen a pixel of the file takes, on its shortest side. */
+function grainOf(
+  now: ImageLook,
+  source: HTMLImageElement,
+  el: HTMLElement,
+  html: HTMLRendererHandle,
+): number {
+  const { part, copy } = sidesOf(now, source);
+  const camera = el.parentElement?.parentElement?.style.transform ?? "";
+  const zoom = Number(/scale\((.+)\)/.exec(camera)?.[1] ?? 1);
+  const [x, y] = html instanceof HTMLHandleImpl ? [html._placedScaleX, html._placedScaleY] : [1, 1];
+  return (
+    Math.min(Math.abs((copy[0] / part[2]) * x), Math.abs((copy[1] / part[3]) * y)) *
+    zoom *
+    devicePixelRatio
+  );
+}
+
 /**
  * From now on `carry` takes the turn of the slot, and the scale with it. `undefined`: the slot has them again.
  * Not in WebKit, on iOS too: it draws a filter at one pixel for each unit of what holds it. In units of the
  * world, a camera with a zoom would then enlarge a small picture. In pixels of the file, less so.
  */
 function carryBy(html: HTMLRendererHandle, carry: Carry | undefined): void {
-  if (!(html instanceof HTMLHandleImpl) || navigator.vendor.startsWith("Apple")) return;
+  if (!(html instanceof HTMLHandleImpl) || webkit()) return;
   html._carry = carry;
   const [turn, x, y] = [html._placedRotation, html._placedScaleX, html._placedScaleY];
   const none = carry?.(turn, x, y) || (turn === 0 && x === 1 && y === 1);
@@ -308,13 +389,47 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let load: Load | undefined;
   let url = "";
   let gone = false;
+  /** For WebKit, at each frame: paint again when a zoom, a scale or a decoded file asks for another way. */
+  let check: (() => void) | undefined;
+  /** The part of the last frame, and for how many frames. */
+  let part = "";
+  let stay = 0;
+  /** A part is one that stays after so many: more than the last one, that moved on. */
+  let wait = CALM;
+  /** The last parts, and whether this one is back. */
+  const shown = new Set<string>();
+  let back = false;
+  /** The colour, and the number of frames since it came. */
+  let last: HexColor | undefined;
+  let calm = 0;
   let tint: Tint | undefined;
-  const webkit = navigator.vendor.startsWith("Apple");
   const hard = look.pixelated === true;
   const turn = (html: HTMLRendererHandle, make?: () => Tint): void => {
     tint?.drop();
     tint = make?.();
     carryBy(html, tint?.carry);
+  };
+  /** For WebKit. `ask`: make the files that are not there. */
+  const wayOf = (
+    el: HTMLElement,
+    now: ImageLook,
+    source: HTMLImageElement,
+    html: HTMLRendererHandle,
+    color: HexColor,
+    ask: boolean,
+  ): Tint["by"] => {
+    if (gone || !canTake(now, source, hard)) return "filter";
+    // Hard pixels are as right in a canvas. Up to 1.1, a picture that comes near keeps its way: both are right there.
+    const enough = tint?.by === "file" ? 1.1 : 1;
+    if (!now.repeat && (hard || grainOf(now, source, el, html) >= enough)) return "canvas";
+    const dye = dyeOf(now, source, color, ask && calm >= CALM);
+    if (now.repeat || !now.frame) return "file";
+    const box = boxOf(now, source, 0);
+    if (!dye && !fileOf(source, box, PLAIN, ask)) return "canvas";
+    // A part that moves on soon stays as it came: it would go from soft to sharp each time. After that, for a colour
+    // that stays, its own file comes at once: no filter for so few frames.
+    const soon = stay < wait || (!dye && calm >= CALM && fits(box));
+    return tint?.by === "canvas" && part === box.join() && soon ? "canvas" : "file";
   };
   const ask = (now: ImageLook): Load => {
     const asked = loadOf(engine, now.image);
@@ -337,14 +452,45 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   const set = useLook<ImageLook>("useImage", { ...look }, (el, now, html) => {
     if (load === undefined || now.image.url !== url) load = ask(now);
     if (hard) el.style.imageRendering = "pixelated";
+    // Or WebKit draws each picture of the page coarsely, for as long as one of them changes of size.
+    else if (webkit()) el.style.imageRendering = "optimizeQuality";
     const { source } = load;
     // White multiplies by one: a filter would only round the pixels of the sides.
     const color = source === undefined || /^#f+$/i.test(now.tint ?? "#f") ? undefined : now.tint;
+    if (color !== last) calm = 0;
+    last = color;
+    check =
+      !webkit() || !source || !canTake(now, source, hard)
+        ? undefined
+        : () => {
+            const nudged =
+              !!now.frame && !now.repeat && !hard && grainOf(now, source, el, html) < 1;
+            if (nudged !== (el.style.scale !== "")) el.style.scale = nudged ? NUDGE : "";
+            const before = part;
+            part = boxOf(now, source, 0).join();
+            if (part !== before) wait = CALM + (stay < 60 ? stay : 0);
+            stay = part === before ? stay + 1 : 0;
+            if (stay === 1) {
+              back = shown.has(part);
+              if (shown.size === 64) shown.clear();
+              shown.add(part);
+            }
+            if (color === undefined) return;
+            calm += 1;
+            // A file for a part that stays or comes back: not for each one of a picture that scrolls.
+            const ask = stay >= wait || (stay > 0 && back);
+            if (wayOf(el, now, source, html, color, ask) !== tint?.by || tint.late?.())
+              set({ tint: now.tint });
+          };
     if (color === undefined) {
       if (tint) turn(html);
-    } else if (webkit && !gone && source && canvasFor(now, source, hard)) {
-      if (tint?.by !== "canvas") turn(html, () => canvasOn(el, hard));
-    } else if (tint?.by !== "filter") turn(html, () => filterOn(el));
+    } else if (source) {
+      const by = webkit() ? wayOf(el, now, source, html, color, false) : "filter";
+      if (tint?.by !== by)
+        turn(html, () =>
+          by === "canvas" ? canvasOn(el, hard) : by === "file" ? fileOn(el) : filterOn(el),
+        );
+    }
     if (source === undefined) {
       el.style.backgroundImage = "none";
       return;
@@ -355,8 +501,10 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       tint.draw(now, source, color);
     }
   });
+  if (webkit()) onCleanup(hooksOf(engine).hook("renderer-html:frame", () => check?.()));
   onCleanup(() => {
     gone = true;
+    check = undefined;
     tint?.leave?.();
   });
   return {
