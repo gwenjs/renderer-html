@@ -1,17 +1,14 @@
 /**
  * In WebKit, a tint changes only the colours of a picture (#91). Real game, real WebKit, pixels: not Safari itself.
  * On a Mac, as in CI: on Linux, WebKit draws with another library, and the two pixelated parts have other sides.
- * A picture drawn with fewer pixels than its file has, and one with `repeat`, are not repaired yet.
  */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import type { HexColor, ImageLook } from "../../src/visual.js";
+import type { HexColor } from "../../src/visual.js";
 import { apart, shot } from "./support/pixels.js";
-import { drawn, elements, nearly, open, settle, SOFT, SOLID, TURN } from "./support/tints.js";
+import { begin, BIG, change, colours, counted, drawn, elements, FILTERED, known, nearly, now, ORANGE, settle, SOFT, SOLID, spawn, start, TURN, VIEWPORT, white, without } from "./support/tints.js";
 import type { Case } from "./support/tints.js";
 
-const BIG: ImageLook = { ...SOLID, w: 96 };
-const ORANGE = "#ff8800";
 const CASES: Record<string, Case> = {
   "at size 1": { look: SOLID },
   enlarged: { look: BIG },
@@ -37,29 +34,30 @@ const CASES: Record<string, Case> = {
   "half clear, opacity 0.5": { look: { ...SOFT, w: 96, opacity: 0.5 }, turn: TURN },
 };
 
-const change = (page: Page, what: Partial<ImageLook>, name = "hero") =>
-  page.evaluate(([who, to]) => globalThis.__images?.set(who, to), [name, what] as const);
-const spawn = (page: Page, look: ImageLook, at: readonly [number, number] = [0, 0], name = "hero") =>
-  page.evaluateHandle(
-    ([who, one, place, turn]) => globalThis.__images?.spawn(who, one, place, 1, turn),
-    [name, look, at, TURN] as const,
-  );
-const now = async (page: Page) => {
-  await settle(page);
-  return shot(page);
-};
-/** The colours are the ones of the picture with no tint, multiplied. `most`: 2 of 255, and 3 for a half clear file. */
-const colours = async (page: Page, tinted: string, none: string, tint: HexColor = ORANGE, most = 2) =>
-  expect((await apart(page, tinted, none, 3, tint)).max).toBeLessThanOrEqual(most);
-
-const VIEWPORT = { width: 480, height: 360 };
-const start = async (page: Page, baseURL?: string) => {
-  await open(page, baseURL);
-  // On black, a pixel of the side is multiplied like the others.
-  await page.evaluate(() => void (document.body.style.background = "#000"));
+const GROUND = { ...BIG, repeat: [96, 96], w: 240, h: 168 } as const;
+/** Drawn with fewer pixels than their file has, or many times: a canvas is wrong there. */
+const SMALL: Record<string, Case> = {
+  "smaller than its file": { look: { ...SOLID, w: 9 } },
+  "smaller than its file, turned": { look: { ...SOLID, w: 9 }, turn: TURN },
+  "smaller by a camera that goes back": { look: BIG, turn: TURN, zoom: 0.1 },
+  "smaller by its actor, on one side only": { look: BIG, turn: TURN, scale: [0.1, 1] },
+  "smaller, between two pixels, flipped": { look: { ...SOLID, w: 9, flipX: true }, at: [10.37, 5.61] },
+  "smaller, the whole file": { look: { image: SOLID.image, w: 20 }, turn: TURN },
+  "smaller, half clear": { look: { ...SOFT, w: 9, opacity: 0.5 }, turn: TURN },
+  "smaller, with a part that starts inside a pixel": { look: { ...SOLID, frame: [16.25, 16.75, 24, 24], w: 7 }, turn: TURN },
+  "smaller, with a part that goes out of its file": { look: { ...SOLID, frame: [-8, 40, 32, 32], w: 9 }, turn: TURN },
+  "with repeat": { look: GROUND },
+  "with repeat, turned, under a camera that comes near": { look: GROUND, turn: TURN, zoom: 1.37 },
+  "with repeat, the whole file": { look: { image: SOLID.image, repeat: [64, 64], w: 200, h: 140 }, turn: TURN },
+  "with repeat, small copies": { look: { ...GROUND, repeat: [9, 9] }, turn: TURN },
+  "with repeat, half clear": { look: { ...GROUND, image: SOFT.image }, turn: TURN },
+  "with repeat, pixelated": { look: { ...GROUND, pixelated: true }, turn: TURN },
 };
 
-for (const density of [1, 2, 3])
+const AT_EACH_DENSITY = /^smaller than|flipped|actor|starts inside|^with repeat(, turned.*)?$/;
+
+
+for (const density of [1, 2, 3] as const)
   test.describe(`on a screen of density ${density}`, () => {
     // One game for the poses of a worker: opening it takes half of the time of a pose.
     let page: Page;
@@ -77,6 +75,65 @@ for (const density of [1, 2, 3])
         await colours(page, await drawn(page, one, ORANGE), none, ORANGE, one.look.image === SOFT.image ? 3 : 2);
       });
     }
+    for (const [name, one] of Object.entries(SMALL)) {
+      // Each pose at density 2. At 1 and 3, those whose place or size falls on another pixel.
+      if (density !== 2 && !AT_EACH_DENSITY.test(name)) continue;
+      test(`a tint changes only the colours of a picture: ${name}`, async () => {
+        const none = await drawn(page, one);
+        const end = await begin(page, one, "#fffffe");
+        // In this order: the part is decoded, then its colour gets a file.
+        for (const tint of ["#fffffe", ORANGE] as const) {
+          if (tint === ORANGE) await change(page, { tint });
+          for (const way of density === 2 ? ["canvas", FILTERED] : ["canvas"]) {
+            await without(page, way);
+            // The browser smooths with a little contrast, and cuts it at 255: not at the same place once multiplied.
+            if (tint === ORANGE) await colours(page, await now(page), none, tint, 5);
+            else expect(await nearly(page, await now(page), none)).toBeLessThanOrEqual(1);
+          }
+        }
+        await end.evaluate((stop) => stop?.());
+        await settle(page);
+      });
+    }
+    test("with no tint, only a picture smaller than its file is not as CSS draws it", async () => {
+      // One or two at each density: those that a scale of 1.00001 changes there.
+      const looks = { 1: [{ ...SOLID, frame: [0, 0, 48, 48], w: 251 }], 2: [GROUND], 3: [{ ...SOLID, w: 300 }, { ...GROUND, pixelated: true }] } as const;
+      for (const look of looks[density]) {
+        const end = await spawn(page, look, [0, 0], "hero", 0);
+        const seen = await now(page);
+        await page.locator("[data-gwen-slot] > div").evaluate((el) => void (el.style.scale = "none"));
+        const plain = await shot(page);
+        await end.evaluate((stop) => stop?.());
+        expect(await apart(page, seen, plain)).toEqual({ max: 0, pixels: 0 });
+      }
+    });
+    test("a ground with repeat has no hole", async () => {
+      const image = await white(page);
+      const inside = async (tint?: HexColor) => {
+        const end = await spawn(page, { image, frame: [100, 100, 32, 32], repeat: [64, 64], w: 470, h: 350, tint }, [0, 0], "hero", 0);
+        await settle(page);
+        await without(page, FILTERED);
+        const seen = await page.screenshot({ clip: { x: 10, y: 10, width: 460, height: 340 } });
+        await end.evaluate((stop) => stop?.());
+        return seen.toString("base64");
+      };
+      const [none, orange] = [await inside(), await inside(ORANGE)];
+      await page.evaluate(() => void (document.body.style.background = "#fff"));
+      const full = await inside();
+      await page.evaluate(() => void (document.body.style.background = "#000"));
+      expect(await apart(page, none, full)).toEqual({ max: 0, pixels: 0 });
+      await colours(page, orange, full);
+    });
+    test("a part cut inside a pixel, with repeat, comes nearer than before once the colour stays", async () => {
+      // The browser cuts inside a pixel in two ways: 30 of 255. A filter on the element was at 95 to 155.
+      const one = { look: { ...GROUND, frame: [16.25, 16.5, 24.5, 24.75] }, turn: TURN } as const;
+      const none = await drawn(page, one);
+      const end = await begin(page, one, ORANGE);
+      await without(page, FILTERED);
+      await colours(page, await now(page), none, ORANGE, 60);
+      await end.evaluate((stop) => stop?.());
+      await settle(page);
+    });
   });
 
 test.describe("on a dense screen", () => {
@@ -122,13 +179,11 @@ test.describe("on a dense screen", () => {
     const none = await drawn(page, { look: { ...BIG, h: 96 }, turn: TURN });
     const copies = await drawn(page, { look: { ...BIG, ...middle }, turn: TURN });
     await spawn(page, { ...BIG, ...middle, tint: ORANGE });
-    const always = await now(page);
-    // Not repaired yet, as soft as before: 99 of 255. With no tint, or no picture, it would be 255.
-    expect((await apart(page, always, copies, 3, ORANGE)).max).toBeLessThan(140);
+    await colours(page, await now(page), copies, ORANGE, 3);
     await change(page, { repeat: undefined, w: 96, h: 96 });
     await colours(page, await now(page), none);
     await change(page, middle);
-    expect(await apart(page, await now(page), always)).toEqual({ max: 0, pixels: 0 });
+    await colours(page, await now(page), copies, ORANGE, 3);
   });
 
   test("a file of another origin has its tint", async ({ page }) => {
@@ -141,32 +196,56 @@ test.describe("on a dense screen", () => {
   });
 
   // An old iPhone gives no context when the canvases of the page take too much memory.
-  for (const [name, refused] of [["no canvas to be had", "getContext"], ["the pixels of the file are closed", "getImageData"]] as const)
+  // As soft as before: 50 of 255, and 117 when smaller than its file. With no picture, it would be 255, and 190.
+  for (const [name, refused, look, soft] of [
+    ["no canvas to be had", "getContext", BIG, 100],
+    ["the pixels of the file are closed", "getImageData", BIG, 100],
+    ["smaller than its file, no canvas to be had", "getContext", { ...SOLID, w: 9 }, 150],
+    ["smaller than its file, the pixels of the file are closed", "getImageData", { ...SOLID, w: 9 }, 150],
+  ] as const)
     test(`${name}: the picture has its tint all the same`, async ({ page }) => {
-      const none = await drawn(page, { look: BIG, turn: TURN });
+      const none = await drawn(page, { look, turn: TURN });
       const back = await page.evaluateHandle((what) => {
-        const { getContext } = HTMLCanvasElement.prototype;
+        const { getContext, toBlob } = HTMLCanvasElement.prototype;
         const { getImageData } = CanvasRenderingContext2D.prototype;
         const closed = () => {
           throw new DOMException("closed", "SecurityError");
         };
         if (what === "getContext") HTMLCanvasElement.prototype.getContext = new Proxy(getContext, { apply: () => null });
-        else CanvasRenderingContext2D.prototype.getImageData = closed;
+        else CanvasRenderingContext2D.prototype.getImageData = HTMLCanvasElement.prototype.toBlob = closed;
         return () => {
-          HTMLCanvasElement.prototype.getContext = getContext;
+          Object.assign(HTMLCanvasElement.prototype, { getContext, toBlob });
           CanvasRenderingContext2D.prototype.getImageData = getImageData;
         };
       }, refused);
-      await spawn(page, { ...BIG, tint: "#00ff00" });
+      await spawn(page, { ...look, tint: "#00ff00" });
       const filter = await page.locator("[data-gwen-slot] filter").elementHandle();
       await change(page, { tint: "#ff0000" });
       const seen = await now(page);
       // It does not ask for a canvas again at each colour.
       expect(await filter?.evaluate((one) => one.isConnected)).toBe(true);
       await back.evaluate((give) => give());
-      // As soft as before: 50 of 255. With no tint, or no picture, it would be 255.
-      expect((await apart(page, seen, none, 3, "#ff0000")).max).toBeLessThan(100);
+      expect((await apart(page, seen, none, 3, "#ff0000")).max).toBeLessThan(soft);
     });
+
+  test("a picture smaller than its file is there when the browser gave no canvas for its part, once", async ({ page }) => {
+    const look = { ...SOLID, w: 9 };
+    const none = await drawn(page, { look, turn: TURN });
+    await page.evaluate(() => {
+      const { getContext } = HTMLCanvasElement.prototype;
+      HTMLCanvasElement.prototype.getContext = new Proxy(getContext, {
+        apply() {
+          HTMLCanvasElement.prototype.getContext = getContext;
+          return null;
+        },
+      });
+    });
+    await spawn(page, { ...look, tint: "#ff0000" });
+    await settle(page);
+    await settle(page);
+    // The canvas that it has until its part is decoded. With no picture, it would be 190.
+    expect((await apart(page, await now(page), none, 3, "#ff0000")).max).toBeLessThan(150);
+  });
 
   test("the pixels of a part are read once for its actors, and leave with the last one, even when it is tinted after", async ({ page }) => {
     const reads = await page.evaluateHandle(() => {
@@ -248,60 +327,72 @@ test.describe("on a dense screen", () => {
     expect(await apart(page, await now(page), empty)).toEqual({ max: 0, pixels: 0 });
   });
 
-  test("a new tint in each frame, on 100 actors: no request, no file made, and nothing more in the page", async ({ page }) => {
-    const asked: string[] = [];
-    await page.evaluate((look) => {
-      const { toDataURL } = HTMLCanvasElement.prototype;
-      HTMLCanvasElement.prototype.toDataURL = function (...given) {
-        document.body.append(document.createElement("made-file"));
-        return toDataURL.apply(this, given);
-      };
-      for (let i = 0; i < 100; i += 1)
-        globalThis.__images?.spawn(`a${i}`, { ...look, tint: "#123456" }, [(i % 12) * 40 - 220, Math.floor(i / 12) * 40 - 160], 1, i);
-    }, SOLID);
-    await settle(page);
-    const before = await page.locator("*").count();
-    page.on("request", (request) => asked.push(request.url()));
-    await page.evaluate(async () => {
-      for (let frame = 0; frame < 60; frame += 1) {
-        const tint = `#${(0x101010 + frame * 0x030201).toString(16)}` as const;
-        for (let i = 0; i < 100; i += 1) globalThis.__images?.set(`a${i}`, { tint });
-        await new Promise(requestAnimationFrame);
+  for (const [name, look] of [["", SOLID], [", smaller than its file", { ...SOLID, w: 9 }], [", with repeat", { ...SOLID, repeat: [8, 8], w: 30, h: 30 }]] as const)
+    test(`a new tint in each frame, on 100 actors${name}: no request, no file made, and nothing more in the page`, async ({ page }) => {
+      await known(page, look, ORANGE, name !== "");
+      // The colour changes from the first frame to the last one: kept for 10 frames while the page is slow, it would get a file.
+      const crowd = await page.evaluateHandle((one) => {
+        const seen = { frames: 0 };
+        const next = () => {
+          const tint = `#${(0x101010 + (seen.frames % 1000) * 0x030201).toString(16)}` as const;
+          for (let i = 0; i < 100; i += 1)
+            if (seen.frames > 0) globalThis.__images?.set(`a${i}`, { tint });
+            else globalThis.__images?.spawn(`a${i}`, { ...one, tint }, [(i % 12) * 40 - 220, Math.floor(i / 12) * 40 - 160], 1, i);
+          seen.frames += 1;
+          requestAnimationFrame(next);
+        };
+        next();
+        return seen;
+      }, look);
+      const pass = (count: number) => crowd.evaluate(async (seen, more) => {
+        for (const end = seen.frames + more; seen.frames < end; ) await new Promise(requestAnimationFrame);
+      }, count);
+      await pass(20);
+      const asked: string[] = [];
+      page.on("request", (request) => asked.push(request.url()));
+      const count = await counted(page);
+      const before = await page.locator("*").count();
+      await pass(60);
+      const [files, more] = [await count.evaluate(({ made }) => made), (await page.locator("*").count()) - before];
+      expect(asked).toEqual([]);
+      expect({ files, more }).toEqual({ files: 0, more: 0 });
+    });
+
+  for (const [name, look] of [["", SOLID], [", with repeat", GROUND]] as const)
+    test(`what a tint adds to the page goes away with the tint, a white one, another file or the actor${name}`, async ({ page }) => {
+      const end = await spawn(page, look);
+      await settle(page);
+      await page.route("**/never.png", () => undefined);
+      for (const gone of [{ tint: undefined }, { tint: "#FFF" }, { image: { kind: "image", key: "never", url: "/never.png" } }] as const) {
+        await change(page, { image: SOLID.image, tint: ORANGE });
+        expect(await elements(page)).toBeGreaterThan(1);
+        await change(page, gone);
+        expect(await elements(page)).toBe(1);
+      }
+      await change(page, { image: SOLID.image, tint: ORANGE });
+      await end.evaluate((stop) => stop?.());
+      await settle(page);
+      expect(await elements(page)).toBe(0);
+    });
+
+  for (const [name, look] of [["", BIG], [", smaller than its file", { ...SOLID, w: 9 }], [", with repeat", GROUND]] as const)
+    test(`no picture of the screen is empty or has the old colour when the tint changes${name}`, async ({ page }) => {
+      await known(page, look, ORANGE, name !== "");
+      const none = await drawn(page, { look, turn: TURN });
+      await expect.poll(async () => nearly(page, await drawn(page, { look, turn: TURN }, "#fffffe"), none)).toBeLessThanOrEqual(1);
+      await spawn(page, look);
+      await settle(page);
+      for (const tint of ["#ff0000", "#00ff00", undefined, "#0000ff", "#ffffff", "#ffff00", "#00ffff", undefined, "#ff00ff", "#ff0000", "#0000ff"] as const) {
+        await page.evaluate(async (to) => {
+          globalThis.__images?.set("hero", { tint: to });
+          await new Promise(requestAnimationFrame);
+        }, tint);
+        await colours(page, await shot(page), none, tint ?? "#ffffff");
+        // Until the colour has its file.
+        await without(page, FILTERED);
+        await colours(page, await shot(page), none, tint ?? "#ffffff");
       }
     });
-    expect(asked).toEqual([]);
-    await expect(page.locator("made-file")).toHaveCount(0);
-    expect(await page.locator("*").count()).toBe(before);
-  });
-
-  test("what a tint adds to the page goes away with the tint, a white one, another file or the actor", async ({ page }) => {
-    const end = await spawn(page, SOLID);
-    await settle(page);
-    await page.route("**/never.png", () => undefined);
-    for (const gone of [{ tint: undefined }, { tint: "#FFF" }, { image: { kind: "image", key: "never", url: "/never.png" } }] as const) {
-      await change(page, { image: SOLID.image, tint: ORANGE });
-      expect(await elements(page)).toBeGreaterThan(1);
-      await change(page, gone);
-      expect(await elements(page)).toBe(1);
-    }
-    await change(page, { image: SOLID.image, tint: ORANGE });
-    await end.evaluate((stop) => stop?.());
-    await settle(page);
-    expect(await elements(page)).toBe(0);
-  });
-
-  test("no picture of the screen is empty or has the old colour when the tint changes", async ({ page }) => {
-    const none = await drawn(page, { look: BIG, turn: TURN });
-    await spawn(page, BIG);
-    await settle(page);
-    for (const tint of ["#ff0000", "#00ff00", undefined, "#0000ff", "#ffffff", "#ffff00", "#00ffff", undefined, "#ff00ff"] as const) {
-      await page.evaluate(async (to) => {
-        globalThis.__images?.set("hero", { tint: to });
-        await new Promise(requestAnimationFrame);
-      }, tint);
-      await colours(page, await shot(page), none, tint ?? "#ffffff");
-    }
-  });
 
   test("a tinted picture stays until the first picture of the next scene", async ({ page }) => {
     await page.evaluate(() => globalThis.__images?.preload({ kind: "image", key: "next", url: "/next.png" }));

@@ -1,0 +1,247 @@
+/** In WebKit, the pictures drawn with fewer pixels than their file has: the change of way, and the files of a tint (#91). */
+import { expect, test } from "@playwright/test";
+import { BIG, change, colours, counted, filtered, known, ORANGE, settle, SOLID, spawn, start, VIEWPORT, white } from "./support/tints.js";
+
+test.describe("on a dense screen", () => {
+  test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
+  test.beforeEach(({ page, baseURL }) => start(page, baseURL));
+
+  test("no picture is empty or has the old colour when a zoom makes it smaller than its file, then larger", async ({ page }) => {
+    // A large part takes time to be decoded.
+    const look = { image: await white(page), frame: [100, 100, 1000, 1000], w: 1000 } as const;
+    // The middle of the picture, at each zoom: the camera is between two of them for some frames.
+    const middle = async () => (await page.screenshot({ clip: { x: 238, y: 178, width: 4, height: 4 } })).toString("base64");
+    await spawn(page, look);
+    await settle(page);
+    const none = await middle();
+    const tints = ["#ff0000", "#00ff00", "#0000ff"] as const;
+    for (const [at, zoom] of [1, 0.3, 0.16, 0.6, 0.17, 0.3, 0.1, 1, 0.12, 0.6].entries()) {
+      const tint = tints[at % 3] ?? ORANGE;
+      await page.evaluate(async ([much, to]) => {
+        globalThis.__images?.camera(much);
+        globalThis.__images?.set("hero", { tint: to });
+        await new Promise(requestAnimationFrame);
+      }, [zoom, tint] as const);
+      for (let time = 0; time < 4; time += 1) await colours(page, await middle(), none, tint, 0);
+    }
+  });
+
+  // WebKit then draws all the pictures of the page in low quality, until none is painted for half a second.
+  test("a picture stays smooth while another one of the page changes of size", async ({ page }) => {
+    const look = { ...SOLID, w: 9 };
+    const clip = { x: 200, y: 140, width: 80, height: 80 };
+    const part = async () => (await page.screenshot({ clip })).toString("base64");
+    await spawn(page, look);
+    await settle(page);
+    const none = await part();
+    await page.evaluate(async (url) => {
+      const other = Object.assign(new Image(), { src: url });
+      other.style.cssText = "position:fixed;left:0;top:0";
+      await other.decode();
+      document.body.append(other);
+      const slot = document.querySelector<HTMLElement>("[data-gwen-slot]");
+      let frame = 0;
+      const next = () => {
+        other.style.width = `${20 + (frame % 9)}px`;
+        // The picture is painted again, the same.
+        if (slot) slot.style.outline = `1px solid rgba(0, 0, 0, ${(frame % 2) / 100})`;
+        frame += 1;
+        requestAnimationFrame(next);
+      };
+      next();
+    }, SOLID.image.url);
+    for (const tint of [undefined, ORANGE] as const) {
+      await change(page, { tint });
+      await settle(page, 6);
+      // 5, as for each picture smaller than its file.
+      await colours(page, await part(), none, tint ?? "#ffffff", 5);
+    }
+  });
+
+  // Before that, CSS would paint nothing: a video of a page held at that moment shows it, a screenshot comes too late.
+  test("a picture that becomes smaller than its file waits for each of its files to be decoded", async ({ page }) => {
+    await spawn(page, { ...BIG, tint: ORANGE });
+    await settle(page);
+    const decoding = await page.evaluateHandle(() => {
+      const { decode } = HTMLImageElement.prototype;
+      const waiting: (() => void)[] = [];
+      HTMLImageElement.prototype.decode = async function () {
+        await new Promise<void>((go) => waiting.push(go));
+        return decode.call(this);
+      };
+      return waiting;
+    });
+    /** Lets the last one that waits go on, once `count` of them wait. */
+    const end = (count: number) => decoding.evaluate(async (waiting, much) => {
+      while (waiting.length < much) await new Promise(requestAnimationFrame);
+      waiting.pop()?.();
+    }, count);
+    const canvases = page.locator("[data-gwen-slot] canvas");
+    // 14 frames: a colour that stays 10 of them is an old one.
+    const seen = async (frames = 5) => {
+      await settle(page, frames);
+      return { canvases: await canvases.count(), filters: await filtered(page) };
+    };
+    const [canvas, filter, file] = [{ canvases: 1, filters: 0 }, { canvases: 0, filters: 1 }, { canvases: 0, filters: 0 }];
+    await seen(14);
+    // Its colour is an old one: the part in this colour is asked first, then the part as it is, which is no use alone.
+    await page.evaluate(() => globalThis.__images?.camera(0.1));
+    expect(await seen()).toEqual(canvas);
+    await end(2);
+    expect(await seen()).toEqual(canvas);
+    await end(1);
+    await expect.poll(() => seen()).toEqual(file);
+    // A new colour: a filter on the part, until the part has a file in this colour.
+    await change(page, { tint: "#00ff00" });
+    expect(await seen(14)).toEqual(filter);
+    await end(1);
+    await expect.poll(() => seen()).toEqual(file);
+  });
+
+  test("a zoom that trembles about the size of the file does not change the way at each frame", async ({ page }) => {
+    await spawn(page, { ...BIG, tint: ORANGE });
+    const changes = await page.evaluate(async () => {
+      const el = document.querySelector("[data-gwen-slot] > div");
+      const frames = async (list: readonly number[]) => {
+        for (const zoom of list) {
+          globalThis.__images?.camera(zoom);
+          await new Promise(requestAnimationFrame);
+        }
+      };
+      let seen = 0;
+      const watch = new MutationObserver((all) => void (seen += all.filter(({ addedNodes }) => addedNodes.length > 0).length));
+      if (el) watch.observe(el, { childList: true });
+      // One pixel of the file is one pixel of the screen at a zoom of 1/6.
+      do await frames(Array.from({ length: 30 }, () => 0.12));
+      while (document.querySelector("[data-gwen-slot] canvas")); // its part is not decoded yet
+      const small = seen;
+      await frames(Array.from({ length: 60 }, (_, at) => (at % 2 ? 0.98 : 1.04) / 6));
+      const trembled = seen - small;
+      await frames(Array.from({ length: 10 }, () => 0.25));
+      return { small, trembled, large: seen - small - trembled };
+    });
+    expect(changes).toEqual({ small: 1, trembled: 0, large: 1 });
+  });
+
+  for (const [name, look, files] of [["", SOLID, 0], [", smaller than its file", { ...SOLID, w: 9 }, 1], [", with repeat", { ...SOLID, repeat: [8, 8], w: 30, h: 30 }, 1]] as const)
+    test(`100 actors with one colour that stays: one file at most, and nothing to filter when they move${name}`, async ({ page }) => {
+      await known(page, look, ORANGE, files > 0);
+      const count = await counted(page);
+      const first = await page.evaluate(async (one) => {
+        for (let i = 0; i < 100; i += 1)
+          globalThis.__images?.spawn(`a${i}`, { ...one, tint: (["#fa0", "#ffaa00", "#FFAA00"] as const)[i % 3] }, [(i % 12) * 40 - 220, Math.floor(i / 12) * 40 - 160], 1, i);
+        await new Promise(requestAnimationFrame);
+        return document.querySelectorAll('[data-gwen-slot] > div[style*="filter("]').length;
+      }, look);
+      expect(first).toBe(files * 100);
+      await expect.poll(() => filtered(page)).toBe(0);
+      // A size, a side or a pose leaves the colour, and its file.
+      await page.evaluate((w) => globalThis.__images?.set("a1", { w, flipX: true }), (look.w ?? 30) - 1);
+      await settle(page);
+      expect(await filtered(page)).toBe(0);
+      // One more actor has the file at once.
+      await spawn(page, { ...look, tint: "#ffaa00" });
+      expect(await filtered(page)).toBe(0);
+      expect(await count.evaluate(({ made }) => made)).toBe(files);
+    });
+
+  for (const [name, every, files] of [["that comes back every 20 frames", 5, 8], ["that is new at each frame", 1, 0]] as const)
+    test(`a crowd smaller than its file, with a part ${name}: ${files} files made`, async ({ page }) => {
+      const count = await counted(page);
+      const filters = await page.evaluate(async ([look, frames, parts]) => {
+        let seen = 0;
+        const partAt = (at: number) => [at % parts, 8, 32, 32] as const;
+        for (let i = 0; i < 12; i += 1) globalThis.__images?.spawn(`a${i}`, { ...look, frame: partAt(0), tint: "#ffaa00" }, [i * 40 - 220, 0]);
+        // The parts have their files after some turns of the animation.
+        for (let frame = 0; frame < 80; frame += 1) {
+          if (frame % frames === 0) for (let i = 0; i < 12; i += 1) globalThis.__images?.set(`a${i}`, { frame: partAt(frame / frames) });
+          await new Promise(requestAnimationFrame);
+          if (frame >= 60) seen += document.querySelectorAll('[data-gwen-slot] > div[style*="filter("]').length;
+        }
+        return seen;
+      }, [{ ...SOLID, w: 9 }, every, every === 5 ? 4 : 32] as const);
+      expect({ files: await count.evaluate(({ made }) => made), filters }).toEqual({ files, filters: 0 });
+    });
+
+  test("a part that moves every 3 frames keeps its way, and is sharp once it comes back", async ({ page }) => {
+    const look = { ...SOLID, frame: [0, 0, 32, 32], w: 9, tint: ORANGE } as const;
+    const changes = (parts: number, first: number) =>
+      page.evaluate(async ([many, from, one]) => {
+        // In the same frame: a slow page would else show it long enough to get a file.
+        if (many === 16) globalThis.__images?.spawn("hero", one, [0, 0]);
+        const el = document.querySelector("[data-gwen-slot] > div");
+        let seen = 0;
+        const watch = new MutationObserver((all) => void (seen += all.filter(({ addedNodes }) => addedNodes.length > 0).length));
+        if (el) watch.observe(el, { childList: true });
+        for (let frame = 0; frame < 48; frame += 1) {
+          // Not the first turn: its parts get their files.
+          if (frame < 3 * many && many < 16) seen = 0;
+          if (frame % 3 === 0) globalThis.__images?.set("hero", { frame: [from + ((frame / 3) % many), 8, 32, 32] });
+          await new Promise(requestAnimationFrame);
+        }
+        return seen;
+      }, [parts, first, look] as const);
+    const count = await counted(page);
+    // Each part is new: it stays as it came, and makes no file.
+    expect({ changes: await changes(16, 0), files: await count.evaluate(({ made }) => made) }).toEqual({ changes: 0, files: 0 });
+    // At most one: from the canvas to the files.
+    expect(await changes(4, 20)).toBeLessThanOrEqual(1);
+    await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(0);
+  });
+
+  test("a part that moves every 12 to 15 frames does not go from soft to sharp each time", async ({ page }) => {
+    const changes = await page.evaluate(async (look) => {
+      globalThis.__images?.spawn("hero", look, [0, 0]);
+      const el = document.querySelector("[data-gwen-slot] > div");
+      let seen = 0;
+      const watch = new MutationObserver((all) => void (seen += all.filter(({ addedNodes }) => addedNodes.length > 0).length));
+      if (el) watch.observe(el, { childList: true });
+      for (let part = 0; part < 12; part += 1) {
+        globalThis.__images?.set("hero", { frame: [part, 8, 32, 32] });
+        for (let left = [12, 14, 13, 15][part % 4] ?? 0; left > 0; left -= 1) await new Promise(requestAnimationFrame);
+      }
+      return seen;
+    }, { ...SOLID, frame: [0, 0, 32, 32], w: 9, tint: ORANGE } as const);
+    // The first part gets its file, the second one goes back to a canvas.
+    expect(changes).toBeLessThanOrEqual(2);
+    // The last one stays: it is sharp.
+    await settle(page, 30);
+    await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(0);
+  });
+
+  test("the files of the parts that are shown no more are freed, but the last 16 MB", async ({ page }) => {
+    const image = await white(page);
+    await page.evaluate((file) => globalThis.__images?.preload(file), image);
+    const count = await counted(page);
+    // 24 parts of 1 MB each.
+    await page.evaluate(([file, tint]) => {
+      for (let at = 0; at < 24; at += 1)
+        globalThis.__images?.spawn(`a${at}`, { image: file, frame: [at, 0, 512, 512], w: 40, tint }, [(at % 8) * 60 - 210, 0]);
+    }, [image, ORANGE] as const);
+    await expect.poll(() => count.evaluate(({ made }) => made)).toBe(24);
+    await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(0);
+    expect(await count.evaluate(({ freed }) => freed)).toBe(0);
+    await page.evaluate(() => {
+      for (let at = 0; at < 24; at += 1) globalThis.__images?.set(`a${at}`, { frame: [0, 0, 512, 512] });
+    });
+    // The browser frees them when it collects its garbage: asked here, or it does so when it likes.
+    await expect.poll(async () => {
+      await page.requestGC();
+      return count.evaluate(({ freed }) => freed);
+    }).toBeGreaterThanOrEqual(5);
+    expect(await count.evaluate(({ made, freed }) => made - freed)).toBeGreaterThanOrEqual(15);
+  });
+
+  for (const [wide, left] of [[256, 0], [257, 1]] as const)
+    test(`a colour that stays ${left ? "makes no" : "makes a"} file of a part of ${wide} by 256`, async ({ page }) => {
+      // Its colour is an old one when it gets smaller than its file.
+      await page.evaluate(() => globalThis.__images?.camera(8));
+      await spawn(page, { image: await white(page), frame: [0, 0, wide, 256], w: 40, tint: ORANGE });
+      await settle(page, 14);
+      await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(1);
+      await page.evaluate(() => globalThis.__images?.camera(1));
+      await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(0);
+      await settle(page, 6);
+      expect(await filtered(page)).toBe(left);
+    });
+});
