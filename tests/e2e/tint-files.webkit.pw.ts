@@ -244,9 +244,12 @@ test.describe("on a dense screen", () => {
         }, [image, used, first, frames, sharp, moving, time] as const);
       // The first turn has new parts, and the second one makes the files. With the ones of no colour, that can be over
       // 16 MB for a moment: the third one makes again what was lost.
-      await turn(0, canvases > 0 ? 128 : 600, colors, canvases === 0);
-      // From here the game waits while the test does: a slow collection is not a pause of the pictures.
-      const time = await pace(page, 60);
+      // The game waits while the test does: a slow collection is not a pause of the pictures. With five colours, from the
+      // start: next to other tests, a crowd in canvases takes seconds on the screen's own frames. With two or three, from
+      // the end of this turn.
+      let time = canvases > 0 ? await pace(page, 60) : undefined;
+      await turn(0, canvases > 0 ? 128 : 600, colors, canvases === 0, time);
+      time ??= await pace(page, 60);
       const before = await count.evaluate(({ made }) => made);
       // A file that is not held any more is lost now, not when the browser likes.
       await page.requestGC();
