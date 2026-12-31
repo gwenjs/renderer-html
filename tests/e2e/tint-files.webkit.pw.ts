@@ -1,6 +1,8 @@
 /** In WebKit, the pictures drawn with fewer pixels than their file has: the change of way, and the files of a tint (#91). */
 import { expect, test } from "@playwright/test";
-import { BIG, change, clock, colours, counted, decodings, filesOf, filtered, known, ORANGE, OVER, settle, SOLID, spawn, start, VIEWPORT, warm, white } from "./support/tints.js";
+import { pace } from "./support/pace.js";
+import type { Pace } from "./support/pace.js";
+import { BIG, change, colours, counted, decodings, filesOf, filtered, known, ORANGE, settle, SOLID, spawn, start, VIEWPORT, warm, white } from "./support/tints.js";
 
 test.describe("on a dense screen", () => {
   test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
@@ -217,10 +219,9 @@ test.describe("on a dense screen", () => {
     test(`an animated crowd of ${colors} colours: its parts ${how}, and no turn makes a file or changes one`, async ({ page }) => {
       const image = await white(page);
       const count = await counted(page);
-      const time = await clock(page);
-      /** `sharp`: 600 frames at most, until no canvas shows for a whole turn. */
-      const turn = (first: number, frames: number, used: number = colors, sharp = false) =>
-        page.evaluate(async ([file, many, from, length, files, much]) => {
+      /** `sharp`: 600 frames at most, until no canvas shows for a whole turn. `time`: gives the frames, not the screen. */
+      const turn = (first: number, frames: number, used: number = colors, sharp = false, time?: Pace) =>
+        page.evaluate(async ([file, many, from, length, files, much, given]) => {
           const partAt = (frame: number, i: number) => [((Math.floor(frame / 2) + i * 3) % 16) * 50, 0, 256, 256] as const;
           const tints = ["#ff8800", "#00ff88", "#8800ff", "#88ff00", "#0088ff"] as const;
           const all = Array.from({ length: much }, (_, i) => `a${i}`);
@@ -235,28 +236,31 @@ test.describe("on a dense screen", () => {
           const canvases = () => document.querySelectorAll("[data-gwen-slot] canvas").length;
           for (let [frame, none] = [from, 0]; frame < from + length && !(files && none >= 32); frame += 1) {
             if (frame % 2 === 0) for (const [i, name] of all.entries()) globalThis.__images?.set(name, { frame: partAt(frame, i), tint: tints[i % many] });
-            await new Promise(requestAnimationFrame);
+            await (given ? given.frame() : new Promise(requestAnimationFrame));
             none = canvases() > 0 ? 0 : none + 1;
           }
           watch.disconnect();
           return { changes, canvases: canvases() };
-        }, [image, used, first, frames, sharp, moving] as const);
+        }, [image, used, first, frames, sharp, moving, time] as const);
       // The first turn has new parts, and the second one makes the files. With the ones of no colour, that can be over
       // 16 MB for a moment: the third one makes again what was lost.
       await turn(0, canvases > 0 ? 128 : 600, colors, canvases === 0);
+      // From here the game waits while the test does: a slow collection is not a pause of the pictures.
+      const time = await pace(page, 60);
       const before = await count.evaluate(({ made }) => made);
       // A file that is not held any more is lost now, not when the browser likes.
       await page.requestGC();
-      const seen = await turn(128, 64);
+      const seen = await turn(128, 64, colors, false, time);
       const made = await count.evaluate((now) => now.made);
       expect({ made: made - before, ...seen }).toEqual({ made: 0, changes: 0, canvases });
       expect(await filtered(page)).toBe(0);
       // 61 files are 16 MB.
       if (canvases > 0) expect(before).toBeLessThanOrEqual(61);
-      // With one colour, all the parts are files again, 4 seconds later.
-      await turn(192, 32, 1);
-      await time.evaluate(({ pass }, ms) => pass(ms), OVER);
-      expect((await turn(224, 600, 1, true)).canvases).toBe(0);
+      // With one colour, all the parts are files again, 4 seconds later: at frame 503.
+      await turn(192, 64, colors, false, time);
+      expect((await turn(256, 232, 1, false, time)).canvases).toBe(canvases);
+      await turn(488, 30, 1, false, time);
+      expect(await turn(518, 32, 1, false, time)).toEqual({ changes: 0, canvases: 0 });
     });
 
   test("the files of the parts that are shown no more are freed, but the last 16 MB", async ({ page }) => {

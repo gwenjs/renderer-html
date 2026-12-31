@@ -208,18 +208,6 @@ export const decodings = async (page: Page) => {
       }, count),
   };
 };
-/**
- * From now on, the clock of the page only goes on by what the test passes. A crowd does not read it: it counts the
- * seconds of the game. `tint-time.webkit.pw.ts` has the tests that end one.
- */
-export const clock = (page: Page) =>
-  page.evaluateHandle(() => {
-    let now = performance.now();
-    performance.now = () => now;
-    return { pass: (ms: number) => void (now += ms) };
-  });
-/** The time for which a crowd counts once it is over. */
-export const OVER = 4000;
 
 export const VIEWPORT = { width: 480, height: 360 };
 export const start = async (page: Page, baseURL?: string) => {

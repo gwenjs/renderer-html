@@ -11,7 +11,7 @@ export const parts = (count: number, first = 0, held = 2): readonly number[] =>
  * From now on, the game has a frame only when the test asks for one, and `rate` of them are a second for it. The files
  * that a frame asks are there at the next one.
  */
-const pace = (page: Page, rate: number) =>
+export const pace = (page: Page, rate: number) =>
   page.evaluateHandle(async (fps) => {
     const { requestAnimationFrame: next } = window;
     const { getContext, toBlob } = HTMLCanvasElement.prototype;
@@ -64,6 +64,8 @@ const pace = (page: Page, rate: number) =>
     };
   }, rate);
 
+export type Pace = Awaited<ReturnType<typeof pace>>;
+
 export interface Act {
   /** The part of each frame, again and again. Each actor is `apart` frames later than the one before: 7. */
   readonly turn: readonly number[];
@@ -78,21 +80,20 @@ export interface Act {
 
 /**
  * Four actors, each in its colour, the fewest for a crowd. `play` gives the changes of way, the files made, and at the
- * end the actors that are soft, in a canvas: how many, and whether the first one and `over` are. `twins`: four more,
- * with the same parts and colours. `leave` ends them, then still sets them, as a game can.
+ * end the actors that are soft, in a canvas: how many, and whether the first one and `over` are.
  */
-export async function stage(page: Page, { rate = 30, twins = false }: { rate?: number; twins?: boolean } = {}) {
+export async function stage(page: Page, { rate = 30 }: { rate?: number } = {}) {
   await page.setViewportSize(VIEWPORT);
   const image = await white(page);
-  const game = await page.evaluateHandle(([file, tints, { frame, made }, fps, two]) => {
-    const all = (two ? [...tints, ...tints] : tints).map((_, i) => `a${i}`);
-    const ends = all.map((name, i) =>
-      globalThis.__images?.spawn(name, { image: file, frame: [0, 0, 256, 256], w: 40, tint: tints[i % 4] }, [i * 44 - 200, 0]));
+  const game = await page.evaluateHandle(([file, tints, { frame, made }, fps]) => {
+    const all = tints.map((_, i) => `a${i}`);
+    for (const [i, name] of all.entries())
+      globalThis.__images?.spawn(name, { image: file, frame: [0, 0, 256, 256], w: 40, tint: tints[i] }, [i * 44 - 200, 0]);
     const slots = () => [...document.querySelectorAll("[data-gwen-slot]")];
     const soft = (slot: Element | undefined) => !!slot?.querySelector("canvas");
     let at = 0;
-    const play = async ({ turn, seconds, apart = 7, still = 0, image: other = file, over = false }: Act) => {
-      const lookOf = (i: number) => ({ image: other, frame: [(turn[(at + (i % 4) * apart) % turn.length] ?? 0) * 20, 0, 256, 256] }) as const;
+    return async ({ turn, seconds, apart = 7, still = 0, image: other = file, over = false }: Act) => {
+      const lookOf = (i: number) => ({ image: other, frame: [(turn[(at + i * apart) % turn.length] ?? 0) * 20, 0, 256, 256] }) as const;
       let changes = 0;
       const watch = new MutationObserver((seen) => void (changes += seen.filter(({ addedNodes }) => addedNodes.length > 0).length));
       for (const slot of slots()) if (slot.firstElementChild) watch.observe(slot.firstElementChild, { childList: true });
@@ -105,14 +106,6 @@ export async function stage(page: Page, { rate = 30, twins = false }: { rate?: n
       watch.disconnect();
       return { changes, files: made() - before, soft: slots().filter(soft).length, first: soft(slots()[0]), over: soft(slots()[all.length]) };
     };
-    const leave = () => {
-      for (const end of ends.splice(4)) end?.();
-      for (const name of all.splice(4)) globalThis.__images?.set(name, { image: { kind: "image", key: "late", url: "/late.gif" } });
-    };
-    return { play, leave };
-  }, [image, TINTS, await pace(page, rate), rate, twins] as const);
-  return {
-    play: (act: Act) => game.evaluate(({ play }, one) => play(one), act),
-    leave: () => game.evaluate(({ leave }) => leave()),
-  };
+  }, [image, TINTS, await pace(page, rate), rate] as const);
+  return { play: (act: Act) => game.evaluate((run, one) => run(one), act) };
 }
