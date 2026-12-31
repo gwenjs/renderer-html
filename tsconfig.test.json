@@ -2,5 +2,5 @@
   "extends": "./tsconfig.json",
   "compilerOptions": { "rootDir": ".", "noEmit": true, "types": ["node", "vitest/globals", "@gwenjs/vite/virtual"], "paths": { "@gwenjs/renderer-html": ["./src/index.ts"], "@gwenjs/renderer-html/extension": ["./src/extension.ts"], "@gwenjs/renderer-html/module": ["./src/module.ts"], "@gwenjs/renderer-html/visual": ["./src/visual.ts"], "@gwenjs/renderer-html/hud": ["./src/hud.ts"], "arcade-kit": ["./fixtures/app-visual/kits/arcade-kit/index.d.ts"] } },
   "include": ["src", "tests", "examples", "fixtures"],
-  "exclude": ["fixtures/app-drawing", "fixtures/app-hud"]
+  "exclude": ["fixtures/app-drawing", "fixtures/app-hud", "fixtures/app-clock"]
 }
