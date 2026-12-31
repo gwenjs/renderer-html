@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
+import { htmlElement } from "./support/elements.js";
 import { closeSessions, camera, inner, LAYERS, openSession } from "./support/host.js";
 
 afterEach(closeSessions);
@@ -110,7 +111,7 @@ describe("renderer-html on the engine:render hook (real engine)", () => {
     const atInit: string[] = [];
     // Registered after the plugin: runs after its own engine:init hook.
     handle.engine.hooks.hook("engine:init", () => {
-      atInit.push((layer.firstElementChild as HTMLElement).style.transform);
+      atInit.push(htmlElement(layer.firstElementChild).style.transform);
     });
     await handle.advance(1, 1 / 60);
     expect(atInit).toEqual(["translate(400px, 300px) scale(1)"]);
