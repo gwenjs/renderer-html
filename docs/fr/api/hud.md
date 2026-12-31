@@ -28,7 +28,7 @@ Appelez-la dans la factory d'un acteur, d'un système ou d'une scène : `useHudT
 - Le texte disparaît avec son propriétaire. Tant que sa scène dort ou que son acteur attend dans son pool, il est caché et ne prend pas de place. Sous une scène modale, il reste affiché.
 - Un clic sur un texte va au jeu qui est dessous.
 
-La [suite HUD](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/fr/kit/plugin-conformance.md#hud) de GWEN contrôle les coins, l'empilement, les textes vides et `set` sur des captures d'écran : dans Chromium, à densité 1 et 2.
+La [suite HUD](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/fr/kit/plugin-conformance.md#suite-hud-hud) de GWEN contrôle les coins, l'empilement, les textes vides et `set` sur des captures d'écran : dans Chromium, à densité 1 et 2.
 
 ## Style
 
