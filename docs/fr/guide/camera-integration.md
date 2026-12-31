@@ -28,6 +28,13 @@ active dans le hook `engine:render`. Un viewport sans caméra orthographique act
 perspective) utilise une caméra virtuelle en `(0, 0)` avec zoom 1 : sans caméra,
 le monde `(0, 0)` est au centre du viewport.
 
+### Un jeu que la page étire
+
+Un jeu peut avoir sa propre taille, donnée par un `screenSizeProvider` : 640 par 360 dans un élément de 320 par 180,
+par exemple. Un renderer canvas étire alors son image jusqu'à l'élément. Dans un tel jeu, un layer monde est étiré avec
+l'image. Le contenu d'un layer écran ne l'est pas : il est en pixels de la page, donc un texte garde sa taille, alors que
+`useScreen()` compte en pixels du jeu. Le cadre d'un layer écran avec un `viewportId` couvre toujours son viewport.
+
 ### Entre deux pas
 
 Avec un pas fixe (`physicsHz`), un layer monde est dessiné entre les deux derniers pas de
@@ -122,6 +129,9 @@ slot d'entité (syncWorldPosition) :
 slot d'entité (follow) :
   transform-origin: 0 0
   transform: translate(worldX, worldY) rotate(rotation) scale(scaleX, scaleY)
+
+Un jeu que la page étire : scale(elementW / gameW, elementH / gameH) vient en premier
+dans la div intérieure, et les quatre côtés de la div extérieure sont multipliés par ces nombres.
 
 Résultat : screenX = vpW/2 + (worldX - camX*px) * zoom ✓ (px = py = 1 sans parallax)
 ```

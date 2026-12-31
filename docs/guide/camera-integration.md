@@ -28,6 +28,13 @@ orthographic camera (no camera provider, no camera for that viewport, an inactiv
 camera or a perspective one) uses a virtual camera at `(0, 0)` with zoom 1: without
 a camera, world `(0, 0)` is at the viewport centre.
 
+### A game that the page stretches
+
+A game can have a size of its own, from a `screenSizeProvider`: 640 by 360 in an element of 320 by 180, for example.
+A canvas renderer then stretches its picture to the element. In such a game, a world layer is stretched with the
+picture. The content of a screen layer is not: it is in pixels of the page, so a text keeps its size, while
+`useScreen()` counts in pixels of the game. The box of a screen layer with a `viewportId` still covers its viewport.
+
 ### Between two steps
 
 With a fixed step (`physicsHz`), a world layer is drawn between the last two steps of
@@ -118,6 +125,9 @@ entity slot (syncWorldPosition):
 entity slot (follow):
   transform-origin: 0 0
   transform: translate(worldX, worldY) rotate(rotation) scale(scaleX, scaleY)
+
+A game that the page stretches: scale(elementW / gameW, elementH / gameH) comes first
+in the inner div, and the outer div has its four sides multiplied by the same numbers.
 
 Result: screenX = vpW/2 + (worldX - camX*px) * zoom ✓ (px = py = 1 without parallax)
 ```

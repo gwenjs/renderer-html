@@ -29,7 +29,8 @@
  * The plugin iterates all active viewports each frame and calls `applyViewportTransforms`
  * for each. Static viewports registered by the render host are bootstrapped in `engine:init`.
  * A layer takes the pixels that GWEN gives to its viewport (`writeViewportRect`, with the optional
- * `screenService`), so it ends where the canvas of another renderer ends.
+ * `screenService`), so it ends where the canvas of another renderer ends. In a page that stretches the
+ * game to its element, it is stretched like this canvas (`stretch.ts`).
  * Dynamic viewports added via `useViewportManager()` are handled by the
  * `viewport:add`, `viewport:resize`, and `viewport:remove` hooks.
  */
@@ -111,6 +112,8 @@ export const HTMLRendererPlugin = definePlugin(
             out.height /= info.dpr;
             return true;
           },
+          // Between two pictures of the game: the page is about to paint the layers.
+          onStretch: () => applyViewports(),
           contentAdapters: { registry: adapters, errors: full.errors },
           log,
         });
@@ -192,6 +195,12 @@ export const HTMLRendererPlugin = definePlugin(
           } else {
             service.applyViewportTransforms(id, 0, 0, 1, region);
           }
+        };
+
+        const applyViewports = (): void => {
+          // The next render places the new slots, takes the old ones away and applies the regions.
+          if (leaving?.waiting) return;
+          for (const [id, { region }] of viewportManager.getAll()) applyViewport(id, region);
         };
 
         /** Following handles, then the cameras: a handle moves with or without a camera. */
