@@ -1,0 +1,84 @@
+import { HTMLRendererPlugin } from "@gwenjs/renderer-html";
+import { RenderHostPlugin, ScreenPlugin, StaticSizeProvider } from "@gwenjs/renderer-core";
+import { defineActor, useActor } from "#gwen/actor";
+import { createEngine, withCleanup } from "#gwen/core";
+import { defineScene, onEnter } from "#gwen/scene";
+import { useImage } from "#gwen/visual";
+import type { ImageLook } from "@gwenjs/renderer-html/visual";
+
+/** What the Playwright spec drives. */
+export interface StretchedLab {
+  /** Puts a box of 16 by 16 at a point of the world of `main`. The camera is at `camera`, with this zoom. */
+  show(point: readonly [x: number, y: number], camera: readonly [x: number, y: number], zoom: number): void;
+  /** `main` on the left half, `right` on the other one. */
+  halves(): void;
+  clicks(): number;
+  /** Spawns an actor at (0, 0) drawn as `look`. */
+  draw(look: ImageLook): Promise<void>;
+}
+
+declare global {
+  interface Window {
+    stretchedLab?: StretchedLab;
+  }
+}
+
+/** Starts a second game in `#game`. `?640x360`: it has this size of its own, whatever its element has. */
+export const Page = defineScene("page", () => {
+  onEnter(async () => {
+    const container = document.getElementById("game");
+    if (container === null) throw new Error("no #game in the page");
+    const [, width, height] = /^\?(\d+)x(\d+)$/.exec(location.search) ?? [];
+    const own = { width: Number(width), height: Number(height), dpr: devicePixelRatio };
+    const engine = await createEngine({ variant: "light", maxEntities: 16 });
+    await engine.use(RenderHostPlugin({ container }));
+    await engine.use(ScreenPlugin(width ? { sizeProvider: StaticSizeProvider(own) } : {}));
+    await engine.use(
+      HTMLRendererPlugin({
+        layers: {
+          // Under the other one: until `halves()`, it has no viewport and takes the whole element.
+          "world-right": { order: 5, coordinate: "world", viewportId: "right" },
+          world: { order: 10, coordinate: "world", viewportId: "main" },
+          view: { order: 20, viewportId: "main" },
+          "view-right": { order: 20, viewportId: "right" },
+          page: { order: 30 },
+        },
+      }),
+    );
+    let clicks = 0;
+    const box = engine.inject("renderer:html").allocateHandle("world", "box");
+    const button = document.createElement("button");
+    button.style.cssText = "position:absolute;left:-8px;top:-8px;width:16px;height:16px;padding:0;border:0";
+    button.addEventListener("click", () => (clicks += 1));
+    box.mount(button);
+    for (const [layer, id, top] of [["view", "text", 10], ["page", "title", 40]] as const)
+      engine
+        .inject("renderer:html")
+        .allocateHandle(layer, id)
+        .mount(`<p id="${id}" style="position:absolute;margin:0;left:10px;top:${top}px;width:50px;height:20px"></p>`);
+    await engine.start();
+    window.stretchedLab = {
+      show([x, y], [cx, cy], zoom) {
+        box.syncWorldPosition(x, y);
+        engine.inject("cameraManager").set("main", {
+          worldTransform: { position: { x: cx, y: cy, z: 0 }, rotation: { x: 0, y: 0, z: 0 } },
+          projection: { type: "orthographic", zoom, near: -1, far: 1 },
+          viewportId: "main",
+          active: true,
+          priority: 0,
+        });
+      },
+      halves() {
+        const viewports = engine.inject("viewportManager");
+        viewports.set("main", { x: 0, y: 0, width: 0.5, height: 1 });
+        viewports.set("right", { x: 0.5, y: 0, width: 0.5, height: 1 });
+      },
+      clicks: () => clicks,
+      async draw(look) {
+        const Picture = defineActor(() => void useImage(look));
+        await engine.use(Picture.plugin);
+        engine.run(() => withCleanup(() => useActor(Picture).spawn({ at: [0, 0] })));
+      },
+    };
+  });
+});
