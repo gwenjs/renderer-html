@@ -2,88 +2,28 @@
 // Real engine, real scenes, real render host, real plugin (happy-dom).
 import { afterEach, describe, expect, it } from "vitest";
 import { withCleanup } from "#gwen/core";
-import {
-  defineActor,
-  defineActorPool,
-  onStart,
-  useActor,
-  useActorPool,
-  useEntityId,
-  useTransform,
-} from "#gwen/actor";
-import { defineScene, onEnter, useScenes, useSystem } from "#gwen/scene";
-import { defineSystem, onUpdate } from "#gwen/system";
+import { useActor } from "#gwen/actor";
+import { defineScene, onEnter, useScenes } from "#gwen/scene";
 import { startScenes } from "@gwenjs/core/testing";
 import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
-import { entityIndex } from "@gwenjs/schema";
-import type { EntityId } from "@gwenjs/schema";
 import { useHTML } from "../src/composables/use-html.js";
 import { RENDERER_HTML_PLUGIN_NAME } from "../src/extension.js";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
 import type { HTMLRendererHandle } from "../src/html-handle.js";
 import { closeSessions, LAYERS, openSession, spawnAt } from "./support/host.js";
 import type { Session } from "./support/host.js";
+import { defineShot, DT, expectPlaced, followNew, HIDDEN, inUpdate, look, openGame, ORIGIN, pictures, POSE } from "./support/pictures.js";
 
 afterEach(closeSessions);
 
-const DT = 1 / 60;
 /** A picture of 144 Hz: most of them run no fixed step at `physicsHz` 60. */
 const SHORT = 1 / 144;
-const POSE = "translate(300px, 200px)";
-/** Drawn, not placed: the origin of the layer. */
-const ORIGIN = "untouched";
-const HIDDEN = "hidden";
-
-/** What a paint would show of slot `key` now, with no render in between. */
-function look(session: Session, key = "enemy"): string {
-  const slot = session.container.querySelector(`[data-gwen-slot="${key}"]`);
-  if (!(slot instanceof HTMLElement)) return "absent";
-  if (slot.style.display === "none" || slot.style.visibility === "hidden") return HIDDEN;
-  return slot.style.transform === "" ? ORIGIN : slot.style.transform;
-}
-
-/** The looks of `count` pictures of `dt` seconds. */
-async function pictures(session: Session, count: number, dt = DT, key = "enemy"): Promise<string[]> {
-  const seen: string[] = [];
-  for (let at = 0; at < count; at += 1) {
-    await session.handle.advance(1, dt);
-    seen.push(look(session, key));
-  }
-  return seen;
-}
 
 /** Every look is hidden or the pose, and the element ends drawn at its pose. */
 function expectNeverAway(seen: readonly string[], pose = POSE): void {
   expect(seen.filter((one) => one !== HIDDEN && one !== pose)).toEqual([]);
   expect(seen.at(-1)).toBe(pose);
-}
-
-/** Every look is the pose: never hidden, never at another place. */
-function expectPlaced(seen: readonly string[], pose = POSE): void {
-  expect(seen).toEqual(seen.map(() => pose));
-}
-
-/** An actor that mounts the element in `layer` and follows itself. */
-function defineShot(layer: string, key = "enemy") {
-  return defineActor(() => {
-    const id = useEntityId();
-    useTransform();
-    const html = useHTML(layer, key);
-    onStart(() => {
-      html.mount("<b>e</b>");
-      html.follow(id);
-    });
-  });
-}
-
-/** A mounted element of a running game. It follows nothing yet. */
-async function openGame(physicsHz = 60, layer = "hud") {
-  const session = await openSession({}, true, physicsHz);
-  await session.handle.advance(2, DT);
-  const [html] = session.handle.engine.run(() => withCleanup(() => useHTML(layer, "enemy")));
-  html.mount("<b>e</b>");
-  return { session, html, time: session.handle.engine.time };
 }
 
 /** A handle on the slot of the element. */
@@ -99,24 +39,6 @@ async function installRenderer(session: Session): Promise<void> {
   await engine.use(ScreenPlugin({ sizeProvider: MockSizeProvider({ width: 800, height: 600 }) }));
   await engine.use(HTMLRendererPlugin({ layers: LAYERS }));
   await session.handle.advance(1, DT);
-}
-
-/** Follow an actor spawned now at `x`, `y`: it has no pose yet. */
-function followNew(session: Session, html: HTMLRendererHandle, x = 300, y = 200): EntityId {
-  const id = spawnAt(session, x, y);
-  html.follow(id);
-  return id;
-}
-
-/** The look after one picture in which `run` happens in `engine:update`, as the code of a system does. */
-async function inUpdate(session: Session, run: () => void): Promise<string> {
-  let done = false;
-  session.handle.engine.hooks.hook("engine:update", () => {
-    if (!done) run();
-    done = true;
-  });
-  await session.handle.advance(1, DT);
-  return look(session);
 }
 
 describe.each([60, 0])("physicsHz %i", (physicsHz) => {
@@ -482,127 +404,4 @@ describe("in a hold", () => {
     expectPlaced([look(session), ...(await pictures(session, 3))]);
     expect(errors).toEqual([]);
   });
-});
-
-/** The place of the second life of a pooled actor. */
-const SECOND = "translate(70px, 80px)";
-
-/** A running game with a pool of one actor that mounts an element of its own, `shot`, and follows itself. */
-async function openPool(physicsHz: number) {
-  const game = await openGame(physicsHz);
-  const { engine } = game.session.handle;
-  const Shot = defineShot("hud", "shot");
-  const Shots = defineActorPool(Shot, { size: 1 });
-  await engine.use(Shot.plugin);
-  await engine.use(Shots.plugin);
-  return { ...game, pool: engine.run(() => useActorPool(Shots)) };
-}
-
-describe.each([60, 0])("made in a hold, physicsHz %i", (physicsHz) => {
-  it.each(["hud", "world"])(
-    "spawned in the own update of a modal, %s layer: hidden for one picture, then at its place while the menu is open",
-    async (layer) => {
-      const session = await openSession({}, true, physicsHz, { scenes: true });
-      const { engine } = session.handle;
-      const Shot = defineShot(layer);
-      let spawned = false;
-      const Menu = defineSystem("menu", () => {
-        const shots = useActor(Shot);
-        onUpdate(() => {
-          if (!spawned) shots.spawn({ at: [300, 200] });
-          spawned = true;
-        });
-      });
-      const Level = defineScene("Level", () => {});
-      const Pause = defineScene("Pause", () => void useSystem(Menu()), { overlay: "modal" });
-      await startScenes(
-        engine,
-        (registry) => {
-          registry.register(Level);
-          registry.register(Pause);
-        },
-        "Level",
-      );
-      await session.handle.advance(3, DT);
-      expect((await engine.run(() => useScenes()).push("Pause")).ok).toBe(true);
-      expect(await pictures(session, 4)).toEqual([HIDDEN, POSE, POSE, POSE]);
-      expect(engine.time.simulationHoldReasons).toEqual(["overlay"]);
-    },
-  );
-
-  it("under a parent: hidden for one picture, then at its world place", async () => {
-    const { session, html, time } = await openGame(physicsHz);
-    const parent = spawnAt(session, 100, 50);
-    await session.handle.advance(3, DT);
-    time.holdSimulation();
-    const first = await inUpdate(session, () => {
-      const id = spawnAt(session, 20, 5);
-      const wasm = session.handle.bridge.engine();
-      wasm.set_entity_parent(entityIndex(id), entityIndex(parent), false);
-      html.follow(id);
-    });
-    expect(first).toBe(HIDDEN);
-    expectPlaced(await pictures(session, 2), "translate(120px, 55px)");
-  });
-
-  it("an actor whose own place is the origin is seen: hidden for one picture, then placed at 0, 0", async () => {
-    const { session, html, time } = await openGame(physicsHz);
-    time.holdSimulation();
-    expect(await inUpdate(session, () => followNew(session, html, 0, 0))).toBe(HIDDEN);
-    expectPlaced(await pictures(session, 2), "translate(0px, 0px)");
-  });
-
-  it("follow(null) then syncWorldPosition moves the element in the hold, and it stays there after", async () => {
-    const { session, html, time } = await openGame(physicsHz);
-    const release = time.holdSimulation();
-    followNew(session, html);
-    expect(look(session)).toBe(HIDDEN);
-    expectPlaced(await pictures(session, 1));
-    html.follow(null);
-    html.syncWorldPosition(10, 20);
-    expectPlaced([look(session), ...(await pictures(session, 2))], "translate(10px, 20px)");
-    release();
-    expectPlaced([look(session), ...(await pictures(session, 2))], "translate(10px, 20px)");
-  });
-
-  it("a pooled actor given back before the hold, then followed: hidden in the hold and after, as outside a hold", async () => {
-    const { session, html, time, pool } = await openPool(physicsHz);
-    const id = pool.acquire({ at: [300, 200] });
-    await session.handle.advance(2, DT);
-    pool.release(id);
-    await session.handle.advance(2, DT);
-    const release = time.holdSimulation();
-    html.unmount();
-    html.mount("<b>e</b>");
-    html.follow(id);
-    expect(await pictures(session, 3)).toEqual([HIDDEN, HIDDEN, HIDDEN]);
-    release();
-    expect(await pictures(session, 3)).toEqual([HIDDEN, HIDDEN, HIDDEN]);
-  });
-
-  it("a pooled actor taken again in the hold: hidden while it is given back, at its new place on the next picture", async () => {
-    const { session, html, time, pool } = await openPool(physicsHz);
-    const id = pool.acquire({ at: [300, 200] });
-    await session.handle.advance(2, DT);
-    pool.release(id);
-    await session.handle.advance(2, DT);
-    const release = time.holdSimulation();
-    html.unmount();
-    html.mount("<b>e</b>");
-    html.follow(id);
-    expect(await pictures(session, 2)).toEqual([HIDDEN, HIDDEN]);
-    expect(pool.acquire({ at: [70, 80] })).toBe(id);
-    expectPlaced(await pictures(session, 3), SECOND);
-    release();
-    expectPlaced([look(session), ...(await pictures(session, 3))], SECOND);
-  });
-});
-
-it("physicsHz 60, a pooled actor made then given back in the hold before a picture: hidden in the hold and after", async () => {
-  const { session, time, pool } = await openPool(60);
-  const release = time.holdSimulation();
-  pool.release(pool.acquire({ at: [300, 200] }));
-  expect(await pictures(session, 3, DT, "shot")).toEqual([HIDDEN, HIDDEN, HIDDEN]);
-  release();
-  expect(await pictures(session, 3, DT, "shot")).toEqual([HIDDEN, HIDDEN, HIDDEN]);
 });
