@@ -521,7 +521,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   onCleanup(() => {
     gone = true;
     check = undefined;
-    want(NONE, wish);
+    wish = want(NONE, wish);
     tint?.leave?.();
   });
   return {
