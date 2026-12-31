@@ -18,6 +18,26 @@ export async function open(page: Page, size: string, css = ELEMENT): Promise<voi
   await page.waitForFunction(() => window.stretchedLab !== undefined);
   await giveCss(page, css);
 }
+/**
+ * Gives the element this CSS, then reads in the very same picture, as the browser paints it: the box `selector`, and how
+ * much the page stretches the width of the game.
+ */
+export const paintedWith = (page: Page, css: string, selector: string) =>
+  page.evaluate(async ([rule, inner]) => {
+    const game = document.getElementById("game");
+    await new Promise(requestAnimationFrame);
+    game?.setAttribute("style", rule);
+    // A task that the frame starts runs once the browser has laid it out.
+    await new Promise((done) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = done;
+      channel.port2.postMessage(0);
+    });
+    const { x, y, width, height } = game?.querySelector(inner)?.getBoundingClientRect() ?? new DOMRect();
+    const round = (value: number) => Math.round(value * 1000) / 1000;
+    return { box: [x, y, width, height].map(round), stretch: round((game?.clientWidth ?? 0) / (window.stretchedLab?.width() ?? 0)) };
+  }, [css, selector] as const);
+
 export async function giveCss(page: Page, css: string): Promise<void> {
   await page.evaluate((rule) => document.getElementById("game")?.setAttribute("style", rule), css);
   await settle(page);
