@@ -210,8 +210,8 @@ test.describe("on a dense screen", () => {
     await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(0);
   });
 
-  // 16 parts of 256 by 256 in each colour: 8 MB for two of them, 21 MB for five.
-  for (const [colors, how, canvases] of [[2, "are all files", 0], [5, "stay in their canvas", 10]] as const)
+  // 16 parts of 256 by 256 in each colour: 13 MB for three of them, 21 MB for five. And 4 MB with no colour, for a time.
+  for (const [colors, how, canvases, most] of [[2, "are all files", 0, 48], [3, "are all files", 0, 64], [5, "stay in their canvas", 10, 61]] as const)
     test(`an animated crowd of ${colors} colours: its parts ${how}, and no turn makes a file or changes one`, async ({ page }) => {
       const image = await white(page);
       const count = await counted(page);
@@ -238,12 +238,14 @@ test.describe("on a dense screen", () => {
       // The first turn has new parts, and the second one makes the files.
       await turn(0, 160);
       const before = await count.evaluate(({ made }) => made);
+      // A file that is not held any more is lost now, not when the browser likes.
+      await page.requestGC();
       const seen = await turn(160, 64);
       const made = await count.evaluate((now) => now.made);
       expect({ made: made - before, ...seen }).toEqual({ made: 0, changes: 0, canvases });
       expect(await filtered(page)).toBe(0);
-      // 16 MB.
-      expect(before * 256 * 256 * 4).toBeLessThanOrEqual(16e6);
+      // 61 files are 16 MB.
+      expect(before).toBeLessThanOrEqual(most);
       // With one colour, all the parts are files again, once the ones of the others are 240 frames old.
       expect((await turn(224, 340, 1)).canvases).toBe(0);
     });
