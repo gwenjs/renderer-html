@@ -4,6 +4,7 @@
  */
 import { describe, it, expect, afterEach } from 'vitest'
 import { HTMLRenderer } from '../src/html-renderer-service.js'
+import { htmlElement } from './support/elements.js'
 
 describe('layer templates — full lifecycle', () => {
   const containers: HTMLElement[] = []
@@ -58,7 +59,7 @@ describe('layer templates — full lifecycle', () => {
 
     // world_p1 should respond to applyViewportTransforms('p1', ...)
     service.applyViewportTransforms('p1', 0, 0, 1, { x: 0, y: 0, width: 0.5, height: 1 })
-    const inner = service.getLayerElement('world_p1').firstElementChild as HTMLElement
+    const inner = htmlElement(service.getLayerElement('world_p1').firstElementChild)
     expect(inner.style.transform).toBe('translate(200px, 300px) scale(1)')
   })
 
@@ -92,8 +93,7 @@ describe('layer templates — full lifecycle', () => {
     service.instantiateTemplates('p1', { x: 0, y: 0, width: 1, height: 1 })
 
     // After re-instantiation, use DOM query to get the new element (avoids internal cache)
-    const newEl = container.querySelector('[data-gwen-layer="renderer:html:hud_p1"]') as HTMLElement
-    expect(newEl).not.toBeNull()
+    const newEl = htmlElement(container.querySelector('[data-gwen-layer="renderer:html:hud_p1"]'))
     expect(newEl.innerHTML).not.toContain('old-hud')
   })
 

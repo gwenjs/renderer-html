@@ -236,7 +236,7 @@ describe("HTMLRendererHandle.follow through transform:2d (real engine)", () => {
     expect(caught instanceof GwenError ? caught.code : String(caught)).toBe(
       "CORE:TRANSFORM_REF_INVALID",
     );
-    expect((caught as { reason?: string }).reason).toBe("dead-entity");
+    expect(caught).toMatchObject({ reason: "dead-entity" });
   });
 
   it("at physicsHz 0 a following handle is placed at the raw world pose after every frame", async () => {

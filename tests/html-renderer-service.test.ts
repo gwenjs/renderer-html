@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { RENDERER_CONTRACT_VERSION } from '@gwenjs/renderer-core'
 import { HTMLRenderer } from '../src/html-renderer-service.js'
+import { htmlElement } from './support/elements.js'
 
 describe('HTMLRenderer (defineRendererService)', () => {
   let service: ReturnType<typeof HTMLRenderer>
@@ -77,7 +78,7 @@ describe('HTMLRenderer (defineRendererService)', () => {
   it('flush() calls reportLayer with active slot counts', () => {
     const reportLayer = vi.fn()
     const reportFrameTime = vi.fn()
-    service.setStatsCollector!({ reportLayer, reportFrameTime })
+    service.setStatsCollector?.({ reportLayer, reportFrameTime })
     const handle = service.allocateHandle('hud', 'slot-1')
     handle.mount('<div></div>')
     service.flush()
@@ -97,7 +98,7 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
     service.applyViewportTransforms('main', 100, 50, 1, { x: 0, y: 0, width: 1, height: 1 })
 
     const worldEl = service.getLayerElement('world')
-    const inner = worldEl.firstElementChild as HTMLElement
+    const inner = htmlElement(worldEl.firstElementChild)
     // tx = 400 - 100/1 = 300, ty = 300 - 50/1 = 250, scale = 1
     expect(inner.style.transform).toBe('translate(300px, 250px) scale(1)')
   })
@@ -112,8 +113,8 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
     service.resize(800, 600, 1)
     service.applyViewportTransforms('p1', 100, 50, 1, { x: 0, y: 0, width: 0.5, height: 1 })
 
-    const inner_p1 = service.getLayerElement('world_p1').firstElementChild as HTMLElement
-    const inner_p2 = service.getLayerElement('world_p2').firstElementChild as HTMLElement
+    const inner_p1 = htmlElement(service.getLayerElement('world_p1').firstElementChild)
+    const inner_p2 = htmlElement(service.getLayerElement('world_p2').firstElementChild)
     // p1 layer was transformed: vpW=400, tx=200-100=100, ty=300-50=250
     expect(inner_p1.style.transform).toBe('translate(100px, 250px) scale(1)')
     // p2 layer was NOT transformed
@@ -142,7 +143,7 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
     service.resize(800, 600, 1)
     service.applyViewportTransforms('main', 0, 0, 1, { x: 0, y: 0, width: 1, height: 1 })
 
-    const inner = service.getLayerElement('world').firstElementChild as HTMLElement
+    const inner = htmlElement(service.getLayerElement('world').firstElementChild)
     expect(inner.style.transform).toBe('translate(400px, 300px) scale(1)')
   })
 
@@ -153,7 +154,7 @@ describe('HTMLRenderer — resize + applyViewportTransforms', () => {
     service.resize(800, 600, 1)
     // First call establishes 'main' as the default
     service.applyViewportTransforms('main', 0, 0, 1, { x: 0, y: 0, width: 1, height: 1 })
-    const inner = service.getLayerElement('world').firstElementChild as HTMLElement
+    const inner = htmlElement(service.getLayerElement('world').firstElementChild)
     expect(inner.style.transform).toBe('translate(400px, 300px) scale(1)')
 
     // Subsequent call with a different id does NOT transform the unbound layer
@@ -243,7 +244,7 @@ describe('HTMLRenderer — instantiateTemplates + destroyTemplateLayers', () => 
     service.instantiateTemplates('p1', { x: 0, y: 0, width: 0.5, height: 1 })
 
     service.applyViewportTransforms('p1', 0, 0, 1, { x: 0, y: 0, width: 0.5, height: 1 })
-    const inner = service.getLayerElement('world_p1').firstElementChild as HTMLElement
+    const inner = htmlElement(service.getLayerElement('world_p1').firstElementChild)
     expect(inner.style.transform).toBe('translate(200px, 300px) scale(1)')
   })
 
@@ -293,14 +294,14 @@ describe('HTMLRenderer — instantiateTemplates + destroyTemplateLayers', () => 
     })
     service.mount(container)
     service.instantiateTemplates('p1', { x: 0, y: 0, width: 1, height: 1 })
-    const elFirst = container.querySelector('[data-gwen-layer="renderer:html:hud_p1"]') as HTMLElement
+    const elFirst = htmlElement(container.querySelector('[data-gwen-layer="renderer:html:hud_p1"]'))
     service.allocateHandle('hud_p1', 'slot-a').mount('<div>old</div>')
 
     service.destroyTemplateLayers('p1')
     service.instantiateTemplates('p1', { x: 0, y: 0, width: 1, height: 1 })
 
     // The layer is re-registered and accessible
-    const elSecond = container.querySelector('[data-gwen-layer="renderer:html:hud_p1"]') as HTMLElement
+    const elSecond = htmlElement(container.querySelector('[data-gwen-layer="renderer:html:hud_p1"]'))
     // Re-instantiated layer must be a new element, not the same reference
     expect(elSecond).not.toBe(elFirst)
     // Re-instantiated layer has no stale slots from the previous lifecycle

@@ -16,7 +16,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
-      - run: npx --yes oxlint@1.95.0 src tests fixtures
+      - run: npx --yes oxlint@1.95.0 --config oxlint.json src tests fixtures scripts
       - run: npx --yes oxfmt@0.80.0 --check src
       - run: node scripts/check-governance.mjs
 

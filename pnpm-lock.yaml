@@ -48,7 +48,7 @@ importers:
         specifier: latest
         version: 0.80.0
       oxlint:
-        specifier: latest
+        specifier: 1.95.0
         version: 1.95.0
       typescript:
         specifier: ^7.0.2

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { HTMLLayer } from '../src/html-layer.js'
 import type { HTMLLayerDef } from '../src/html-layer.js'
+import { htmlElement } from './support/elements.js'
 
 describe('HTMLLayer', () => {
   let layer: HTMLLayer
@@ -71,15 +72,14 @@ describe('HTMLLayer — world coordinate', () => {
   })
 
   it('mounts an inner transform div as first child of element', () => {
-    const inner = layer.element.firstElementChild as HTMLElement
-    expect(inner).toBeTruthy()
+    const inner = htmlElement(layer.element.firstElementChild)
     expect(inner.style.position).toBe('absolute')
     expect(inner.style.transformOrigin).toBe('0 0')
   })
 
   it('allocates entity slots inside the inner div, not the outer element', () => {
     const slot = layer.allocate('e1')
-    const inner = layer.element.firstElementChild as HTMLElement
+    const inner = htmlElement(layer.element.firstElementChild)
     expect(inner.contains(slot)).toBe(true)
     expect([...layer.element.children].includes(slot)).toBe(false)
   })
@@ -91,7 +91,7 @@ describe('HTMLLayer — world coordinate', () => {
 
   it('applyTransform sets inner div transform and outer clip region', () => {
     layer.applyTransform(100, 50, 1, { x: 0, y: 0, width: 800, height: 600 })
-    const inner = layer.element.firstElementChild as HTMLElement
+    const inner = htmlElement(layer.element.firstElementChild)
     expect(inner.style.transform).toBe('translate(300px, 250px) scale(1)')
     expect(layer.element.style.left).toBe('0px')
     expect(layer.element.style.top).toBe('0px')
@@ -103,14 +103,14 @@ describe('HTMLLayer — world coordinate', () => {
 
   it('applyTransform with zoom 2 magnifies the world by 2', () => {
     layer.applyTransform(100, 50, 2, { x: 0, y: 0, width: 800, height: 600 })
-    const inner = layer.element.firstElementChild as HTMLElement
+    const inner = htmlElement(layer.element.firstElementChild)
     // 800 / 2 - 100 * 2 = 200 and 600 / 2 - 50 * 2 = 200
     expect(inner.style.transform).toBe('translate(200px, 200px) scale(2)')
   })
 
   it('applyTransform handles non-full-screen viewport region', () => {
     layer.applyTransform(0, 0, 1, { x: 0, y: 0, width: 400, height: 600 })
-    const inner = layer.element.firstElementChild as HTMLElement
+    const inner = htmlElement(layer.element.firstElementChild)
     expect(inner.style.transform).toBe('translate(200px, 300px) scale(1)')
     expect(layer.element.style.width).toBe('400px')
   })
