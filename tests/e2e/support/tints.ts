@@ -158,6 +158,19 @@ export const counted = (page: Page) =>
     return count;
   });
 
+/**
+ * From now on, the clock of the page only goes on by what the test passes: a crowd that is over counts for 4 seconds
+ * more, and a slow machine cannot end them in the middle of a measure.
+ */
+export const clock = (page: Page) =>
+  page.evaluateHandle(() => {
+    let now = performance.now();
+    performance.now = () => now;
+    return { pass: (ms: number) => void (now += ms) };
+  });
+/** The time for which a crowd counts once it is over. */
+export const OVER = 4000;
+
 export const VIEWPORT = { width: 480, height: 360 };
 export const start = async (page: Page, baseURL?: string) => {
   await open(page, baseURL);
