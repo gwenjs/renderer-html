@@ -21,7 +21,7 @@ import { pluginHooks } from "./html-renderer-service.js";
 import { boxOf, paintImage, sidesOf } from "./picture.js";
 import { canTake, canvasOn, fileOf, fits, hold, PLAIN, rgbOf } from "./tint.js";
 import type { Tint } from "./tint.js";
-import { crowded, Loop, NONE, want } from "./tint-crowd.js";
+import { crowded, Loop, NONE, numberOf, want } from "./tint-crowd.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type {
@@ -476,10 +476,11 @@ export const useImage: VisualEntry["useImage"] = (look) => {
               if (stay > 0) held = stay;
             }
             stay = part === before ? stay + 1 : 0;
-            if (stay === 1) loop.next(`${now.image.url} ${part}`, box[2] * box[3], held);
+            const other =
+              stay === 1 && loop.next(`${numberOf(source)} ${part}`, box[2] * box[3], held);
             still = stay >= wait && stay >= CALM + loop.longest;
             const wanting = nudged && color !== undefined && calm >= CALM && !still;
-            if (wanting !== wishes || (wanting && stay === 1)) {
+            if (wanting !== wishes || (wanting && other)) {
               const rgb = color === undefined ? "" : rgbOf(color).join();
               const nameOf = (one: string, pixels: number): string =>
                 `${one} ${fits(pixels) ? rgb : ""}`;

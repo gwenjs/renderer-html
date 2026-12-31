@@ -25,13 +25,17 @@ export class Loop {
   /** How many parts a turn shows, and how many came since that was found. 0: none is back. */
   private _turn = 0;
   private _age = 0;
+  private _count = 0;
   /** The part that shows was there before. */
   back = false;
   /** For how many frames the slowest part of the turn stays. */
   longest = 0;
 
-  /** The picture shows another part. The one before stayed for `held` frames. */
-  next(name: string, pixels: number, held: number): void {
+  /**
+   * The picture shows another part. The one before stayed for `held` frames. Gives whether the turn has other
+   * parts now. All the pictures of a crowd can come here in one frame: nothing is listed.
+   */
+  next(name: string, pixels: number, held: number): boolean {
     if (this._now) this._now.held = held;
     this._at += 1;
     const old = this._parts.get(name);
@@ -39,28 +43,54 @@ export class Loop {
     this._now = { pixels, at: this._at, gap, held: old?.held ?? 0 };
     this._parts.delete(name);
     this._parts.set(name, this._now);
-    for (const oldest of this._parts.keys()) {
-      if (this._parts.size <= 64) break;
-      this._parts.delete(oldest);
-    }
+    if (this._parts.size > 64)
+      for (const oldest of this._parts.keys()) {
+        this._parts.delete(oldest);
+        break;
+      }
     this.back = gap > 0;
+    const known = gap > 0 && gap <= this._turn;
     // There and back, a part near an end comes sooner than a turn: the longest wait of the last turn is the turn.
     this._age += 1;
-    if (gap >= this._turn || this._age >= this._turn) {
-      this._turn = Math.max(gap, ...this._ofTurn().map(([, part]) => part.gap));
+    if (gap > this._turn || this._age >= this._turn) {
+      this._turn = gap > this._turn ? gap : this._most("gap");
       this._age = 0;
     }
-    this.longest = Math.max(0, ...this._ofTurn().map(([, part]) => part.held));
+    return this._recount(known);
+  }
+
+  private _recount(known: boolean): boolean {
+    const before = this._count;
+    this._count = 0;
+    for (const { at } of this._parts.values()) if (this._at - at < this._turn) this._count += 1;
+    this.longest = this._most("held");
+    return !known || this._count !== before;
+  }
+
+  private _most(what: "gap" | "held"): number {
+    let most = 0;
+    for (const part of this._parts.values())
+      if (this._at - part.at < this._turn && part[what] > most) most = part[what];
+    return most;
   }
 
   /** The files of the turn, by the name that `nameOf` gives to each part. */
   files(nameOf: (part: string, pixels: number) => string): Files {
-    return new Map(this._ofTurn().map(([name, { pixels }]) => [nameOf(name, pixels), pixels]));
+    const files = new Map<string, number>();
+    for (const [name, { pixels, at }] of this._parts)
+      if (this._at - at < this._turn) files.set(nameOf(name, pixels), pixels);
+    return files;
   }
+}
 
-  private _ofTurn(): [name: string, part: Part][] {
-    return Array.from(this._parts).filter(([, { at }]) => this._at - at < this._turn);
-  }
+const numbers = new WeakMap<object, number>();
+let count = 0;
+/** A short name for a file: its address can hold all its pixels. */
+export function numberOf(source: object): number {
+  const known = numbers.get(source);
+  if (known !== undefined) return known;
+  numbers.set(source, (count += 1));
+  return count;
 }
 
 /** What all the pictures of the page want, and how many of them want each file. */
