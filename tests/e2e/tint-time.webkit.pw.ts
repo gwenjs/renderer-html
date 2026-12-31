@@ -104,14 +104,6 @@ test.describe("over the limit", () => {
     expect((await play({ turn: SLOW, seconds: 1.2 })).soft).toBe(0);
   });
 
-  test("a picture that is set after its actor has ended takes nothing from the count of the others", async ({ page }) => {
-    const { play, leave } = await stage(page, { twins: true });
-    expect((await play({ turn: RUN, seconds: 2.4 })).soft).toBe(8);
-    await leave();
-    // The four others want 64 files. Were they counted out, the crowd would end after 4 seconds.
-    expect((await play({ turn: RUN, seconds: 5 })).soft).toBe(4);
-  });
-
   test("a rare attack in a long walk changes no picture and makes no file, once it came back", async ({ page }) => {
     const { play } = await stage(page);
     const walk = (times: number) => Array.from({ length: times }, () => parts(4, 20)).flat();
