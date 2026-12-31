@@ -10,6 +10,8 @@ const PART = { frame: [16, 16, 32, 32] } as const;
 export const SOLID: ImageLook = { ...PART, image: ref("solid") };
 export const SOFT: ImageLook = { ...PART, image: ref("soft") };
 export const TURN = Math.PI / 6;
+export const BIG: ImageLook = { ...SOLID, w: 96 };
+export const ORANGE = "#ff8800";
 
 export interface Case {
   readonly look: ImageLook;
@@ -22,24 +24,48 @@ export interface Case {
 }
 
 /** Three pictures of the screen later, every write is painted, and so is the pose of a new actor. */
-export const settle = (page: Page) =>
-  page.evaluate(async () => {
-    for (let left = 3; left > 0; left -= 1) await new Promise(requestAnimationFrame);
-  });
+export const settle = (page: Page, frames = 3) =>
+  page.evaluate(async (count) => {
+    for (let left = count; left > 0; left -= 1) await new Promise(requestAnimationFrame);
+  }, frames);
 
-/** The screen with one actor drawn as `look`, which then ends. */
-export async function drawn(page: Page, { look, turn = 0, scale = 1, at = [0, 0], zoom = 1, camera }: Case, tint?: HexColor): Promise<string> {
+/** One actor drawn as `look`. Gives what ends it. */
+export async function begin(page: Page, { look, turn = 0, scale = 1, at = [0, 0], zoom = 1, camera }: Case, tint?: HexColor) {
   await page.evaluate(([much, rotation]) => globalThis.__images?.camera(much, rotation), [zoom, camera] as const);
-  const end = await page.evaluateHandle(
+  return page.evaluateHandle(
     ([one, angle, size, place]) => globalThis.__images?.spawn("hero", one, place, size, angle),
     [tint === undefined ? look : { ...look, tint }, turn, scale, at] as const,
   );
+}
+
+/** The screen with one actor drawn as `look`, which then ends. */
+export async function drawn(page: Page, one: Case, tint?: HexColor): Promise<string> {
+  const end = await begin(page, one, tint);
   await settle(page);
   const screen = await shot(page);
   await end.evaluate((stop) => stop?.());
   await settle(page);
   return screen;
 }
+
+/**
+ * For WebKit: once this ends, the next actors have the files of `look` at once. `files`: it has some, in `tint` and as it is.
+ * All in the page: a slow trip to the page and back is more than the 10 frames that a file takes.
+ */
+export const known = (page: Page, look: ImageLook, tint: HexColor, files: boolean): Promise<void> =>
+  page.evaluate(async ([one, color, some]) => {
+    const next = () => new Promise(requestAnimationFrame);
+    const waits = () => some && document.querySelector('[data-gwen-slot] canvas, [data-gwen-slot] > div[style*="filter("]');
+    const end = globalThis.__images?.spawn("hero", { ...one, tint: color }, [0, 0]);
+    for (let left = 14; left > 0 || waits(); left -= 1) await next();
+    // Other colours, each for one frame: none gets a file, and the canvas stays until the part as it is has its own.
+    for (let at = 0; at < 4 || (some && document.querySelector("[data-gwen-slot] canvas")); at += 1) {
+      globalThis.__images?.set("hero", { tint: at % 2 ? "#123456" : "#654321" });
+      await next();
+    }
+    end?.();
+    await next();
+  }, [look, tint, files] as const);
 
 /**
  * How far a picture tinted with `#fffffe` is from the same one with no tint, by its red and its green: that tint
@@ -72,3 +98,69 @@ export async function open(page: Page, baseURL = ""): Promise<void> {
     await page.evaluate((file) => globalThis.__images?.preload(file), image);
   }
 }
+
+export const change = (page: Page, what: Partial<ImageLook>, name = "hero") =>
+  page.evaluate(([who, to]) => globalThis.__images?.set(who, to), [name, what] as const);
+export const spawn = (page: Page, look: ImageLook, at: readonly [number, number] = [0, 0], name = "hero", rotation = TURN) =>
+  page.evaluateHandle(
+    ([who, one, place, turn]) => globalThis.__images?.spawn(who, one, place, 1, turn),
+    [name, look, at, rotation] as const,
+  );
+export const now = async (page: Page) => {
+  await settle(page);
+  return shot(page);
+};
+/** The colours are the ones of the picture with no tint, multiplied. `most`: 2 of 255, and 3 for a half clear file. */
+export const colours = async (page: Page, tinted: string, none: string, tint: HexColor = ORANGE, most = 2) =>
+  expect((await apart(page, tinted, none, 3, tint)).max).toBeLessThanOrEqual(most);
+
+/** The pictures that Safari filters each time that they move. */
+export const FILTERED = '[data-gwen-slot] > div[style*="filter("]';
+export const filtered = (page: Page) => page.locator(FILTERED).count();
+/** Waits, frame by frame, until no element is like this. */
+export const without = (page: Page, selector: string) =>
+  page.evaluate(async (what) => {
+    while (document.querySelector(what)) await new Promise(requestAnimationFrame);
+  }, selector);
+/** A file of one colour, 1,200 by 1,200: whatever the way, each pixel is the tint. */
+export const white = async (page: Page) => {
+  const body = Buffer.from(await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 1200, height: 1200 });
+    const context = canvas.getContext("2d");
+    if (context) context.fillStyle = "#fff";
+    context?.fillRect(0, 0, 1200, 1200);
+    return canvas.toDataURL().split(",")[1] ?? "";
+  }), "base64");
+  await page.route("**/white.png", (route) => route.fulfill({ body, contentType: "image/png" }));
+  const image = { kind: "image", key: "white", url: "/white.png" } as const;
+  await page.evaluate((file) => globalThis.__images?.preload(file), image);
+  return image;
+};
+
+/** Counts the files that the page makes and frees from now on. */
+export const counted = (page: Page) =>
+  page.evaluateHandle(() => {
+    const { toDataURL, toBlob } = HTMLCanvasElement.prototype;
+    const { revokeObjectURL } = URL;
+    const count = { made: 0, freed: 0 };
+    HTMLCanvasElement.prototype.toDataURL = function (...given) {
+      count.made += 1;
+      return toDataURL.apply(this, given);
+    };
+    HTMLCanvasElement.prototype.toBlob = function (...given) {
+      count.made += 1;
+      return toBlob.apply(this, given);
+    };
+    URL.revokeObjectURL = (url) => {
+      count.freed += 1;
+      revokeObjectURL.call(URL, url);
+    };
+    return count;
+  });
+
+export const VIEWPORT = { width: 480, height: 360 };
+export const start = async (page: Page, baseURL?: string) => {
+  await open(page, baseURL);
+  // On black, a pixel of the side is multiplied like the others.
+  await page.evaluate(() => void (document.body.style.background = "#000"));
+};
