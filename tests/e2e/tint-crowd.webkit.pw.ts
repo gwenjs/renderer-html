@@ -93,6 +93,30 @@ test.describe("a crowd of small tinted pictures", () => {
     expect((await play(page, { image, tints: TINTS.slice(0, 3), turn: parts(16, 20), apart: 12, frames: 500 })).left).toBe(0);
   });
 
+  test("over the limit, a picture set after its actor has ended takes nothing from the count of the others", async ({ page }) => {
+    const image = await white(page);
+    const left = await page.evaluate(async ([file, tints]) => {
+      const frameOf = (time: number) => ({ frame: [(time % 16) * 20, 0, 256, 256] }) as const;
+      const names = tints.flatMap((_, i) => [`stays${i}`, `ends${i}`]);
+      // Two actors in each colour, with the same animation: the same 80 files.
+      const ends = names.map((name, i) => globalThis.__images?.spawn(name, { image: file, w: 40, tint: tints[i >> 1], ...frameOf(0) }, [i * 44 - 200, 0]));
+      let frame = 0;
+      const play = async (frames: number, moving: readonly string[]) => {
+        for (const last = frame + frames; frame < last; frame += 1) {
+          for (const name of moving) globalThis.__images?.set(name, frameOf(Math.floor(frame / 4)));
+          await new Promise(requestAnimationFrame);
+        }
+        return document.querySelectorAll("[data-gwen-slot] canvas").length;
+      };
+      const before = await play(160, names);
+      for (const [i, end] of ends.entries()) if (i % 2) end?.();
+      // A GIF has no canvas and no file.
+      for (const name of names.filter((_, i) => i % 2)) globalThis.__images?.set(name, { image: { kind: "image", key: "late", url: "/late.gif" } });
+      return { before, after: await play(400, names.filter((_, i) => i % 2 === 0)) };
+    }, [image, TINTS] as const);
+    expect(left).toEqual({ before: 10, after: 5 });
+  });
+
   test("two colours written in six ways are two colours", async ({ page }) => {
     const image = await white(page);
     const tints = ["#ffaa00", "#00aaff", "#FFAA00", "#00AAFF", "#fa0", "#0af"] as const;
