@@ -19,6 +19,8 @@
 import type { GwenSceneName, IGwenLogger } from "@gwenjs/schema";
 import type { LayerDef } from "@gwenjs/renderer-core";
 import type { HtmlLayerView } from "./extension.js";
+import { NONE } from "./stretch.js";
+import type { Stretch } from "./stretch.js";
 
 /**
  * Layer definition for `@gwenjs/renderer-html`.
@@ -39,7 +41,7 @@ export interface HTMLLayerDef extends LayerDef {
  */
 export type HTMLLayerTemplate = Omit<HTMLLayerDef, "viewportId">;
 
-/** Where a viewport is in the page, in CSS pixels. Not always whole: it is whole in pixels of the screen. */
+/** Where a viewport is in the game, in CSS pixels, before the page stretches it. Not always whole: it is whole in pixels of the screen. */
 export interface ViewportPlace {
   x: number;
   y: number;
@@ -91,7 +93,13 @@ export class HTMLLayer {
   /** The read-only view an extension gets of this layer: one frozen object for the layer's life. */
   readonly view: HtmlLayerView;
 
-  constructor(layerName: string, def: HTMLLayerDef, log?: IGwenLogger) {
+  /** @param stretch - Read on each `applyTransform`: how the page stretches the game now. */
+  constructor(
+    layerName: string,
+    def: HTMLLayerDef,
+    log?: IGwenLogger,
+    private readonly _stretch: Readonly<Stretch> = NONE,
+  ) {
     this.layerName = layerName;
     this.def = def;
     this._log = log;
@@ -259,7 +267,9 @@ export class HTMLLayer {
    * - **World layer**: outer div clipped to `place` + inner div gets
    *   `translate(width/2 − camX·px·zoom, height/2 − camY·py·zoom) scale(zoom)`,
    *   where `px`/`py` are `def.parallax` (read on every call, `1` when unset).
+   *   In a page that stretches the game, `scale(x, y)` comes before it.
    * - **Screen layer + viewportId**: outer div clipped to `place`, no camera transform.
+   *   Its content is not stretched: a text keeps its size.
    * - **Screen layer, no viewportId**: no-op — fullscreen via LayerManager.
    *
    * Entity slots using `syncWorldPosition(wx, wy)` need no changes —
@@ -269,7 +279,7 @@ export class HTMLLayer {
    * @param camX       - Camera world X (center of viewport).
    * @param camY       - Camera world Y (center of viewport).
    * @param zoom       - Pixels per world unit (1 = no zoom, 2 = magnified 2×).
-   * @param place      - The viewport in the page. It is read, not kept.
+   * @param place      - The viewport in the game. It is read, not kept.
    * @param arriving   - The scene whose new slots stay hidden: the one it replaces is still there.
    */
   applyTransform(
@@ -284,7 +294,9 @@ export class HTMLLayer {
 
       const tx = place.width / 2 - camX * (this.def.parallax?.x ?? 1) * zoom;
       const ty = place.height / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
-      this._inner.style.transform = `translate(${tx}px, ${ty}px) scale(${zoom})`;
+      const { x, y } = this._stretch;
+      const stretch = x === 1 && y === 1 ? "" : `scale(${x}, ${y}) `;
+      this._inner.style.transform = `${stretch}translate(${tx}px, ${ty}px) scale(${zoom})`;
       for (const [slot, scene] of this._unplaced) {
         if (arriving !== undefined && scene === arriving) continue;
         this._unplaced.delete(slot);
@@ -310,13 +322,14 @@ export class HTMLLayer {
 
   private _clip({ x, y, width, height }: Readonly<ViewportPlace>): void {
     const { style } = this.element;
+    const stretch = this._stretch;
     // Reset right/bottom so inset:0 from LayerManager does not fight width/height.
     style.right = "auto";
     style.bottom = "auto";
-    style.left = `${x}px`;
-    style.top = `${y}px`;
-    style.width = `${width}px`;
-    style.height = `${height}px`;
+    style.left = `${x * stretch.x}px`;
+    style.top = `${y * stretch.y}px`;
+    style.width = `${width * stretch.x}px`;
+    style.height = `${height * stretch.y}px`;
   }
 
   /** A new world slot waits for the camera transform to be shown. */

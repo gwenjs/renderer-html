@@ -36,6 +36,7 @@ HTMLRendererPlugin
 | `HTMLLayer` | `html-layer.ts` | Allocation des slots DOM, transform caméra, suspension |
 | `HTMLHandleImpl` | `html-handle.ts` | Interface mount/unmount/update par entité |
 | `LeavingSlots` | `leaving-slots.ts` | Un niveau ou l'autre dans chaque image : les slots monde d'une scène qui se termine, s'endort ou charge |
+| `StretchWatch` | `stretch.ts` | Comment la page étire le jeu : mesuré quand la racine ou le jeu change de taille, jamais pour une image |
 | `useHTML()` | `composables/use-html.ts` | Composable DX, nettoyage automatique à la destruction de l'acteur |
 
 ## Résolution de viewport
@@ -81,7 +82,7 @@ Les slots d'entité définissent `translate(wx, wy)` en **unités monde** via `h
 
 ### Pourquoi réinitialiser `right` et `bottom` ?
 
-`LayerManager` applique `inset: 0` sur tous les éléments de layer enregistrés (équivalent à `top: 0; right: 0; bottom: 0; left: 0`). Les layers world et les layers screen liés à un viewport écrasent `left`, `top`, `width` et `height` avec les pixels que GWEN donne au viewport (`writeViewportRect`), les mêmes que dans un renderer canvas. Sans `screenService`, ou tant qu'il n'a pas mesuré la page, un layer prend la région multipliée par la taille de la page. Sans réinitialiser explicitement `right: auto; bottom: auto`, les valeurs héritées de `inset: 0` entrerait en conflit avec `width`/`height` et provoqueraient un dimensionnement incorrect.
+`LayerManager` applique `inset: 0` sur tous les éléments de layer enregistrés (équivalent à `top: 0; right: 0; bottom: 0; left: 0`). Les layers world et les layers screen liés à un viewport écrasent `left`, `top`, `width` et `height` avec les pixels que GWEN donne au viewport (`writeViewportRect`), les mêmes que dans un renderer canvas. Sans `screenService`, ou tant qu'il n'a pas mesuré la page, un layer prend la région multipliée par la taille du jeu. Dans une page qui étire le jeu, les quatre sont ensuite multipliés par le rapport de la racine au jeu, et `scale(x, y)` vient en premier dans la div inner. Sans réinitialiser explicitement `right: auto; bottom: auto`, les valeurs héritées de `inset: 0` entrerait en conflit avec `width`/`height` et provoqueraient un dimensionnement incorrect.
 
 ## Suspension de layer
 

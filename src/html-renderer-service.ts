@@ -25,6 +25,7 @@ import type { HtmlLayerView } from "./extension.js";
 import { HTMLLayer } from "./html-layer.js";
 import type { HTMLLayerDef, HTMLLayerTemplate, ViewportPlace } from "./html-layer.js";
 import { LeavingSlots } from "./leaving-slots.js";
+import { StretchWatch } from "./stretch.js";
 import {
   HTMLHandleImpl,
   type FrameworkRenderFn,
@@ -84,11 +85,13 @@ export interface HTMLRendererOptions {
    */
   transforms?: TransformReader2D;
   /**
-   * Writes where a viewport is in the page, in CSS pixels, set by the plugin: the pixels that GWEN
+   * Writes where a viewport is in the game, in CSS pixels, set by the plugin: the pixels that GWEN
    * gives to every renderer. `false`, or a service built without an engine: the region of the
-   * viewport times the size of the page.
+   * viewport times the size of the game.
    */
   placeViewport?: (viewportId: string, out: ViewportPlace) => boolean;
+  /** Called when the page stretches the game another way, before it is painted. Set by the plugin. */
+  onStretch?: () => void;
   /**
    * The content adapters of the engine, set by the plugin: handles try them on content that is
    * neither a string nor an element, before `renderFn`. Optional: a service built without an
@@ -193,6 +196,7 @@ export const HTMLRenderer = defineRendererService<
   }
 >((opts) => {
   const htmlLayers = new Map<string, HTMLLayer>();
+  const stretch = new StretchWatch();
   /**
    * Live layer-def registry shared with defineRendererService.
    * We keep it as a mutable object so that dynamically instantiated template
@@ -204,7 +208,7 @@ export const HTMLRenderer = defineRendererService<
     // writes into it and must reach this layer only, never another engine's.
     const def: HTMLLayerDef = { ...declared };
     layerRegistry[name] = def;
-    htmlLayers.set(name, new HTMLLayer(name, def, opts.log));
+    htmlLayers.set(name, new HTMLLayer(name, def, opts.log, stretch.now));
   }
 
   const leaving = new LeavingSlots(htmlLayers, opts.contentAdapters?.errors);
@@ -275,7 +279,7 @@ export const HTMLRenderer = defineRendererService<
 
   /** Add the layer `name` to the running renderer and put its element in the page. */
   function addLayer(name: string, def: HTMLLayerDef): HTMLLayer {
-    const layer = new HTMLLayer(name, def, opts.log);
+    const layer = new HTMLLayer(name, def, opts.log, stretch.now);
     // Mirror the styling LayerManager applies to static layers:
     // z-index from order and pointer-events none on screen layers.
     layer.element.style.zIndex = String(def.order);
@@ -293,8 +297,10 @@ export const HTMLRenderer = defineRendererService<
     createElement: (layerName: string) => htmlLayers.get(layerName)!.element,
     mount: (ctx: RendererMountContext) => {
       _container = ctx.container;
+      stretch.watch(ctx.container, opts.onStretch);
     },
     unmount: () => {
+      stretch.stop();
       leaving.drop();
       for (const layer of htmlLayers.values()) layer.element.remove();
       htmlLayers.clear();
@@ -304,6 +310,7 @@ export const HTMLRenderer = defineRendererService<
     resize: (w, h) => {
       containerW = w;
       containerH = h;
+      stretch.resize(w, h);
     },
     flush: ({ reportFrameTime, reportLayer }) => {
       for (const [name, layer] of htmlLayers.entries())

@@ -355,11 +355,14 @@ function grainOf(
 ): number {
   const { part, copy } = sidesOf(now, source);
   const camera = el.parentElement?.parentElement?.style.transform ?? "";
-  const zoom = Number(/scale\((.+)\)/.exec(camera)?.[1] ?? 1);
-  const [x, y] = html instanceof HTMLHandleImpl ? [html._placedScaleX, html._placedScaleY] : [1, 1];
+  let [x, y] = html instanceof HTMLHandleImpl ? [html._placedScaleX, html._placedScaleY] : [1, 1];
+  // `scale(zoom)`, after `scale(x, y)` when the page stretches the game.
+  for (const [, wide, high = wide] of camera.matchAll(/scale\(([^,)]+)(?:, ([^)]+))?\)/g)) {
+    x *= Number(wide);
+    y *= Number(high);
+  }
   return (
     Math.min(Math.abs((copy[0] / part[2]) * x), Math.abs((copy[1] / part[3]) * y)) *
-    zoom *
     devicePixelRatio
   );
 }

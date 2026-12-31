@@ -37,6 +37,7 @@ HTMLRendererPlugin
 | `HTMLLayer` | `html-layer.ts` | DOM slot allocation, camera transform, suspension |
 | `HTMLHandleImpl` | `html-handle.ts` | Per-entity mount/unmount/update interface |
 | `LeavingSlots` | `leaving-slots.ts` | One level or the other in each picture: the world slots of a scene that ends, sleeps or loads |
+| `StretchWatch` | `stretch.ts` | How the page stretches the game: measured when the root or the game changes its size, never for a picture |
 | `useHTML()` | `composables/use-html.ts` | DX composable, auto-cleanup on actor destroy |
 
 ## Viewport resolution
@@ -94,7 +95,8 @@ LayerManager sets `inset: 0` on all registered layer elements (equivalent to
 `top: 0; right: 0; bottom: 0; left: 0`). World and viewport-bound screen layers override
 `left`, `top`, `width`, and `height` with the pixels that GWEN gives to the viewport
 (`writeViewportRect`), the same ones as in a canvas renderer. Without a `screenService`, or before
-it has measured the page, a layer uses the region times the size of the page.
+it has measured the page, a layer uses the region times the size of the game. In a page that stretches the
+game, the four are then multiplied by the ratio of the root to the game, and `scale(x, y)` comes first in the inner div.
 Without explicitly resetting `right: auto; bottom: auto`, the inherited `inset: 0` values
 would conflict with the explicit `width`/`height`, causing incorrect sizing.
 
