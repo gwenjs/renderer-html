@@ -17,10 +17,12 @@ des entités.
   n'est jamais peint à la position de la caméra précédente.
 - **Binding viewport par layer** (`viewportId`) : chaque layer peut déclarer le
   viewport auquel il appartient. Les layers écran avec un `viewportId` sont découpés
-  à la région de ce viewport.
+  à la région de ce viewport. Un layer finit sur le même pixel de l'écran que son viewport
+  dans un renderer canvas, même quand la page a une taille impaire.
 
 Le plugin lit `cameraManager` et `viewportManager` depuis le moteur, fournis par
-l'hôte de rendu. Il applique la transformation de chaque caméra orthographique
+l'hôte de rendu, et les pixels de chaque viewport depuis `screenService` quand le jeu en
+a un. Il applique la transformation de chaque caméra orthographique
 active dans le hook `engine:render`. Un viewport sans caméra orthographique active
 (pas de fournisseur de caméra, pas de caméra pour ce viewport, caméra inactive ou
 perspective) utilise une caméra virtuelle en `(0, 0)` avec zoom 1 : sans caméra,

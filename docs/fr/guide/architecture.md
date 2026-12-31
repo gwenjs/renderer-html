@@ -71,7 +71,7 @@ translate(vpW/2 − camX·zoom, vpH/2 − camY·zoom) scale(zoom)
 ```
 
 Où :
-- `vpW / vpH` — taille du viewport en pixels CSS
+- `vpW / vpH` — taille du viewport en pixels CSS, d'après les pixels de l'écran que GWEN donne au viewport
 - `camX / camY` — centre de la caméra en espace monde
 - `zoom` — pixels par unité monde (1 = pas de zoom, 2 = monde agrandi ×2)
 
@@ -81,7 +81,7 @@ Les slots d'entité définissent `translate(wx, wy)` en **unités monde** via `h
 
 ### Pourquoi réinitialiser `right` et `bottom` ?
 
-`LayerManager` applique `inset: 0` sur tous les éléments de layer enregistrés (équivalent à `top: 0; right: 0; bottom: 0; left: 0`). Les layers world et les layers screen liés à un viewport écrasent `left`, `top`, `width` et `height` avec des valeurs en pixels calculées à partir de la région normalisée. Sans réinitialiser explicitement `right: auto; bottom: auto`, les valeurs héritées de `inset: 0` entrerait en conflit avec `width`/`height` et provoqueraient un dimensionnement incorrect.
+`LayerManager` applique `inset: 0` sur tous les éléments de layer enregistrés (équivalent à `top: 0; right: 0; bottom: 0; left: 0`). Les layers world et les layers screen liés à un viewport écrasent `left`, `top`, `width` et `height` avec les pixels que GWEN donne au viewport (`writeViewportRect`), les mêmes que dans un renderer canvas. Sans `screenService`, ou tant qu'il n'a pas mesuré la page, un layer prend la région multipliée par la taille de la page. Sans réinitialiser explicitement `right: auto; bottom: auto`, les valeurs héritées de `inset: 0` entrerait en conflit avec `width`/`height` et provoqueraient un dimensionnement incorrect.
 
 ## Suspension de layer
 

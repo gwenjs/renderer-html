@@ -28,6 +28,8 @@
  * then to the first active viewport (global fallback).
  * The plugin iterates all active viewports each frame and calls `applyViewportTransforms`
  * for each. Static viewports registered by the render host are bootstrapped in `engine:init`.
+ * A layer takes the pixels that GWEN gives to its viewport (`writeViewportRect`, with the optional
+ * `screenService`), so it ends where the canvas of another renderer ends.
  * Dynamic viewports added via `useViewportManager()` are handled by the
  * `viewport:add`, `viewport:resize`, and `viewport:remove` hooks.
  */
@@ -35,7 +37,7 @@
 import { useEngine } from "#gwen/core";
 import { featureDisabled } from "@gwenjs/kit";
 import { createExtensionRegistry, definePlugin, optionalService } from "@gwenjs/kit/plugin";
-import { readCameraPose } from "@gwenjs/renderer-core";
+import { readCameraPose, writeViewportRect } from "@gwenjs/renderer-core";
 import type { LayerHost, ViewportRegion } from "@gwenjs/schema";
 import "./augment.js";
 import { CONTENT_ADAPTERS } from "./content-adapters.js";
@@ -81,13 +83,15 @@ export const HTMLRendererPlugin = definePlugin(
       name: RENDERER_HTML_PLUGIN_NAME,
       requires: {
         services: ["layerManager", "viewportManager", "transform:2d"],
-        optional: ["cameraManager"],
+        optional: ["cameraManager", "screenService"],
       },
 
       setup(engine) {
         const log = engine.logger.child("@gwenjs/renderer-html");
         // The engine as the plugin sees it from `setup`: it holds `errors`, `frameCount` and `callHook`.
         const full = useEngine("HTMLRendererPlugin");
+        // Read live, like the cameras: without a measured page, a layer takes the region of its viewport.
+        const screens = optionalService(useEngine(), "screenService");
         const adapters = createExtensionRegistry<HtmlContentAdapter>({ name: CONTENT_ADAPTERS });
         service = HTMLRenderer({
           layers: opts.layers,
@@ -95,6 +99,18 @@ export const HTMLRendererPlugin = definePlugin(
           renderFn: opts.renderFn,
           viewportId: opts.viewportId,
           transforms: engine.inject("transform:2d"),
+          placeViewport(id, out) {
+            const info = screens.current?.getOrCreateInfo(id);
+            if (info === undefined) return false;
+            writeViewportRect(engine, id, out);
+            // A screen service that did not measure the page yet gives nothing.
+            if (!(info.dpr > 0 && out.width > 0 && out.height > 0)) return false;
+            out.x /= info.dpr;
+            out.y /= info.dpr;
+            out.width /= info.dpr;
+            out.height /= info.dpr;
+            return true;
+          },
           contentAdapters: { registry: adapters, errors: full.errors },
           log,
         });
