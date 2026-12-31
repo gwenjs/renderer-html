@@ -53,17 +53,19 @@ export const paintedWith = (page: Page, css: string, selector: string) =>
     return { box: [x, y, width, height].map(round), stretch: round((game?.clientWidth ?? 0) / (window.stretchedLab?.width() ?? 0)) };
   }, [css, selector] as const);
 
-/** A picture, once the browser has laid it out: the width of the element, and the scale of the box and of the canvas. */
+type Sides = readonly [width: number, height: number];
+
+/** A picture, once the browser has laid it out: the size of the element, and the scales of the box and of the canvas. */
 export interface Picture {
-  element: number;
-  layer: number;
+  element: Sides;
+  layer: Sides;
   /** `undefined`: no canvas. */
-  canvas: number | undefined;
+  canvas: Sides | undefined;
 }
 
 /**
- * Each picture while `gesture` runs, from the first one with a new size. A read between two pictures, once the window has
- * its new size and before the page is told of it, is no picture: it is left out.
+ * Each picture while `gesture` runs, from the first one with a new size. The browser tells the page of a size before it
+ * paints it. A read that comes earlier, once the window or the CSS changed, is no picture: it is left out.
  */
 export async function picturesOf(page: Page, gesture: () => Promise<unknown>): Promise<Picture[]> {
   await page.evaluate(() => {
@@ -71,21 +73,24 @@ export async function picturesOf(page: Page, gesture: () => Promise<unknown>): P
     const box = game?.querySelector('[data-gwen-slot="box"] button');
     if (!game || !box) throw new Error("no game in the page");
     const canvas = game.querySelector("canvas");
-    const round = (value: number) => Math.round(value * 1000) / 1000;
-    const wide = (el: Element) => el.getBoundingClientRect().width;
+    /** How much larger than `width` by `height` the page shows `el`. */
+    const scales = (el: Element, width: number, height: number): Sides => {
+      const shown = el.getBoundingClientRect();
+      return [Math.round((shown.width / width) * 1000) / 1000, Math.round((shown.height / height) * 1000) / 1000];
+    };
     const pictures: Picture[] = [];
-    const before = game.clientWidth;
+    const size = () => `${game.clientWidth} by ${game.clientHeight}`;
+    const before = size();
     let told = before;
-    const observer = new ResizeObserver(() => (told = game.clientWidth));
+    const observer = new ResizeObserver(() => (told = size()));
     observer.observe(game);
     const channel = new MessageChannel();
     channel.port1.onmessage = () => {
-      const element = game.clientWidth;
-      if (element !== told || (element === before && !pictures.length)) return;
+      if (size() !== told || (told === before && !pictures.length)) return;
       pictures.push({
-        element,
-        layer: round(wide(box) / 16),
-        canvas: canvas ? round((wide(canvas) * devicePixelRatio) / canvas.width) : undefined,
+        element: [game.clientWidth, game.clientHeight],
+        layer: scales(box, 16, 16),
+        canvas: canvas ? scales(canvas, canvas.width / devicePixelRatio, canvas.height / devicePixelRatio) : undefined,
       });
     };
     let frame = 0;
