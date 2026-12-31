@@ -455,8 +455,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       !webkit() || !source || !canTake(now, source, hard)
         ? undefined
         : () => {
-            const nudged =
-              !!now.frame && !now.repeat && !hard && grainOf(now, source, html) < 1;
+            const nudged = !!now.frame && !now.repeat && !hard && grainOf(now, source, html) < 1;
             if (nudged !== (el.style.scale !== "")) el.style.scale = nudged ? NUDGE : "";
             const before = part;
             part = boxOf(now, source, 0).join();
