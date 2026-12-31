@@ -210,6 +210,44 @@ test.describe("on a dense screen", () => {
     await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(0);
   });
 
+  // 16 parts of 256 by 256 in each colour: 8 MB for two of them, 21 MB for five.
+  for (const [colors, how, canvases] of [[2, "are all files", 0], [5, "stay in their canvas", 10]] as const)
+    test(`an animated crowd of ${colors} colours: its parts ${how}, and no turn makes a file or changes one`, async ({ page }) => {
+      const image = await white(page);
+      const count = await counted(page);
+      const turn = (first: number, frames: number, used: number = colors) =>
+        page.evaluate(async ([file, many, from, length]) => {
+          const partAt = (frame: number, i: number) => [((Math.floor(frame / 4) + i * 3) % 16) * 50, 0, 256, 256] as const;
+          const tints = ["#ff8800", "#00ff88", "#8800ff", "#88ff00", "#0088ff"] as const;
+          const all = Array.from({ length: 10 }, (_, i) => `a${i}`);
+          if (from === 0)
+            for (const [i, name] of all.entries())
+              globalThis.__images?.spawn(name, { image: file, frame: partAt(0, i), w: 40, tint: tints[i % many] }, [i * 44 - 200, 0]);
+          // This one stays still: it has its file in a crowd too.
+          if (from === 0) globalThis.__images?.spawn("still", { image: file, frame: partAt(0, 0), w: 40, tint: tints[0] }, [0, 90]);
+          let changes = 0;
+          const watch = new MutationObserver((seen) => void (changes += seen.filter(({ addedNodes }) => addedNodes.length > 0).length));
+          for (const el of document.querySelectorAll("[data-gwen-slot] > div")) watch.observe(el, { childList: true });
+          for (let frame = from; frame < from + length; frame += 1) {
+            if (frame % 4 === 0) for (const [i, name] of all.entries()) globalThis.__images?.set(name, { frame: partAt(frame, i), tint: tints[i % many] });
+            await new Promise(requestAnimationFrame);
+          }
+          watch.disconnect();
+          return { changes, canvases: document.querySelectorAll("[data-gwen-slot] canvas").length };
+        }, [image, used, first, frames] as const);
+      // The first turn has new parts, and the second one makes the files.
+      await turn(0, 160);
+      const before = await count.evaluate(({ made }) => made);
+      const seen = await turn(160, 64);
+      const made = await count.evaluate((now) => now.made);
+      expect({ made: made - before, ...seen }).toEqual({ made: 0, changes: 0, canvases });
+      expect(await filtered(page)).toBe(0);
+      // 16 MB.
+      expect(before * 256 * 256 * 4).toBeLessThanOrEqual(16e6);
+      // With one colour, all the parts are files again, once the ones of the others are 240 frames old.
+      expect((await turn(224, 340, 1)).canvases).toBe(0);
+    });
+
   test("the files of the parts that are shown no more are freed, but the last 16 MB", async ({ page }) => {
     const image = await white(page);
     await page.evaluate((file) => globalThis.__images?.preload(file), image);
