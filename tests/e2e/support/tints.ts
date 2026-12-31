@@ -161,7 +161,8 @@ export const counted = (page: Page) =>
 /**
  * Follows the files that the page makes from now on. `ready` waits, 600 frames at most, until all are decoded and 30
  * frames have passed with no other: more than the 10 before a picture asks for one, or for which a new one is held, and
- * for a game that draws one frame of the screen in two.
+ * for a game that draws one frame of the screen in two. Not enough for a part that moved often and then stops: it can
+ * wait for some 70 frames before it asks for its file.
  */
 export const filesOf = (page: Page) =>
   page.evaluateHandle(() => {
@@ -188,6 +189,25 @@ export const filesOf = (page: Page) =>
       },
     };
   });
+/** From now on, no picture is decoded until `end` lets it: the last one that waits goes on, once `count` of them wait. */
+export const decodings = async (page: Page) => {
+  const held = await page.evaluateHandle(() => {
+    const { decode } = HTMLImageElement.prototype;
+    const waiting: (() => void)[] = [];
+    HTMLImageElement.prototype.decode = async function () {
+      await new Promise<void>((go) => waiting.push(go));
+      return decode.call(this);
+    };
+    return waiting;
+  });
+  return {
+    end: (count: number) =>
+      held.evaluate(async (waiting, much) => {
+        while (waiting.length < much) await new Promise(requestAnimationFrame);
+        waiting.pop()?.();
+      }, count),
+  };
+};
 /**
  * From now on, the clock of the page only goes on by what the test passes: a crowd that is over counts for 4 seconds
  * more, and a slow machine cannot end them in the middle of a measure.
@@ -213,8 +233,11 @@ export const start = async (page: Page, baseURL?: string) => {
  */
 export const warm = async (browser: Browser, baseURL?: string) => {
   const page = await browser.newPage({ deviceScaleFactor: 2, viewport: VIEWPORT });
-  await start(page, baseURL);
-  await spawn(page, { image: await white(page), frame: [0, 0, 256, 256], w: 40, tint: ORANGE });
-  await settle(page, 30);
-  await page.close();
+  try {
+    await start(page, baseURL);
+    await spawn(page, { image: await white(page), frame: [0, 0, 256, 256], w: 40, tint: ORANGE });
+    await settle(page, 30);
+  } finally {
+    await page.close();
+  }
 };

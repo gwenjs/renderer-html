@@ -1,6 +1,6 @@
 /** In WebKit, the pictures drawn with fewer pixels than their file has: the change of way, and the files of a tint (#91). */
 import { expect, test } from "@playwright/test";
-import { BIG, change, clock, colours, counted, filesOf, filtered, known, ORANGE, OVER, settle, SOLID, spawn, start, VIEWPORT, warm, white } from "./support/tints.js";
+import { BIG, change, clock, colours, counted, decodings, filesOf, filtered, known, ORANGE, OVER, settle, SOLID, spawn, start, VIEWPORT, warm, white } from "./support/tints.js";
 
 test.describe("on a dense screen", () => {
   test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
@@ -58,26 +58,23 @@ test.describe("on a dense screen", () => {
       // 5, as for each picture smaller than its file.
       await colours(page, await part(), none, tint ?? "#ffffff", 5);
     }
+    // A new colour: a filter on the part, until the part has a file in this colour.
+    const { end } = await decodings(page);
+    await change(page, { tint: "#00ff00" });
+    await settle(page, 14);
+    expect(await filtered(page)).toBe(1);
+    await colours(page, await part(), none, "#00ff00", 5);
+    await end(1);
+    await files.evaluate(({ ready }) => ready());
+    expect(await filtered(page)).toBe(0);
+    await colours(page, await part(), none, "#00ff00", 5);
   });
 
   // Before that, CSS would paint nothing: a video of a page held at that moment shows it, a screenshot comes too late.
   test("a picture that becomes smaller than its file waits for each of its files to be decoded", async ({ page }) => {
     await spawn(page, { ...BIG, tint: ORANGE });
     await settle(page);
-    const decoding = await page.evaluateHandle(() => {
-      const { decode } = HTMLImageElement.prototype;
-      const waiting: (() => void)[] = [];
-      HTMLImageElement.prototype.decode = async function () {
-        await new Promise<void>((go) => waiting.push(go));
-        return decode.call(this);
-      };
-      return waiting;
-    });
-    /** Lets the last one that waits go on, once `count` of them wait. */
-    const end = (count: number) => decoding.evaluate(async (waiting, much) => {
-      while (waiting.length < much) await new Promise(requestAnimationFrame);
-      waiting.pop()?.();
-    }, count);
+    const { end } = await decodings(page);
     const canvases = page.locator("[data-gwen-slot] canvas");
     // 14 frames: a colour that stays 10 of them is an old one.
     const seen = async (frames = 5) => {
@@ -214,17 +211,18 @@ test.describe("on a dense screen", () => {
   });
 
   // 16 parts of 256 by 256 in each colour: 13 MB for three of them, 21 MB for five. And 4 MB with no colour, for a time.
-  for (const [colors, how, canvases] of [[2, "are all files", 0], [3, "are all files", 0], [5, "stay in their canvas", 10]] as const)
+  // Five that move are enough for five colours, and a slow machine takes some seconds less: each one shows the 16 parts.
+  for (const [colors, how, canvases, moving] of [[2, "are all files", 0, 10], [3, "are all files", 0, 10], [5, "stay in their canvas", 5, 5]] as const)
     test(`an animated crowd of ${colors} colours: its parts ${how}, and no turn makes a file or changes one`, async ({ page }) => {
       const image = await white(page);
       const count = await counted(page);
       const time = await clock(page);
       /** `sharp`: 600 frames at most, until no canvas shows for a whole turn. */
       const turn = (first: number, frames: number, used: number = colors, sharp = false) =>
-        page.evaluate(async ([file, many, from, length, files]) => {
+        page.evaluate(async ([file, many, from, length, files, much]) => {
           const partAt = (frame: number, i: number) => [((Math.floor(frame / 2) + i * 3) % 16) * 50, 0, 256, 256] as const;
           const tints = ["#ff8800", "#00ff88", "#8800ff", "#88ff00", "#0088ff"] as const;
-          const all = Array.from({ length: 10 }, (_, i) => `a${i}`);
+          const all = Array.from({ length: much }, (_, i) => `a${i}`);
           if (from === 0)
             for (const [i, name] of all.entries())
               globalThis.__images?.spawn(name, { image: file, frame: partAt(0, i), w: 40, tint: tints[i % many] }, [i * 44 - 200, 0]);
@@ -241,7 +239,7 @@ test.describe("on a dense screen", () => {
           }
           watch.disconnect();
           return { changes, canvases: canvases() };
-        }, [image, used, first, frames, sharp] as const);
+        }, [image, used, first, frames, sharp, moving] as const);
       // The first turn has new parts, and the second one makes the files. With the ones of no colour, that can be over
       // 16 MB for a moment: the third one makes again what was lost.
       await turn(0, canvases > 0 ? 128 : 600, colors, canvases === 0);
