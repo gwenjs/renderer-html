@@ -277,6 +277,16 @@ export const HTMLRenderer = defineRendererService<
     }
   }
 
+  /** The layer `layerName`. After `unmount` there is none, so each name is unknown. */
+  function layerOf(layerName: string): HTMLLayer {
+    const layer = htmlLayers.get(layerName);
+    if (!layer) {
+      opts.log?.error("unknown layer requested", { layerName });
+      throw new UnknownLayerError(layerName, "renderer:html");
+    }
+    return layer;
+  }
+
   /** Add the layer `name` to the running renderer and put its element in the page. */
   function addLayer(name: string, def: HTMLLayerDef): HTMLLayer {
     const layer = new HTMLLayer(name, def, opts.log, stretch.now);
@@ -294,7 +304,7 @@ export const HTMLRenderer = defineRendererService<
   return {
     name: "renderer:html",
     layers: layerRegistry,
-    createElement: (layerName: string) => htmlLayers.get(layerName)!.element,
+    createElement: (layerName: string) => layerOf(layerName).element,
     mount: (ctx: RendererMountContext) => {
       _container = ctx.container;
       stretch.watch(ctx.container, opts.onStretch);
@@ -319,11 +329,7 @@ export const HTMLRenderer = defineRendererService<
     },
     extension: {
       allocateHandle(layerName: string, slotKey: string): HTMLRendererHandle {
-        const layer = htmlLayers.get(layerName);
-        if (!layer) {
-          opts.log?.error("unknown layer requested", { layerName });
-          throw new UnknownLayerError(layerName, "renderer:html");
-        }
+        const layer = layerOf(layerName);
         opts.log?.debug("handle allocated", { layerName, slotKey });
         return new HTMLHandleImpl(
           layer,
