@@ -212,6 +212,7 @@ test.describe("on a dense screen", () => {
 
   // 16 parts of 256 by 256 in each colour: 13 MB for three of them, 21 MB for five. And 4 MB with no colour, for a time.
   // Five that move are enough for five colours, and a slow machine takes some seconds less: each one shows the 16 parts.
+  // Not for three: with five that move, one file is made again after the garbage is collected, once.
   for (const [colors, how, canvases, moving] of [[2, "are all files", 0, 10], [3, "are all files", 0, 10], [5, "stay in their canvas", 5, 5]] as const)
     test(`an animated crowd of ${colors} colours: its parts ${how}, and no turn makes a file or changes one`, async ({ page }) => {
       const image = await white(page);

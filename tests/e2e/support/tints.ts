@@ -161,8 +161,8 @@ export const counted = (page: Page) =>
 /**
  * Follows the files that the page makes from now on. `ready` waits, 600 frames at most, until all are decoded and 30
  * frames have passed with no other: more than the 10 before a picture asks for one, or for which a new one is held, and
- * for a game that draws one frame of the screen in two. Not enough for a part that moved often and then stops: it can
- * wait for some 70 frames before it asks for its file.
+ * for a game that draws one frame of the screen in two. Not enough after a part that stayed for up to 60 frames: the
+ * next one can wait for some 70 before it asks for its file.
  */
 export const filesOf = (page: Page) =>
   page.evaluateHandle(() => {
