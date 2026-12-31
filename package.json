@@ -43,6 +43,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test -c tests/e2e/playwright.config.ts",
     "test:drawing": "playwright test -c fixtures/app-drawing",
+    "test:hud": "playwright test -c fixtures/app-hud",
     "typecheck": "tsc --noEmit -p tsconfig.test.json",
     "lint": "oxlint --config oxlint.json src tests fixtures scripts",
     "format": "oxfmt src",

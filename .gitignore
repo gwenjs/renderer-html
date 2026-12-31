@@ -10,7 +10,10 @@ docs/.vitepress/cache/
 # Playwright output
 test-results/
 
-# Written by `gwen build` in the game of the drawing suite
+# Written by `gwen build` in the games of the drawing and HUD suites
 fixtures/app-drawing/.gwen/
 fixtures/app-drawing/.gitignore
 fixtures/app-drawing/tsconfig.json
+fixtures/app-hud/.gwen/
+fixtures/app-hud/.gitignore
+fixtures/app-hud/tsconfig.json
