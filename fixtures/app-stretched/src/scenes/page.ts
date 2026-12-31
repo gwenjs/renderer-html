@@ -1,5 +1,6 @@
 import { HTMLRendererPlugin } from "@gwenjs/renderer-html";
-import { BrowserSizeProvider, RenderHostPlugin, ScreenPlugin, StaticSizeProvider } from "@gwenjs/renderer-core";
+import { BrowserSizeProvider, RENDERER_CONTRACT_VERSION, RenderHostPlugin, ScreenPlugin, StaticSizeProvider } from "@gwenjs/renderer-core";
+import type { SurfaceRendererService } from "@gwenjs/renderer-core";
 import { defineActor, useActor } from "#gwen/actor";
 import { createEngine, withCleanup } from "#gwen/core";
 import { defineScene, onEnter } from "#gwen/scene";
@@ -15,6 +16,8 @@ export interface StretchedLab {
   clicks(): number;
   /** The width of the game, in CSS pixels. */
   width(): number;
+  /** Puts a renderer with a canvas in the game, or takes it away. */
+  canvas(there: boolean): void;
   /** Spawns an actor at (0, 0) drawn as `look`. */
   draw(look: ImageLook): Promise<void>;
 }
@@ -25,9 +28,29 @@ declare global {
   }
 }
 
+/** A renderer that draws nothing on a canvas as wide as the element, with the pixels of the game: as `@gwenjs/renderer-canvas`. */
+function canvasRenderer(): SurfaceRendererService {
+  const canvas = document.createElement("canvas");
+  canvas.style.cssText = "width:100%;height:100%";
+  return {
+    name: "test:canvas",
+    contractVersion: RENDERER_CONTRACT_VERSION,
+    kind: "surface",
+    layers: { scene: { order: 0, coordinate: "world" } },
+    mount: (container) => void container.append(canvas),
+    unmount: () => canvas.remove(),
+    resize(width, height, dpr) {
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(height * dpr);
+    },
+    getLayerElement: () => canvas,
+    renderViews() {},
+  };
+}
+
 /**
  * Starts a second game in `#game`, or in `body` with `?body`. `?640x360`: it has this size of its own, whatever its element has.
- * `?late`: it takes the size of its element at the start of the next picture.
+ * `?late`: it takes the size of its element at the start of the next picture. `?element`: from a provider of the game.
  */
 export const Page = defineScene("page", () => {
   onEnter(async () => {
@@ -47,8 +70,9 @@ export const Page = defineScene("page", () => {
       getSize: () => element.getSize(),
       subscribe: (told) => element.subscribe((...size) => (tell = () => told(...size))),
     };
-    const sizeProvider = width ? StaticSizeProvider(own) : late;
-    await engine.use(ScreenPlugin(width || location.search === "?late" ? { sizeProvider } : {}));
+    const given = { "?late": late, "?element": element }[location.search];
+    const sizeProvider = width ? StaticSizeProvider(own) : given;
+    await engine.use(ScreenPlugin(sizeProvider ? { sizeProvider } : {}));
     await engine.use(
       HTMLRendererPlugin({
         layers: {
@@ -90,6 +114,11 @@ export const Page = defineScene("page", () => {
         viewports.set("right", { x: 0.5, y: 0, width: 0.5, height: 1 });
       },
       clicks: () => clicks,
+      canvas(there) {
+        const renderers = engine.inject("layerManager");
+        if (there) renderers.register(canvasRenderer());
+        else renderers.unregister("test:canvas");
+      },
       width: () => engine.inject("screenService").getOrCreateInfo("main").pixels.width / devicePixelRatio,
       async draw(look) {
         const Picture = defineActor(() => void useImage(look));
