@@ -4,14 +4,9 @@ import type { Files } from "../src/tint-crowd.js";
 
 const name = (part: string): string => part;
 
-/** Shows the parts one after the other, 4 frames each, or the frames that follow the name: `a40`. */
-function play(loop: Loop, parts: string): void {
-  let held = 0;
-  for (const one of parts.split(" ")) {
-    loop.next(one.slice(0, 1), 100, held);
-    held = Number(one.slice(1) || 4);
-  }
-}
+const play = (loop: Loop, parts: string): void => {
+  for (const one of parts.split(" ")) loop.next(one, 100);
+};
 const partsAfter = (parts: string): string => {
   const loop = new Loop();
   play(loop, parts);
@@ -44,35 +39,34 @@ describe("the loop of an animation", () => {
     const loop = new Loop();
     play(loop, "a b c d e d c b a b c d e d c b a");
     for (const part of "bcdedcbabcdedcba") {
-      loop.next(part, 100, 4);
+      loop.next(part, 100);
       expect([...loop.files(name).keys()].sort().join("")).toBe("abcde");
     }
   });
 
-  it("gives how long its slowest part stays, at each part of the turn", () => {
-    const loop = new Loop();
-    play(loop, "z90 a40 b c a40 b c a");
-    expect(loop.longest).toBe(40);
-    for (const [part, held] of [["b", 40], ["c", 4], ["a", 4]] as const) {
-      loop.next(part, 100, held);
-      expect(loop.longest).toBe(40);
-    }
+  it("is the walk, and not all that was shown, when an attack comes back after a long walk", () => {
+    const attack = "s t u v w x";
+    const walk = Array.from({ length: 50 }, () => "a b c").join(" ");
+    // It counts for one turn, that it made longer.
+    expect(partsAfter(`${attack} ${walk} ${attack} a b c a b c a b c a b c a`)).toBe("abc");
+    // An attack that is part of the turn counts.
+    expect(partsAfter(`a b c a b c a b c ${attack} a b c a b c a b c ${attack} a`)).toBe("abcstuvwx");
   });
 
   it("says whether the part is back", () => {
     const loop = new Loop();
     play(loop, "a b");
     expect(loop.back).toBe(false);
-    loop.next("a", 100, 4);
+    loop.next("a", 100);
     expect(loop.back).toBe(true);
-    loop.next("c", 100, 4);
+    loop.next("c", 100);
     expect(loop.back).toBe(false);
   });
 
   it("keeps the last 64 parts, no more", () => {
     const run = (count: number): number => {
       const loop = new Loop();
-      for (let at = 0; at <= count; at += 1) loop.next(`${at % count}`, 100, 4);
+      for (let at = 0; at <= count; at += 1) loop.next(`${at % count}`, 100);
       return loop.files(name).size;
     };
     expect([run(64), run(65)]).toEqual([64, 0]);

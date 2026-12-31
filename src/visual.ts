@@ -332,12 +332,15 @@ function fileOn(el: HTMLElement): Tint {
     by: "file",
     draw(now, source, color) {
       dye = dyeOf(now, source, color, false);
-      cut =
+      const cutOf = (): HTMLImageElement | undefined =>
         now.frame && !now.repeat ? fileOf(source, boxOf(now, source, 0), PLAIN, false) : undefined;
+      cut = cutOf();
       // Not both among the last ones: the cut waits here for another colour, and would take the place of a dye.
       const file = dye ?? cut;
       if (file) hold(file);
-      late = () => !dye && dyeOf(now, source, color, false) !== undefined;
+      // The cut too: decoded after the dye, nothing would hold it for the next colour.
+      late = () =>
+        (!dye && dyeOf(now, source, color, false) !== undefined) || (!cut && cutOf() !== undefined);
       mix(color);
       el.style.transform = paintImage(el, now, source, (file) =>
         dye ? `url(${dye.src})` : `filter(${cut ? `url(${cut.src})` : file}, ${url})`,
@@ -392,8 +395,6 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   /** A part is one that stays after so many: more than the last one, that moved on. */
   let wait = CALM;
   const loop = new Loop();
-  /** For how many frames the part before stayed. */
-  let held = 0;
   /** This part stays: the animation, if there was one, has stopped on it. */
   let still = false;
   /** The files that this animation wants. */
@@ -471,14 +472,11 @@ export const useImage: VisualEntry["useImage"] = (look) => {
             const before = part;
             const box = boxOf(now, source, 0);
             part = box.join();
-            if (part !== before) {
-              wait = CALM + (stay < 60 ? stay : 0);
-              if (stay > 0) held = stay;
-            }
+            if (part !== before) wait = CALM + (stay < 60 ? stay : 0);
             stay = part === before ? stay + 1 : 0;
-            const other =
-              stay === 1 && loop.next(`${numberOf(source)} ${part}`, box[2] * box[3], held);
-            still = stay >= wait && stay >= CALM + loop.longest;
+            const other = stay === 1 && loop.next(`${numberOf(source)} ${part}`, box[2] * box[3]);
+            // A pose of an animation can stay for any time: it would go from soft to sharp at each turn.
+            still = stay >= (loop.turn > 0 ? 240 : wait);
             const wanting = nudged && color !== undefined && calm >= CALM && !still;
             if (wanting !== wishes || (wanting && other)) {
               const rgb = color === undefined ? "" : rgbOf(color).join();
