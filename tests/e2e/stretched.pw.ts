@@ -1,7 +1,7 @@
 /** The layers of a game that the page stretches to its element (#101). Real build, real Chromium, the boxes it lays out. */
 import { chromium, expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
-import { ELEMENT, giveCss, open, paintedWith, settle } from "./support/stretched.js";
+import { ELEMENT, errorsOf, giveCss, open, paintedWith, settle } from "./support/stretched.js";
 
 type Pair = readonly [x: number, y: number];
 
@@ -77,6 +77,11 @@ for (const css of ["", "padding: 10px"])
     const all = [0, 0, 1280, 720];
     expect(await boxOf(page, 'body > [data-gwen-layer="renderer:html:world"]')).toEqual(all);
     expect(await boxOf(page, 'body > [data-gwen-layer="renderer:html:view"]')).toEqual(all);
+    await page.setViewportSize({ width: 900, height: 500 });
+    await settle(page);
+    expect(await boxOf(page, 'body > [data-gwen-layer="renderer:html:world"]')).toEqual([0, 0, 900, 500]);
+    expect(await page.evaluate(() => document.body.style.contain)).toBe("");
+    expect(await errorsOf(page)).toEqual([]);
   });
 
 // gwen gives the new size in the same picture, or in the next one (gwenjs/gwen#2333). `?late`: always in the next one.
@@ -84,7 +89,6 @@ for (const [size, name] of [["", "as gwen does"], ["?late", "in the next picture
   test(`a game that takes the size of its element, ${name}: in each picture, a layer is stretched as much as the game`, async ({ page }) => {
     await open(page, size, "left: 0; top: 0; width: 400px; height: 180px");
     await show(page, [0, 0]);
-    await page.evaluate(() => window.addEventListener("error", ({ message }) => document.body.append(message)));
     const first: number[] = [];
     for (const width of [800, 640, 800, 400]) {
       const { box, stretch } = await paintedWith(page, `left: 0; top: 0; width: ${width}px; height: 180px`, BOX);
@@ -94,20 +98,23 @@ for (const [size, name] of [["", "as gwen does"], ["?late", "in the next picture
       expect(await boxOf(page, BOX)).toEqual([width / 2 - 8, 90 - 8, 16, 16]);
     }
     if (size) expect(first).toEqual([2, 0.8, 1.25, 0.5]);
-    expect(await page.locator("body").innerText()).toBe("");
+    expect(await errorsOf(page)).toEqual([]);
   });
 
 test("scroll bars: those of the old layers do not count, those of the page do", async () => {
   // Bars that take a room, as with a mouse on Windows: Playwright hides them.
   const browser = await chromium.launch({ ignoreDefaultArgs: ["--hide-scrollbars"] });
-  const page = await browser.newPage();
-  await open(page, "?640x360", "left: 40px; top: 20px; width: 640px; height: 360px; overflow: auto");
-  await page.addStyleTag({ content: "#game::-webkit-scrollbar { width: 15px; height: 15px; }" });
-  const world = '[data-gwen-layer="renderer:html:world"]';
-  expect((await paintedWith(page, `${ELEMENT}; overflow: auto`, world)).box).toEqual([40, 20, 320, 180]);
-  await giveCss(page, `${ELEMENT}; overflow: scroll`);
-  expect(await layer(page, "world")).toEqual([40, 20, 305, 165]);
-  await browser.close();
+  try {
+    const page = await browser.newPage();
+    await open(page, "?640x360", "left: 40px; top: 20px; width: 640px; height: 360px; overflow: auto");
+    await page.addStyleTag({ content: "#game::-webkit-scrollbar { width: 15px; height: 15px; }" });
+    const world = '[data-gwen-layer="renderer:html:world"]';
+    expect((await paintedWith(page, `${ELEMENT}; overflow: auto`, world)).box).toEqual([40, 20, 320, 180]);
+    await giveCss(page, `${ELEMENT}; overflow: scroll`);
+    expect(await layer(page, "world")).toEqual([40, 20, 305, 165]);
+  } finally {
+    await browser.close();
+  }
 });
 
 test("the element is measured when it changes its size, and for no picture", async ({ page }) => {
