@@ -74,12 +74,21 @@ export class Loop {
     if (part && seconds > part.pose) this._parts.set(this._name, { ...part, pose: seconds });
   }
 
-  /** The longest pose of this animation, in seconds. */
-  longest(): number {
-    let most = 0;
+  /** The picture showed another part before. */
+  get moved(): boolean {
+    return this._at > 1;
+  }
+
+  /**
+   * The seconds after which a part that stays is the one on which the animation has stopped: twice its longest pose,
+   * from 1 to 4. While a turn has a part that is new, 4: nobody knows how long the next pose is.
+   */
+  stop(): number {
+    if (this.turn === 0 || this._at - this._new < this.turn) return 4;
+    let most = 0.5;
     for (const { at, pose } of this._parts.values())
       if (at >= this._new && pose > most) most = pose;
-    return most;
+    return Math.min(2 * most, 4);
   }
 
   /** How many parts were shown after `at`. */
