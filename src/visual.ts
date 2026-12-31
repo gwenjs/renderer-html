@@ -8,6 +8,7 @@
 
 import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine } from "#gwen/core";
+import { getCurrentScope } from "@gwenjs/kit";
 import { GwenError } from "@gwenjs/schema";
 import { checkHexColor, pictureOf, RendererErrorCodes } from "@gwenjs/renderer-core";
 import type { Picture } from "@gwenjs/renderer-core";
@@ -21,7 +22,7 @@ import { pluginHooks } from "./html-renderer-service.js";
 import { boxOf, paintImage, sidesOf } from "./picture.js";
 import { canTake, canvasOn, fileOf, fits, hold, PLAIN, rgbOf } from "./tint.js";
 import type { Tint } from "./tint.js";
-import { crowded, Loop, NONE, numberOf, want } from "./tint-crowd.js";
+import { Crowd, Loop, NONE, numberOf, want } from "./tint-crowd.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type {
@@ -64,6 +65,9 @@ interface Shelf {
   made: number;
   /** One of the looks is. */
   stale: boolean;
+  /** The seconds of the game, and the ones of a scene that goes on in its pauses. For WebKit. */
+  readonly clock: { game: number; real: number };
+  readonly crowd: Crowd;
 }
 
 /** The looks of each renderer, by the `layers` record of its service. */
@@ -76,12 +80,19 @@ function shelfOf(engine: Engine): Shelf {
   const { layers } = engine.inject("renderer:html");
   const known = shelves.get(layers);
   if (known !== undefined) return known;
-  const shelf: Shelf = { looks: [], made: 0, stale: false };
+  const clock = { game: 0, real: 0 };
+  const shelf: Shelf = { looks: [], made: 0, stale: false, clock, crowd: new Crowd() };
   shelves.set(layers, shelf);
   const layer = addEntryLayer(engine, layers, LAYER, { order: 1, coordinate: "world" });
   const hooks = hooksOf(engine);
   hooks.hook("renderer-html:frame", () => arrange(shelf));
   hooks.hook("scene:enter", () => arrange(shelf)); // the renderer can show a level with no frame
+  // At each step: a picture of the screen can have none, or two, and its hook does not tell for how long it is there.
+  if (webkit())
+    hooks.hook("engine:tick", (dt) => {
+      clock.game += dt;
+      clock.real += engine.time.realDeltaTime;
+    });
   /** The looks whose slot left the page with its viewport. */
   const lost = (): Drawn[] => shelf.looks.filter((one) => !one.el.parentElement?.parentElement);
   const back = (): void => lost().forEach((one) => one.show());
@@ -395,6 +406,10 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   /** A part is one that stays after so many: more than the last one, that moved on. */
   let wait = CALM;
   const loop = new Loop();
+  const { clock, crowd } = shelfOf(engine);
+  const scope = getCurrentScope();
+  /** When this part came. */
+  let since = 0;
   /** This part stays: the animation, if there was one, has stopped on it. */
   let still = false;
   /** The files that this animation wants. */
@@ -426,7 +441,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     const box = boxOf(now, source, 0);
     const moves = !now.repeat && now.frame && (part !== box.join() || !still);
     // Its files would be made again at each turn.
-    if (moves && crowded()) return "canvas";
+    if (moves && crowd.counts(clock.game)) return "canvas";
     const dye = dyeOf(now, source, color, ask && calm >= CALM);
     if (now.repeat || !now.frame) return "file";
     if (!dye && !fileOf(source, box, PLAIN, ask)) return "canvas";
@@ -472,11 +487,19 @@ export const useImage: VisualEntry["useImage"] = (look) => {
             const before = part;
             const box = boxOf(now, source, 0);
             part = box.join();
-            if (part !== before) wait = CALM + (stay < 60 ? stay : 0);
+            const time = scope?.realTime ? clock.real : clock.game;
+            if (part !== before) {
+              wait = CALM + (stay < 60 ? stay : 0);
+              if (stay > 0) loop.left(time - since);
+              since = time;
+            }
             stay = part === before ? stay + 1 : 0;
             const other = stay === 1 && loop.next(`${numberOf(source)} ${part}`, box[2] * box[3]);
-            // A pose of an animation can stay for any time: it would go from soft to sharp at each turn.
-            still = stay >= (loop.turn > 0 ? 240 : wait);
+            // A pose of an animation stays too: it would go from soft to sharp at each turn. So twice the longest one,
+            // from 1 to 4 seconds.
+            const rest = time - since;
+            still =
+              loop.turn > 0 ? rest >= 4 || (rest >= 1 && rest >= 2 * loop.longest()) : stay >= wait;
             const wanting = nudged && color !== undefined && calm >= CALM && !still;
             if (wanting !== wishes || (wanting && other)) {
               const rgb = color === undefined ? "" : rgbOf(color).join();
