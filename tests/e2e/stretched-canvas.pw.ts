@@ -49,7 +49,7 @@ async function play(page: Page, name: Gesture, search: string, withCanvas: boole
   if (withCanvas) await canvas(page, true);
   return record(page, name);
 }
-/** The same scale on each side. 0.004 is 3 pixels of a game of 800: a layer that does not follow is off by 0.01 or more. */
+/** The same scale on each side. 0.004 is 3 pixels of a game of 800: a layer that does not follow is off by 0.008 or more. */
 const same = (a: Picture["layer"], b: Picture["layer"], by = 0.004) => a.every((scale, side) => Math.abs(scale - (b[side] ?? 0)) <= by);
 const stretched = (pictures: Picture[]) => pictures.filter(({ layer }) => !same(layer, [1, 1], 0.002));
 const apart = (pictures: Picture[]) => pictures.filter(({ layer, canvas: other = [0, 0] }) => !same(layer, other));
@@ -75,7 +75,7 @@ for (const withCanvas of [false, true])
 test("a canvas that comes after the start, then goes, changes the rule from the next change of size", async ({ page }) => {
   const counts = [stretched(await play(page, "a transition", "", false)).length];
   for (const there of [true, false]) {
-    // Back to the first width, at once: the transition starts from there again.
+    // Back to the first size, at once: the transition starts from there again.
     for (const css of [NARROW, GESTURES["a transition"].css]) await giveCss(page, css);
     await canvas(page, there);
     counts.push(stretched(await record(page, "a transition")).length);
