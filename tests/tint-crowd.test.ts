@@ -1,5 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest";
-import { crowded, Loop, MOST, NONE, want } from "../src/tint-crowd.js";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { Crowd, Loop, MOST, NONE, want } from "../src/tint-crowd.js";
 import type { Files } from "../src/tint-crowd.js";
 
 const name = (part: string): string => part;
@@ -71,47 +71,99 @@ describe("the loop of an animation", () => {
     };
     expect([run(64), run(65)]).toEqual([64, 0]);
   });
+
+  /** Each part with the seconds for which it stays. */
+  const longest = (loop: Loop, shown: readonly (readonly [part: string, seconds: number])[]): number => {
+    for (const [part, seconds] of shown) {
+      loop.next(part, 100);
+      loop.left(seconds);
+    }
+    return loop.longest();
+  };
+
+  it("has the longest pose of its turns, whatever the last one was", () => {
+    const loop = new Loop();
+    const turn = [["a", 0.1], ["b", 2], ["c", 0.1]] as const;
+    const short = [["a", 0.1], ["b", 0.1], ["c", 0.1]] as const;
+    expect(longest(loop, [...turn, ...turn, ...turn])).toBe(2);
+    expect(longest(loop, [...short, ...short])).toBe(2);
+  });
+
+  it("forgets the longest pose with the animation, and does not have it again when it comes back", () => {
+    const loop = new Loop();
+    const [a, b] = [["a", 2], ["b", 0.1]] as const;
+    longest(loop, [a, b, a, b, a, b]);
+    expect(longest(loop, [["x", 0.1], ["y", 0.1], ["x", 0.1], ["y", 0.1]])).toBe(0.1);
+    expect(longest(loop, [["a", 0.1], b])).toBe(0.1);
+  });
 });
 
 describe("a crowd", () => {
   const held: Files[] = [];
-  let clock = 0;
+  let crowd = new Crowd();
   const wants = (...files: (readonly [string, number])[]): Files => {
     const all = want(new Map(files), NONE);
     held.push(all);
     return all;
   };
+  /** Wants too much at each of these times, and less after it. */
+  const comes = (...times: readonly number[]): void => {
+    for (const time of times) {
+      const much = want(new Map([["much", MOST + 1]]), NONE);
+      crowd.counts(time);
+      want(NONE, much);
+    }
+  };
+  beforeEach(() => void (crowd = new Crowd()));
   afterEach(() => {
     for (const files of held.splice(0)) want(NONE, files);
-    // The next test does not see this crowd.
-    clock += 10_000;
   });
 
   it("wants more than what is held, not as much", () => {
     wants(["a", MOST]);
-    expect(crowded(clock)).toBe(false);
+    expect(crowd.counts(0)).toBe(false);
     wants(["b", 1]);
-    expect(crowded(clock)).toBe(true);
+    expect(crowd.counts(0)).toBe(true);
   });
 
   it("counts a file once, whatever the number of pictures that want it", () => {
     const first = wants(["a", MOST]);
     wants(["a", MOST]);
-    expect(crowded(clock)).toBe(false);
+    expect(crowd.counts(0)).toBe(false);
     want(NONE, first);
     held.shift();
     // The other one still wants it.
     wants(["b", 1]);
-    expect(crowded(clock)).toBe(true);
+    expect(crowd.counts(0)).toBe(true);
   });
 
   it("ends 4 seconds after less is wanted, and not while nothing asks", () => {
     const much = wants(["a", MOST], ["b", 1]);
-    expect(crowded(clock)).toBe(true);
-    // A long pause: the same is wanted after it.
-    clock += 60_000;
-    expect(crowded(clock)).toBe(true);
+    expect(crowd.counts(0)).toBe(true);
+    // A long time with no picture that moves: the same is wanted after it.
+    expect(crowd.counts(60)).toBe(true);
     held[0] = want(new Map([["a", MOST]]), much);
-    expect([crowded(clock + 3999), crowded(clock + 4000)]).toEqual([true, false]);
+    expect([crowd.counts(63.9), crowd.counts(64)]).toEqual([true, false]);
+  });
+
+  it("waits for the next one when it came back, for half as long again as the time between the two", () => {
+    comes(0, 10);
+    expect([crowd.counts(24.9), crowd.counts(25)]).toEqual([true, false]);
+    // A shorter time does not make the wait shorter.
+    comes(26, 27);
+    expect([crowd.counts(50.9), crowd.counts(51)]).toEqual([true, false]);
+  });
+
+  it("waits for 30 seconds at most, and for 4 when it came back after 20", () => {
+    comes(0, 19.99);
+    expect([crowd.counts(49.9), crowd.counts(50)]).toEqual([true, false]);
+    comes(100, 120);
+    expect([crowd.counts(123.9), crowd.counts(124)]).toEqual([true, false]);
+  });
+
+  it("is the one of its game: another one has its own time", () => {
+    const other = new Crowd();
+    comes(100);
+    expect([crowd.counts(101), other.counts(101)]).toEqual([true, false]);
   });
 });
