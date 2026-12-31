@@ -71,11 +71,14 @@ jobs:
           github-token: ${{ github.token }}
       - name: Install the stack, build, run the specs
         run: |
-          # The drawing and HUD suites run in Chromium and need `gwen`. @gwenjs/cli is added here, not in package.json: each
-          # repository that installs this one from the throw-away registry would have to publish the CLI first.
+          # The drawing, HUD and clock suites run in Chromium and need `gwen`, and the last one a sprite. @gwenjs/cli and
+          # @gwenjs/sprite are added here, not in package.json: each repository that installs this one from the throw-away
+          # registry would have to publish them first.
           suites=()
           if [ "${{ matrix.project }}" = chromium ]; then
-            suites=(--publish https://github.com/gwenjs/cli --cmd "pnpm add -D @gwenjs/cli" --cmd "pnpm run test:drawing" --cmd "pnpm run test:hud")
+            suites=(--publish https://github.com/gwenjs/cli --publish https://github.com/gwenjs/sprite)
+            suites+=(--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite")
+            suites+=(--cmd "pnpm run test:drawing" --cmd "pnpm run test:hud" --cmd "pnpm run test:clock")
           fi
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
