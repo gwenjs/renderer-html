@@ -57,6 +57,26 @@ test.describe("a crowd of small tinted pictures", () => {
     expect(await count.evaluate(({ made }) => made) - before).toBe(0);
   });
 
+  test("over the limit, with a part that stays 20 to 100 frames, never the same: none changes", async ({ page }) => {
+    const image = await white(page);
+    // 8 turns of 16 parts. 80 files.
+    const turn = [31, 77, 24, 98, 45, 62, 20, 86].flatMap((held) => [...parts(1, 0, held), ...parts(15, 1)]);
+    await play(page, { image, tints: TINTS, turn, frames: 400, apart: 57 });
+    expect(await play(page, { image, tints: TINTS, turn, frames: 500, from: 400, apart: 57 })).toEqual({ changes: 0, most: 10, left: 10 });
+  });
+
+  test("under the limit, a long animation does not count for longer when it is played again", async ({ page }) => {
+    const image = await white(page);
+    const walk = { image, tints: TINTS, turn: parts(4, 17), apart: 0 } as const;
+    // 80 files, twice, with 120 parts of the walk between.
+    await play(page, { ...walk, turn: parts(16), frames: 64 });
+    await play(page, { ...walk, frames: 480, from: 64 });
+    await play(page, { ...walk, turn: parts(16), frames: 64, from: 544 });
+    // 4 seconds, and one more for the walk to be back.
+    await play(page, { ...walk, frames: 320, from: 608 });
+    expect(await play(page, { ...walk, frames: 64, from: 928 })).toEqual({ changes: 0, most: 0, left: 0 });
+  });
+
   test("under the limit, parts that show once do not count: an intro, then a hit in a walk", async ({ page }) => {
     const image = await white(page);
     // 80 parts in their colour, once. Then 20.
@@ -157,5 +177,41 @@ test.describe("a crowd of small tinted pictures", () => {
       return canvases;
     });
     expect(seen).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  test("a file with no colour that is decoded after the coloured one is there for another colour", async ({ page }) => {
+    const image = await white(page);
+    const seen = await page.evaluate(async (file) => {
+      const { decode } = HTMLImageElement.prototype;
+      const late: (() => void)[] = [];
+      let asked = 0;
+      // The coloured one is asked first.
+      HTMLImageElement.prototype.decode = async function () {
+        asked += 1;
+        if (asked === 2) await new Promise<void>((go) => late.push(go));
+        return decode.call(this);
+      };
+      const next = async (frames: number) => {
+        for (let left = frames; left > 0; left -= 1) await new Promise(requestAnimationFrame);
+      };
+      globalThis.__images?.spawn("hero", { image: file, frame: [0, 0, 256, 256], w: 40, tint: "#ff8800" }, [0, 0]);
+      await next(30);
+      const canvases = [document.querySelectorAll("[data-gwen-slot] canvas").length];
+      for (const go of late) go();
+      await next(30);
+      return { asked, waited: late.length, canvases };
+    }, image);
+    expect(seen).toEqual({ asked: 2, waited: 1, canvases: [0] });
+    // Only what a picture holds is left.
+    await page.evaluate(async (file) => {
+      // More than 16 MB of other files.
+      for (let i = 0; i < 70; i += 1)
+        globalThis.__images?.spawn(`a${i}`, { image: file, frame: [i * 10 + 5, 300, 256, 256], w: 20, tint: "#00ff88" }, [(i % 14) * 30 - 200, Math.floor(i / 14) * 30 - 160]);
+      for (let left = 40; left > 0; left -= 1) await new Promise(requestAnimationFrame);
+    }, image);
+    await page.requestGC();
+    await settle(page, 3);
+    await page.evaluate(() => globalThis.__images?.set("hero", { tint: "#ff0000" }));
+    expect(await page.locator("[data-gwen-slot] canvas").count()).toBe(0);
   });
 });
