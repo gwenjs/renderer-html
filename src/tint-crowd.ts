@@ -7,11 +7,15 @@ export const MOST = 4e6;
 export type Files = ReadonlyMap<string, number>;
 export const NONE: Files = new Map();
 
-/** A part of a picture. `at`: when it was last shown. `gap`: after how many parts it came back in a turn, or 0. */
+/**
+ * A part of a picture. `at`: when it was last shown. `gap`: after how many parts it came back in a turn, or 0.
+ * `pose`: the longest time for which it stayed in this animation, in seconds.
+ */
 interface Part {
   readonly pixels: number;
   readonly at: number;
   readonly gap: number;
+  readonly pose: number;
 }
 
 /** The animation of one picture: the parts between two times that the same one shows. */
@@ -21,6 +25,9 @@ export class Loop {
   private _at = 0;
   private _age = 0;
   private _count = 0;
+  private _name = "";
+  /** The last part that is new in this animation, or that comes from another one. */
+  private _new = 0;
   /** How many parts a turn shows. 0: none is back. */
   turn = 0;
   /** The part that shows was there before. */
@@ -37,14 +44,16 @@ export class Loop {
     let gap = old ? this._at - old.at : 0;
     // A turn shows its parts three times at most. An attack that comes back after a long walk is a new animation.
     if (old && gap > 3 * this._since(old.at)) gap = 0;
+    const known = gap > 0 && gap <= this.turn;
+    if (!known) this._new = this._at;
+    this._name = name;
     this._parts.delete(name);
-    this._parts.set(name, { pixels, at: this._at, gap });
+    this._parts.set(name, { pixels, at: this._at, gap, pose: known && old ? old.pose : 0 });
     if (this._parts.size > 64)
       for (const oldest of this._parts.keys()) {
         this._parts.delete(oldest);
         break;
       }
-    const known = gap > 0 && gap <= this.turn;
     // There and back, a part near an end comes sooner than a turn: the longest wait of the last turn is the turn.
     this._age += 1;
     if (gap > this.turn || this._age >= this.turn) {
@@ -57,6 +66,20 @@ export class Loop {
     const before = this._count;
     this._count = this._since(this._at - this.turn);
     return !known || this._count !== before;
+  }
+
+  /** The part that shows leaves, after so many seconds. */
+  left(seconds: number): void {
+    const part = this._parts.get(this._name);
+    if (part && seconds > part.pose) this._parts.set(this._name, { ...part, pose: seconds });
+  }
+
+  /** The longest pose of this animation, in seconds. */
+  longest(): number {
+    let most = 0;
+    for (const { at, pose } of this._parts.values())
+      if (at >= this._new && pose > most) most = pose;
+    return most;
   }
 
   /** How many parts were shown after `at`. */
@@ -104,13 +127,28 @@ export function want(files: Files, before: Files): Files {
   return files;
 }
 
-let until = 0;
+/** The seconds for which a crowd counts once it is over. */
+const OVER = 4;
+/** A crowd that comes back sooner than that is one that comes and goes. */
+const AGAIN = 20;
 
-/**
- * Whether the animations of the page want more files than the ones that are held: each file would be made again at
- * each turn. It ends 4 seconds after they want less: one that comes and goes would change the way of all the others.
- */
-export function crowded(now = performance.now()): boolean {
-  if (sum > MOST) until = now + 4000;
-  return now < until;
+/** Whether the animations of the page are too much to hold, in the seconds of one game: a pause does not end a crowd. */
+export class Crowd {
+  /** When there was one. */
+  private _last = -Infinity;
+  private _wait = OVER;
+
+  /**
+   * They want more files than the ones that are held: each file would be made again at each turn. It ends 4 seconds
+   * after they want less: one that comes and goes would change the way of all the others. When it does come back, as
+   * a rare attack does, the next one is waited for: half as long again as the time between two, so 30 seconds at most.
+   */
+  counts(now: number): boolean {
+    if (sum > MOST) {
+      const gap = now - this._last;
+      this._wait = gap < AGAIN ? Math.max(this._wait, 1.5 * gap) : OVER;
+      this._last = now;
+    }
+    return now < this._last + this._wait;
+  }
 }
