@@ -42,11 +42,16 @@ export async function colorsAt(page: Page, points: readonly Point[]): Promise<st
 export async function film(page: Page, points: readonly Point[]) {
   const session = await page.context().newCDPSession(page);
   const frames: string[] = [];
+  let filming = (): void => {};
+  const started = new Promise<void>((done) => (filming = done));
   session.on("Page.screencastFrame", ({ data, sessionId }) => {
     frames.push(data);
+    filming();
     void session.send("Page.screencastFrameAck", { sessionId });
   });
   await session.send("Page.startScreencast", { format: "png", everyNthFrame: 1 });
+  // What the caller does next is in the film, with the picture before it.
+  await started;
   return async function stop(): Promise<string[][]> {
     await session.send("Page.stopScreencast");
     return page.evaluate(
