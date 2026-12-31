@@ -123,7 +123,7 @@ export const without = (page: Page, selector: string) =>
     while (document.querySelector(what)) await new Promise(requestAnimationFrame);
   }, selector);
 /** A file of one colour, 1,200 by 1,200: whatever the way, each pixel is the tint. */
-export const white = async (page: Page) => {
+export const white = async (page: Page, key = "white") => {
   const body = Buffer.from(await page.evaluate(() => {
     const canvas = Object.assign(document.createElement("canvas"), { width: 1200, height: 1200 });
     const context = canvas.getContext("2d");
@@ -131,8 +131,8 @@ export const white = async (page: Page) => {
     context?.fillRect(0, 0, 1200, 1200);
     return canvas.toDataURL().split(",")[1] ?? "";
   }), "base64");
-  await page.route("**/white.png", (route) => route.fulfill({ body, contentType: "image/png" }));
-  const image = { kind: "image", key: "white", url: "/white.png" } as const;
+  await page.route(`**/${key}.png`, (route) => route.fulfill({ body, contentType: "image/png" }));
+  const image = { kind: "image", key, url: `/${key}.png` } as const;
   await page.evaluate((file) => globalThis.__images?.preload(file), image);
   return image;
 };

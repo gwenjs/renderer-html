@@ -23,6 +23,10 @@ interface Images {
   camera(zoom: number, rotation?: number): void;
   /** The next scene: it draws `/next.png`, which it preloads, or another plugin does, or nobody. */
   go(scene: "ready" | "shared" | "late"): Promise<unknown>;
+  /** Pauses the game, and returns what ends the pause. */
+  hold(): () => void;
+  /** A modal scene with one actor, `over`: the game is paused under it, and it goes on. */
+  cover(): Promise<unknown>;
   stop(): unknown;
   /** The codes and the messages told on `engine.errors`. */
   readonly errors: string[];
@@ -59,6 +63,8 @@ export const Level = defineScene("level", () => {
           priority: 0,
         }),
       go: (scene) => scenes.replace(scene),
+      hold: () => engine.time.holdSimulation(),
+      cover: () => scenes.push("over"),
       stop: () => engine.stop(),
       errors,
     };
