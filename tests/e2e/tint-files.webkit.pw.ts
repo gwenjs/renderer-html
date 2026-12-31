@@ -278,6 +278,41 @@ test.describe("on a dense screen", () => {
     expect(left).toBeGreaterThanOrEqual(15);
   });
 
+  // On a slow machine, the browser collects its garbage in the one long frame that makes the files.
+  test("a file is not made again when the garbage is collected before its picture shows it", async ({ page }) => {
+    const image = await white(page);
+    const count = await counted(page);
+    // The page draws no frame from the moment where the 24 files are asked, until `go`.
+    const held = await page.evaluateHandle(async ([file, tint]) => {
+      const { requestAnimationFrame: next } = window;
+      const { decode } = HTMLImageElement.prototype;
+      const waiting: FrameRequestCallback[] = [];
+      let [asked, ready] = [0, 0];
+      HTMLImageElement.prototype.decode = async function () {
+        await decode.call(this);
+        ready += 1;
+      };
+      const { toBlob } = HTMLCanvasElement.prototype;
+      HTMLCanvasElement.prototype.toBlob = function (...given) {
+        asked += 1;
+        return toBlob.apply(this, given);
+      };
+      window.requestAnimationFrame = (call) => (asked < 24 ? next(call) : waiting.push(call));
+      for (let at = 0; at < 24; at += 1)
+        globalThis.__images?.spawn(`a${at}`, { image: file, frame: [at, 0, 512, 512], w: 40, tint }, [(at % 8) * 60 - 210, 0]);
+      while (ready < 24) await new Promise((go) => setTimeout(go, 10));
+      return () => {
+        window.requestAnimationFrame = next;
+        for (const call of waiting) next(call);
+      };
+    }, [image, ORANGE] as const);
+    for (let time = 0; time < 3; time += 1) await page.requestGC();
+    await held.evaluate((go) => go());
+    await settle(page, 30);
+    expect(await count.evaluate(({ made, freed }) => ({ made, freed }))).toEqual({ made: 24, freed: 0 });
+    expect(await page.locator("[data-gwen-slot] canvas").count()).toBe(0);
+  });
+
   for (const [wide, left] of [[256, 0], [257, 1]] as const)
     test(`a colour that stays ${left ? "makes no" : "makes a"} file of a part of ${wide} by 256`, async ({ page }) => {
       // Its colour is an old one when it gets smaller than its file.
