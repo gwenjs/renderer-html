@@ -244,20 +244,45 @@ test.describe("on a dense screen", () => {
         }, [image, used, first, frames, sharp] as const);
       // The first turn has new parts, and the second one makes the files. With the ones of no colour, that can be over
       // 16 MB for a moment: the third one makes again what was lost.
+      const marks: string[] = [];
+      let at = Date.now();
+      const slow = await page.evaluateHandle(() => {
+        const seen = { frames: 0, long: [] as number[] };
+        const { requestAnimationFrame: next } = window;
+        let last = Date.now();
+        const loop = () => {
+          const now = Date.now();
+          seen.frames += 1;
+          if (now - last > 100) seen.long.push(now - last);
+          last = now;
+          next(loop);
+        };
+        next(loop);
+        return seen;
+      });
+      const l0 = () => { const d = Date.now() - at; at = Date.now(); return d; };
       await turn(0, canvases > 0 ? 128 : 600, colors, canvases === 0);
+      marks.push(`1 ${l0()} ms ${JSON.stringify(await slow.jsonValue())} made ${await count.evaluate((now) => now.made)}`);
       const before = await count.evaluate(({ made }) => made);
       // A file that is not held any more is lost now, not when the browser likes.
       await page.requestGC();
+      marks.push(`2 ${l0()} ms ${JSON.stringify(await slow.jsonValue())} made ${await count.evaluate((now) => now.made)}`);
       const seen = await turn(128, 64);
+      marks.push(`3 ${l0()} ms ${JSON.stringify(await slow.jsonValue())} made ${await count.evaluate((now) => now.made)}`);
       const made = await count.evaluate((now) => now.made);
       expect({ made: made - before, ...seen }).toEqual({ made: 0, changes: 0, canvases });
       expect(await filtered(page)).toBe(0);
+      marks.push(`4 ${l0()} ms ${JSON.stringify(await slow.jsonValue())} made ${await count.evaluate((now) => now.made)}`);
       // 61 files are 16 MB.
       if (canvases > 0) expect(before).toBeLessThanOrEqual(61);
       // With one colour, all the parts are files again, 4 seconds later.
       await turn(192, 32, 1);
+      marks.push(`5 ${l0()} ms ${JSON.stringify(await slow.jsonValue())} made ${await count.evaluate((now) => now.made)}`);
       await time.evaluate(({ pass }, ms) => pass(ms), OVER);
+      marks.push(`6 ${l0()} ms ${JSON.stringify(await slow.jsonValue())} made ${await count.evaluate((now) => now.made)}`);
       expect((await turn(224, 600, 1, true)).canvases).toBe(0);
+      marks.push(`7 ${l0()} ms ${JSON.stringify(await slow.jsonValue())} made ${await count.evaluate((now) => now.made)}`);
+      console.log(`MARKS ${colors} ${marks.join(' | ')}`);
     });
 
   test("the files of the parts that are shown no more are freed, but the last 16 MB", async ({ page }) => {
