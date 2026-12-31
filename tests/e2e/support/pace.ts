@@ -11,8 +11,8 @@ export const parts = (count: number, first = 0, held = 2): readonly number[] =>
  * From now on, the game has a frame only when the test asks for one, and `rate` of them are a second for it. The files
  * that a frame asks are there at the next one.
  */
-const pace = (page: Page, rate: number) =>
-  page.evaluateHandle(async (fps) => {
+const pace = (page: Page, rate: number, mode: string) =>
+  page.evaluateHandle(async ([fps, mode]) => {
     const { requestAnimationFrame: next } = window;
     const { toBlob } = HTMLCanvasElement.prototype;
     const { decode } = HTMLImageElement.prototype;
@@ -21,6 +21,22 @@ const pace = (page: Page, rate: number) =>
     // The frame that the game asked before comes, and it asks the next one here.
     let now = 0;
     for (let left = 2; left > 0; left -= 1) now = await new Promise<number>((done) => next(done));
+    const real = performance.now.bind(performance);
+    const spent: Record<string, number> = {};
+    const add = (name: string, t: number) => void ((spent[name] = (spent[name] ?? 0) + real() - t), (spent[`${name}#`] = (spent[`${name}#`] ?? 0) + 1));
+    const marks: number[] = [];
+    Object.assign(globalThis, { spent, marks, add, real });
+    const P: any = CanvasRenderingContext2D.prototype;
+    for (const name of ["drawImage", "getImageData", "putImageData"]) {
+      const own = P[name];
+      P[name] = function (...given: any[]) {
+        if (mode === "noput" && name === "putImageData") return;
+        const t = real();
+        try { return own.apply(this, given); } finally { add(name, t); }
+      };
+    }
+    const width: any = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, "width");
+    Object.defineProperty(HTMLCanvasElement.prototype, "width", { ...width, set(v: number) { const t = real(); width.set.call(this, v); add("width", t); } });
     performance.now = () => now;
     const [loop] = asked;
     let frames = 0;
@@ -48,16 +64,23 @@ const pace = (page: Page, rate: number) =>
       made: () => made,
       frame: async () => {
         now += 1000 / fps;
+        const t0 = real();
+        if (frames % 100 === 0) marks.push(Math.round(t0));
         for (const call of asked.splice(0)) call(now);
         // The frame is over when the game asks for the next one. The browser paints when it has a turn, which takes
         // 40 ms on a slow machine: it has one for each file, and one in ten frames to let go of the files.
         for (let left = 99; left > 0 && !asked.some((call) => call === loop); left -= 1) await null;
         frames += 1;
-        if (frames % 10 === 0 || !asked.some((call) => call === loop)) await turn();
+        add("loop", t0);
+        const t1 = real();
+        if (mode === "turns" || (mode !== "noturn" && frames % 10 === 0) || !asked.some((call) => call === loop)) await turn();
+        add("turn", t1);
+        const t2 = real();
         while (waiting > 0) await turn();
+        add("files", t2);
       },
     };
-  }, rate);
+  }, [rate, mode] as const);
 
 export interface Act {
   /** The part of each frame, again and again. Each actor is `apart` frames later than the one before: 7. */
@@ -75,7 +98,7 @@ export interface Act {
  * Four actors, each in its colour: a slow machine takes 10 ms for each part that one paints. `play` gives the changes of way, the files made, and at the end the
  * actors that are soft, in a canvas: how many, and whether the first one and `over` are.
  */
-export async function stage(page: Page, { rate = 30 }: { rate?: number } = {}) {
+export async function stage(page: Page, { rate = 30, mode = "" }: { rate?: number; mode?: string } = {}) {
   await page.setViewportSize(VIEWPORT);
   const image = await white(page);
   const game = await page.evaluateHandle(([file, tints, { frame, made }, fps]) => {
@@ -92,13 +115,15 @@ export async function stage(page: Page, { rate = 30 }: { rate?: number } = {}) {
       for (const slot of slots()) if (slot.firstElementChild) watch.observe(slot.firstElementChild, { childList: true });
       const before = made();
       for (const last = at + Math.round(seconds * fps); at < last; at += 1) {
+        const ts = (globalThis as any).real();
         for (const [i, name] of all.entries()) if (i >= still) globalThis.__images?.set(name, lookOf(i));
         if (over) globalThis.__images?.set("over", { ...lookOf(0), tint: tints[0] });
+        (globalThis as any).add("set", ts);
         await frame();
       }
       watch.disconnect();
       return { changes, files: made() - before, soft: slots().filter(soft).length, first: soft(slots()[0]), over: soft(slots()[all.length]) };
     };
-  }, [image, TINTS, await pace(page, rate), rate] as const);
+  }, [image, TINTS, await pace(page, rate, mode), rate] as const);
   return { play: (act: Act) => game.evaluate((run, one) => run(one), act) };
 }
