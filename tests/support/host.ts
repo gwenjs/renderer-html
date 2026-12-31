@@ -20,7 +20,7 @@ export const LAYERS: HTMLRendererPluginOptions["layers"] = {
   hud: { order: 100, viewportId: "main" },
 };
 
-/** One real engine on the real render host and screen plugin (800 x 600), no fake. */
+/** One real engine on the real render host and screen plugin (800 x 600, or another width), no fake. */
 export async function openSession(
   options: Partial<HTMLRendererPluginOptions> = {},
   host = true,
@@ -28,6 +28,7 @@ export async function openSession(
   engineOptions: Pick<CreateRealEngineOptions, "logger" | "scenes"> = {},
   /** Runs before a plugin is installed: a hook made here is told before the renderer. */
   first?: (engine: RealEngineHandle["engine"]) => void,
+  width = 800,
 ): Promise<Session> {
   const handle = await createRealEngine({
     variant: "light",
@@ -44,7 +45,7 @@ export async function openSession(
   if (!host) return session;
   await handle.engine.use(RenderHostPlugin({ container }));
   await handle.engine.use(
-    ScreenPlugin({ sizeProvider: MockSizeProvider({ width: 800, height: 600 }) }),
+    ScreenPlugin({ sizeProvider: MockSizeProvider({ width, height: 600 }) }),
   );
   // An assertion, so a plugin that cannot install fails the test on a message and not on a throw.
   await expect(
