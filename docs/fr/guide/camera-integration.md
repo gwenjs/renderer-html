@@ -35,6 +35,9 @@ par exemple. Un renderer canvas étire alors son image jusqu'à l'élément. Dan
 l'image. Le contenu d'un layer écran ne l'est pas : il est en pixels de la page, donc un texte garde sa taille, alors que
 `useScreen()` compte en pixels du jeu. Le cadre d'un layer écran avec un `viewportId` couvre toujours son viewport.
 
+Un jeu sans taille à lui prend celle de son élément : il n'est pas étiré. C'est vrai aussi dans un `body` qui n'écrit pas
+de hauteur, où le jeu prend la place qui reste dans la fenêtre.
+
 ### Entre deux pas
 
 Avec un pas fixe (`physicsHz`), un layer monde est dessiné entre les deux derniers pas de

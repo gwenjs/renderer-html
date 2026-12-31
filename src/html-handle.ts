@@ -96,7 +96,7 @@ export type Carry = (rotation: number, scaleX: number, scaleY: number) => boolea
 
 /** @internal Concrete HTMLHandle bound to a specific layer slot. */
 export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
-  private readonly _layer: HTMLLayer;
+  readonly _layer: HTMLLayer;
   private readonly _key: string;
   /**
    * The slot of this handle in its layer. `useHTML` adds its owner to the key: a scene that ends

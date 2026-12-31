@@ -1,14 +1,32 @@
-/** How many times the page enlarges the picture of the game, on each side. `1`: it does not. */
+/** How the page enlarges the picture of the game, on each side. */
 export interface Stretch {
+  /** `1`: this side is not stretched. */
   x: number;
   y: number;
+  /** What comes first in the transform of a world layer. Empty when no side is stretched. */
+  css: string;
 }
 
-export const NONE: Readonly<Stretch> = { x: 1, y: 1 };
+export const NONE: Readonly<Stretch> = { x: 1, y: 1, css: "" };
 
 /** GWEN rounds the size of a page: up to half a pixel, the two sizes are the same one. */
 const ratioOf = (box: number, game: number): number =>
   box > 0 && game > 0 && Math.abs(box - game) > 0.5 ? box / game : 1;
+
+const sum = (...lengths: string[]): number =>
+  lengths.reduce((all, length) => all + (Number.parseFloat(length) || 0), 0);
+
+/**
+ * `body` writes a height: without its content, it is still taller than its padding. While it writes none,
+ * GWEN does not take its height for the game, but the room it has in the window.
+ */
+function writesHeight(body: HTMLElement, css: CSSStyleDeclaration): boolean {
+  const { contain } = body.style;
+  body.style.contain = "size";
+  const writes = body.clientHeight > Math.ceil(sum(css.paddingTop, css.paddingBottom));
+  body.style.contain = contain;
+  return writes;
+}
 
 /**
  * The sides of the box that holds the layers: the element without its borders. `clientWidth` is this side
@@ -16,18 +34,29 @@ const ratioOf = (box: number, game: number): number =>
  */
 function sidesOf(root: HTMLElement): readonly [width: number, height: number] {
   const css = getComputedStyle(root);
-  const sum = (...sides: string[]): number =>
-    sides.reduce((all, side) => all + Number.parseFloat(side), 0);
+  const borders = [
+    sum(css.borderLeftWidth, css.borderRightWidth),
+    sum(css.borderTopWidth, css.borderBottomWidth),
+  ] as const;
+  const barred =
+    root.offsetWidth - borders[0] - root.clientWidth >= 1 ||
+    root.offsetHeight - borders[1] - root.clientHeight >= 1;
+  // The layers still have the size of the last ratio. The scroll bars that they make do not count.
+  const layers = barred ? root.querySelectorAll<HTMLElement>(":scope > [data-gwen-layer]") : [];
+  const put = Array.from(layers, ({ style }) => {
+    const { position } = style;
+    style.position = "fixed";
+    return () => (style.position = position);
+  });
+  const { clientWidth, clientHeight } = root;
   const inner = css.boxSizing !== "border-box";
-  const width = inner
-    ? sum(css.width, css.paddingLeft, css.paddingRight)
-    : sum(css.width) - sum(css.borderLeftWidth, css.borderRightWidth);
-  const height = inner
-    ? sum(css.height, css.paddingTop, css.paddingBottom)
-    : sum(css.height) - sum(css.borderTopWidth, css.borderBottomWidth);
+  const width = sum(css.width) + (inner ? sum(css.paddingLeft, css.paddingRight) : -borders[0]);
+  const height = sum(css.height) + (inner ? sum(css.paddingTop, css.paddingBottom) : -borders[1]);
+  const written = root !== document.body || writesHeight(root, css);
+  for (const back of put) back();
   return [
-    Math.abs(width - root.clientWidth) < 1 ? width : root.clientWidth,
-    Math.abs(height - root.clientHeight) < 1 ? height : root.clientHeight,
+    Math.abs(width - clientWidth) < 1 ? width : clientWidth,
+    !written ? 0 : Math.abs(height - clientHeight) < 1 ? height : clientHeight,
   ];
 }
 
@@ -36,24 +65,27 @@ function sidesOf(root: HTMLElement): readonly [width: number, height: number] {
  * It measures when a size changes, never for a picture. `changed` is called before the browser paints.
  */
 export class StretchWatch {
-  readonly now: Stretch = { x: 1, y: 1 };
+  readonly now: Stretch = { ...NONE };
   private _root: HTMLElement | undefined;
   private _width = 0;
   private _height = 0;
-  private _observer: ResizeObserver | undefined;
+  private _changed: (() => void) | undefined;
+  private readonly _observers: ResizeObserver[] = [];
 
   watch(root: HTMLElement, changed: (() => void) | undefined): void {
     this._root = root;
+    this._changed = changed;
     this._measure();
     if (typeof ResizeObserver === "undefined") return;
-    this._observer = new ResizeObserver(() => {
-      if (this._measure()) changed?.();
-    });
-    // The border box: it tells a padding that changes too.
-    this._observer.observe(root, { box: "border-box" });
+    // The first one tells a padding that changes alone, the other one a border or a scroll bar.
+    for (const box of ["border-box", "content-box"] as const) {
+      const observer = new ResizeObserver(() => this._measure());
+      observer.observe(root, { box });
+      this._observers.push(observer);
+    }
   }
 
-  /** The size of the game, in CSS pixels. */
+  /** The size of the game, in CSS pixels. GWEN can tell it after the observer saw the new root, or before. */
   resize(width: number, height: number): void {
     this._width = width;
     this._height = height;
@@ -61,16 +93,19 @@ export class StretchWatch {
   }
 
   stop(): void {
-    this._observer?.disconnect();
-    this._observer = this._root = undefined;
+    for (const observer of this._observers.splice(0)) observer.disconnect();
+    this._root = this._changed = undefined;
   }
 
-  private _measure(): boolean {
-    if (this._root === undefined) return false;
-    const { x, y } = this.now;
+  private _measure(): void {
+    if (this._root === undefined) return;
     const [width, height] = sidesOf(this._root);
-    this.now.x = ratioOf(width, this._width);
-    this.now.y = ratioOf(height, this._height);
-    return this.now.x !== x || this.now.y !== y;
+    const x = ratioOf(width, this._width);
+    const y = ratioOf(height, this._height);
+    if (this.now.x === x && this.now.y === y) return;
+    this.now.x = x;
+    this.now.y = y;
+    this.now.css = x === 1 && y === 1 ? "" : `scale(${x}, ${y}) `;
+    this._changed?.();
   }
 }

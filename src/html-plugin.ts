@@ -50,7 +50,10 @@ import { HTMLRenderer, leavingSlots, pluginHooks } from "./html-renderer-service
 import type { HTMLRendererOptions } from "./html-renderer-service.js";
 
 /** Options of {@link HTMLRendererPlugin}. The DOM root is the one of the render host. */
-export type HTMLRendererPluginOptions = HTMLRendererOptions;
+export interface HTMLRendererPluginOptions extends Omit<
+  HTMLRendererOptions,
+  "placeViewport" | "onStretch"
+> {}
 
 /**
  * The serializable part of the options: the argument of `rendererHtml({ ... })` in `gwen.config.ts`.
@@ -177,9 +180,6 @@ export const HTMLRendererPlugin = definePlugin(
           });
         }
 
-        host = engine.inject("layerManager");
-        host.register(service);
-
         const viewportManager = engine.inject("viewportManager");
         // Optional camera integration, read live: `current` is undefined without a camera store.
         const cameras = optionalService(useEngine(), "cameraManager");
@@ -208,6 +208,10 @@ export const HTMLRendererPlugin = definePlugin(
           service.syncFollowers();
           for (const [id, { region }] of viewportManager.getAll()) applyViewport(id, region);
         };
+
+        // After all that `onStretch` needs: a renderer that comes late is told of a size at once.
+        host = engine.inject("layerManager");
+        host.register(service);
 
         engine.hooks.hook("engine:init", () => {
           if (cameras.current) {
