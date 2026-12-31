@@ -1,25 +1,19 @@
-// The pictures of a navigation that lasts, and of a `push` that leaves a `keepAlive` scene (#74), DOM level.
+// The pictures of a navigation that lasts (#74), DOM level. A `push` that leaves a `keepAlive` scene: keep-alive-push.test.ts.
 // Real engine, real scenes, real render host, real plugin. What Chromium paints is in tests/e2e/levels.pw.ts.
 import { afterEach, describe, expect, it } from "vitest";
-import { onCleanup, withCleanup } from "#gwen/core";
+import { withCleanup } from "#gwen/core";
 import { defineActor, defineActorPool, definePrefab, useActor, useActorPool, useEntityId } from "#gwen/actor";
-import { defineScene, onEnter, onExit, onPreload, onTransitionExit, useScenes, useSystem } from "#gwen/scene";
+import { onEnter, onPreload, useSystem } from "#gwen/scene";
 import { defineSystem } from "#gwen/system";
 import { defineZone, useZones } from "#gwen/zone";
-import { startScenes } from "@gwenjs/core/testing";
 import { definePlugin } from "@gwenjs/kit/plugin";
-import type { EntityId, GwenSceneOptions } from "@gwenjs/schema";
+import type { EntityId } from "@gwenjs/schema";
 import { useHTML } from "../src/composables/use-html.js";
-import type { HTMLRendererPluginOptions } from "../src/html-plugin.js";
 import { useBox } from "../src/visual.js";
-import { camera, closeSessions, inner, openSession, spawnAt } from "./support/host.js";
+import { closeSessions, inner } from "./support/host.js";
 import type { Session } from "./support/host.js";
-
-/** The gate of the game under test. Closed only once the game runs: neither its start nor its end waits. */
-const gate = { closed: false, free: (): void => {}, fail: (error: Error): void => void error };
-const held = (): Promise<void> | void => {
-  if (gate.closed) return new Promise<void>((free, fail) => Object.assign(gate, { free, fail }));
-};
+import { CAVE, changes, game, gate, HALF, held, MEADOW, settle, shows, slotsOf, texts } from "./support/navigation.js";
+import type { Wait } from "./support/navigation.js";
 
 afterEach(async () => {
   gate.closed = false;
@@ -28,89 +22,7 @@ afterEach(async () => {
 });
 
 const FULL = { x: 0, y: 0, width: 1, height: 1 };
-const HALF = { x: 0, y: 0, width: 0.5, height: 1 };
-const slotsOf = ({ container }: Session, layer: string): HTMLElement[] => [
-  ...container.querySelectorAll<HTMLElement>(`[data-gwen-layer="renderer:html:${layer}"] [data-gwen-slot]`),
-];
-const shows = ({ style, hidden }: HTMLElement): boolean => !hidden && style.visibility !== "hidden" && style.display !== "none";
-/** What the browser paints of a layer now: the texts of the slots that are not hidden. */
-const texts = (session: Session, layer = "world"): string =>
-  slotsOf(session, layer).filter(shows).map((slot) => slot.textContent).join(" ");
-/** The browser paints when no promise is left to run. */
-const settle = () => new Promise((done) => setTimeout(done, 0));
-
-/** Where a navigation from `meadow` to `cave` can wait for `held`. */
-type Wait = "onPreload" | "onTransitionExit" | "onExit" | "onEnter";
 const WAITS: readonly (readonly [Wait, "meadow" | "cave"])[] = [["onPreload", "cave"], ["onTransitionExit", "meadow"], ["onExit", "meadow"]];
-
-interface Asked {
-  /** Where the navigation waits, and in which scene. */
-  readonly wait?: readonly [Wait, string];
-  /** The options of a scene, by its name. */
-  readonly scenes?: Readonly<Record<string, GwenSceneOptions>>;
-  readonly renderer?: Partial<HTMLRendererPluginOptions>;
-  /** More to run in the factory of a scene. */
-  readonly also?: (name: string, session: Session) => void;
-  /** The scenes that draw. The first one starts. */
-  readonly names?: readonly string[];
-  /** Runs before the renderer is installed. */
-  readonly first?: Parameters<typeof openSession>[4];
-}
-
-/**
- * A game on its scene `meadow`, with a scene `cave`, or the ones of `names`. Each one draws in its factory a wall that the
- * game places, a hero that follows an entity, and a text on the screen. Its camera is set in `onEnter`.
- * `empty` draws nothing, and `menu` is a modal overlay that writes "menu" in the world.
- */
-async function game({ wait, scenes = {}, renderer, also, names = ["meadow", "cave"], first }: Asked = {}) {
-  const session = await openSession(renderer, true, 60, { scenes: true }, first);
-  const { engine } = session.handle;
-  const scene = (name: string, x: number) =>
-    defineScene(
-      name,
-      () => {
-        const id = spawnAt(session, x);
-        onCleanup(() => engine.destroyEntity(id));
-        const wall = useHTML("world", "wall");
-        wall.mount(`${name}:wall`);
-        wall.syncWorldPosition(x, 0);
-        const hero = useHTML("world", "hero");
-        hero.mount(`${name}:hero`);
-        hero.follow(id);
-        useHTML("hud", "score").mount(`${name}:score`);
-        if (wait?.[1] === name) ({ onPreload, onTransitionExit, onExit, onEnter })[wait[0]](held);
-        onEnter(() => engine.inject("cameraManager").set("main", camera(x, 0)));
-        also?.(name, session);
-      },
-      scenes[name] ?? {},
-    );
-  const menu = defineScene("menu", () => {
-    const title = useHTML("world", "title");
-    title.mount("menu");
-    title.syncWorldPosition(1, 1);
-  }, { overlay: "modal" });
-  const all = [...names.map((name, i) => scene(name, 100 + 400 * i)), defineScene("empty", () => {}, scenes.empty ?? {}), menu];
-  await startScenes(engine, (registry) => all.forEach((one) => registry.register(one)), "meadow");
-  await session.handle.advance(4, 1 / 60);
-  gate.closed = true;
-  const nav = engine.run(() => useScenes());
-  /** What `look` reads on the next `count` pictures, at `fps`. A navigation just asked has started. */
-  const pictures = async (count: number, look = () => texts(session), fps = 60): Promise<string[]> => {
-    const seen: string[] = [];
-    await settle();
-    for (let i = 0; i < count; i += 1) {
-      await session.handle.advance(1, 1 / fps);
-      await settle();
-      seen.push(look());
-    }
-    return seen;
-  };
-  return { session, engine, nav, pictures };
-}
-
-const [MEADOW, CAVE] = ["meadow:wall meadow:hero", "cave:wall cave:hero"];
-/** `seen` without the pictures that are like the one before. */
-const changes = (seen: readonly string[]): string[] => seen.filter((one, i) => one !== seen[i - 1]);
 
 describe("a navigation that lasts several pictures", () => {
   for (const [hook, holder] of WAITS)
@@ -543,155 +455,5 @@ describe("a listener told before the renderer", () => {
     await settle();
     dig();
     expect(changes(await pictures(2))).toEqual([`${CAVE} coin`]);
-  });
-});
-
-describe("a push that leaves a keepAlive scene", () => {
-  const kept = { scenes: { meadow: { keepAlive: true } } } as const;
-  const hiddenOf = (session: Session) => slotsOf(session, "world").filter((slot) => slot.hidden).map((slot) => slot.textContent);
-
-  for (const fps of [60, 144])
-    it(`at ${fps} pictures a second: no empty picture, there and back, and its slots stay in the page`, async () => {
-      const { session, nav, pictures } = await game(kept);
-      const own = slotsOf(session, "world");
-      const seen: string[] = [texts(session)];
-      for (const move of [() => nav.push("cave"), () => nav.back()]) {
-        await move();
-        await settle();
-        seen.push(texts(session), ...(await pictures(4, undefined, fps)));
-        // Hidden behind the cave, then shown again: the same elements, with what they hold.
-        expect(own.map((slot) => [slot.isConnected, slot.textContent, slot.hidden])).toEqual(
-          ["meadow:wall", "meadow:hero"].map((text) => [true, text, seen.at(-1) === CAVE]),
-        );
-      }
-      expect(changes(seen)).toEqual([MEADOW, CAVE, MEADOW]);
-    });
-
-  it("that lasts (an async onExit): the kept level stays alone, then the two change on one picture", async () => {
-    const { session, nav, pictures } = await game({ ...kept, wait: ["onExit", "meadow"] });
-    const moving = nav.push("cave");
-    expect(await pictures(3)).toEqual([MEADOW, MEADOW, MEADOW]);
-    gate.free();
-    await moving;
-    await settle();
-    expect(changes([texts(session), ...(await pictures(2))])).toEqual([MEADOW, CAVE]);
-    expect(hiddenOf(session)).toEqual(["meadow:wall", "meadow:hero"]);
-  });
-
-  for (const from of ["meadow", "empty"])
-    it(`whose next scene enters slowly: that scene shows once the kept one (${from}) sleeps`, async () => {
-      const { nav, pictures } = await game({ scenes: { [from]: { keepAlive: true } }, wait: ["onEnter", "cave"] });
-      if (from === "empty") await nav.replace("empty");
-      const moving = nav.push("cave");
-      expect(changes(await pictures(3))).toEqual([CAVE]);
-      gate.free();
-      await moving;
-    });
-
-  it("to a scene that draws nothing: a region set before the next picture does not move the kept level", async () => {
-    const { session, engine, nav, pictures } = await game(kept);
-    const look = () => `${texts(session)} ${inner(session.container, "world").parentElement?.style.width}`;
-    await nav.push("empty");
-    engine.inject("viewportManager").set("main", HALF);
-    expect([look(), ...(await pictures(1, look))]).toEqual([`${MEADOW} 800px`, " 400px"]);
-  });
-
-  it("takes no click between the push and the next picture, and takes them again after the back", async () => {
-    const { session, nav, pictures } = await game(kept);
-    let clicks = 0;
-    const [wall] = slotsOf(session, "world");
-    wall?.firstChild?.addEventListener("click", () => (clicks += 1));
-    const click = () => wall?.firstChild?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-    await nav.push("cave");
-    expect([wall && shows(wall), wall?.hasAttribute("inert")]).toEqual([true, true]);
-    click();
-    expect(clicks).toBe(0);
-    await pictures(1);
-    await nav.back();
-    await pictures(1);
-    click();
-    expect([clicks, wall?.hasAttribute("inert")]).toEqual([1, false]);
-  });
-
-  it("keeps the content of a framework: not cleaned by the push, nor by the back", async () => {
-    let cleaned = 0;
-    const renderFn = (content: unknown, container: HTMLElement) => {
-      container.textContent = String(Reflect.get(Object(content), "text"));
-      return () => void (cleaned += 1);
-    };
-    const { session, nav, pictures } = await game({
-      ...kept,
-      renderer: { renderFn },
-      also: (name) => {
-        if (name !== "meadow") return;
-        const sign = useHTML("world", "sign");
-        sign.mount({ text: "meadow:sign" });
-        sign.syncWorldPosition(1, 1);
-      },
-    });
-    await nav.push("cave");
-    await pictures(2);
-    expect([texts(session), cleaned]).toEqual([CAVE, 0]);
-    await nav.back();
-    expect(changes(await pictures(2))).toEqual([`${MEADOW} meadow:sign`]);
-    expect(cleaned).toBe(0);
-  });
-
-  it("what its onEnter drew stays until the next picture too, then goes, and comes back whole", async () => {
-    const { session, nav, pictures } = await game({
-      ...kept,
-      also: (name) =>
-        name === "meadow" &&
-        onEnter(() => {
-          const flag = useHTML("world", "flag");
-          flag.mount("meadow:flag");
-          flag.syncWorldPosition(1, 1);
-        }),
-    });
-    const whole = `${MEADOW} meadow:flag`;
-    expect(texts(session)).toBe(whole);
-    await nav.push("cave");
-    await settle();
-    expect(changes([texts(session), ...(await pictures(2))])).toEqual([whole, CAVE]);
-    expect(hiddenOf(session)).toEqual(["meadow:wall", "meadow:hero"]);
-    await nav.back();
-    await settle();
-    expect(changes([texts(session), ...(await pictures(2))])).toEqual([CAVE, whole]);
-  });
-
-  it("that fails: the kept level stays, whole and awake", async () => {
-    const { session, nav, pictures } = await game({
-      ...kept,
-      also: (name) => name === "cave" && onEnter(() => Promise.reject(new Error("no"))),
-    });
-    await expect(nav.push("cave")).rejects.toThrow("no");
-    await settle();
-    expect(changes([texts(session), ...(await pictures(3))])).toEqual([MEADOW]);
-    expect(slotsOf(session, "world").map((slot) => slot.hasAttribute("inert"))).toEqual([false, false]);
-  });
-
-  it("a box is as the slots: on the picture of the push still, hidden with the next one", async () => {
-    const Crate = defineActor(() => void (useEntityId(), useBox({ w: 10, h: 10, color: "#123" })));
-    const { session, nav, pictures } = await game({
-      ...kept,
-      also: (name) => {
-        if (name !== "meadow") return;
-        const crates = useActor(Crate);
-        let made = false;
-        onEnter(() => {
-          if (!made) crates.spawn({ at: [0, 0] });
-          made = true;
-        });
-      },
-    });
-    const boxes = () => String(slotsOf(session, "gwen:visual").filter(shows).length);
-    const both = () => `${texts(session)} ${boxes()}`;
-    const seen = [...(await pictures(2, both))];
-    for (const move of [() => nav.push("cave"), () => nav.back()]) {
-      await move();
-      await settle();
-      seen.push(both(), ...(await pictures(2, both)));
-    }
-    expect(changes(seen)).toEqual([`${MEADOW} 1`, `${CAVE} 0`, `${MEADOW} 1`]);
   });
 });
