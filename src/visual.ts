@@ -331,9 +331,11 @@ function fileOn(el: HTMLElement): Tint {
     by: "file",
     draw(now, source, color) {
       dye = dyeOf(now, source, color, false);
-      cut =
-        now.frame && !now.repeat ? fileOf(source, boxOf(now, source, 0), PLAIN, false) : undefined;
-      for (const file of [cut, dye]) if (file) hold(file);
+      // Not with the file in this colour: held too, it would take the place of the ones that show.
+      const cuts = !dye && now.frame && !now.repeat;
+      cut = cuts ? fileOf(source, boxOf(now, source, 0), PLAIN, false) : undefined;
+      const file = dye ?? cut;
+      if (file) hold(file);
       late = () => !dye && dyeOf(now, source, color, false) !== undefined;
       mix(color);
       el.style.transform = paintImage(el, now, source, (file) =>
