@@ -90,12 +90,12 @@ test.describe("on a dense screen", () => {
     await end(2);
     expect(await seen()).toEqual(canvas);
     await end(1);
-    await expect.poll(() => seen()).toEqual(file);
+    expect(await seen(30)).toEqual(file);
     // A new colour: a filter on the part, until the part has a file in this colour.
     await change(page, { tint: "#00ff00" });
     expect(await seen(14)).toEqual(filter);
     await end(1);
-    await expect.poll(() => seen()).toEqual(file);
+    expect(await seen(30)).toEqual(file);
   });
 
   test("a zoom that trembles about the size of the file does not change the way at each frame", async ({ page }) => {
@@ -134,7 +134,8 @@ test.describe("on a dense screen", () => {
         return document.querySelectorAll('[data-gwen-slot] > div[style*="filter("]').length;
       }, look);
       expect(first).toBe(files * 100);
-      await expect.poll(() => filtered(page)).toBe(0);
+      await settle(page, 30);
+      expect(await filtered(page)).toBe(0);
       // A size, a side or a pose leaves the colour, and its file.
       await page.evaluate((w) => globalThis.__images?.set("a1", { w, flipX: true }), (look.w ?? 30) - 1);
       await settle(page);
@@ -218,18 +219,25 @@ test.describe("on a dense screen", () => {
       for (let at = 0; at < 24; at += 1)
         globalThis.__images?.spawn(`a${at}`, { image: file, frame: [at, 0, 512, 512], w: 40, tint }, [(at % 8) * 60 - 210, 0]);
     }, [image, ORANGE] as const);
-    await expect.poll(() => count.evaluate(({ made }) => made)).toBe(24);
-    await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(0);
-    expect(await count.evaluate(({ freed }) => freed)).toBe(0);
+    // All are made in one frame, the 11th: it takes 0.1 s, or 5 s on a slow machine. So frames are counted, not seconds.
+    // A slow one frees some before they are shown, and makes them again: `made` is then more than 24.
+    const kept = async (frames: number) => {
+      await settle(page, frames);
+      return count.evaluate(({ made, freed }) => made - freed);
+    };
+    expect(await kept(30)).toBe(24);
+    expect(await page.locator("[data-gwen-slot] canvas").count()).toBe(0);
     await page.evaluate(() => {
       for (let at = 0; at < 24; at += 1) globalThis.__images?.set(`a${at}`, { frame: [0, 0, 512, 512] });
     });
     // The browser frees them when it collects its garbage: asked here, or it does so when it likes.
-    await expect.poll(async () => {
+    for (let time = 0; time < 2; time += 1) {
+      await settle(page, 3);
       await page.requestGC();
-      return count.evaluate(({ freed }) => freed);
-    }).toBeGreaterThanOrEqual(5);
-    expect(await count.evaluate(({ made, freed }) => made - freed)).toBeGreaterThanOrEqual(15);
+    }
+    const left = await kept(3);
+    expect(left).toBeLessThanOrEqual(19);
+    expect(left).toBeGreaterThanOrEqual(15);
   });
 
   for (const [wide, left] of [[256, 0], [257, 1]] as const)
