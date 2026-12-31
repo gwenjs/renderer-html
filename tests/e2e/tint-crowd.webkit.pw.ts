@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { AssetRef, HexColor } from "../../src/visual.js";
-import { clock, counted, OVER, settle, start, VIEWPORT, white } from "./support/tints.js";
+import { clock, counted, filesOf, OVER, settle, start, VIEWPORT, white } from "./support/tints.js";
 
 const TINTS = ["#ff8800", "#00ff88", "#8800ff", "#88ff00", "#0088ff"] as const;
 /** `count` parts from `first`, each for `held` frames. Each part and colour is a file of 0.26 MB: 61 are 16 MB. */
@@ -68,11 +68,12 @@ test.describe("a crowd of small tinted pictures", () => {
 
   test("40 pictures that stay still take another colour with no canvas", async ({ page }) => {
     const image = await white(page);
+    const files = await filesOf(page);
     await page.evaluate((file) => {
       for (let i = 0; i < 40; i += 1)
         globalThis.__images?.spawn(`a${i}`, { image: file, frame: [i * 20, 0, 256, 256], w: 40, tint: "#ff8800" }, [(i % 10) * 44 - 200, Math.floor(i / 10) * 44 - 100]);
     }, image);
-    await settle(page, 60);
+    await files.evaluate(({ ready }) => ready());
     // Only what is held stays.
     await page.requestGC();
     await settle(page, 3);
@@ -212,7 +213,8 @@ test.describe("a crowd of small tinted pictures", () => {
 
   test("a file with no colour that is decoded after the coloured one is there for another colour", async ({ page }) => {
     const image = await white(page);
-    const seen = await page.evaluate(async (file) => {
+    const files = await filesOf(page);
+    const seen = await page.evaluate(async ([file, { ready }]) => {
       const { decode } = HTMLImageElement.prototype;
       const late: (() => void)[] = [];
       let asked = 0;
@@ -222,24 +224,21 @@ test.describe("a crowd of small tinted pictures", () => {
         if (asked === 2) await new Promise<void>((go) => late.push(go));
         return decode.call(this);
       };
-      const next = async (frames: number) => {
-        for (let left = frames; left > 0; left -= 1) await new Promise(requestAnimationFrame);
-      };
       globalThis.__images?.spawn("hero", { image: file, frame: [0, 0, 256, 256], w: 40, tint: "#ff8800" }, [0, 0]);
-      await next(30);
+      await ready();
       const canvases = [document.querySelectorAll("[data-gwen-slot] canvas").length];
       for (const go of late) go();
-      await next(30);
+      await ready();
       return { asked, waited: late.length, canvases };
-    }, image);
+    }, [image, files] as const);
     expect(seen).toEqual({ asked: 2, waited: 1, canvases: [0] });
     // Only what a picture holds is left.
-    await page.evaluate(async (file) => {
+    await page.evaluate(async ([file, { ready }]) => {
       // More than 16 MB of other files.
       for (let i = 0; i < 70; i += 1)
         globalThis.__images?.spawn(`a${i}`, { image: file, frame: [i * 10 + 5, 300, 256, 256], w: 20, tint: "#00ff88" }, [(i % 14) * 30 - 200, Math.floor(i / 14) * 30 - 160]);
-      for (let left = 40; left > 0; left -= 1) await new Promise(requestAnimationFrame);
-    }, image);
+      await ready();
+    }, [image, files] as const);
     await page.requestGC();
     await settle(page, 3);
     await page.evaluate(() => globalThis.__images?.set("hero", { tint: "#ff0000" }));
