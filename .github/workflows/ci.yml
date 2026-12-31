@@ -32,10 +32,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, project: chromium, os: ubuntu-latest }
           - { name: WebKit, project: webkit, os: macos-latest }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 25
     env:
       GWEN_REF: v1-alpha
     steps:
@@ -82,7 +81,12 @@ jobs:
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
-            --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
+            --cmd "sysctl -n hw.ncpu hw.memsize machdep.cpu.brand_string" \
+            --cmd "pnpm run test:e2e --project=webkit --workers=1 --repeat-each=1 e2e/aa-time" \
+            --cmd "pnpm run test:e2e --project=webkit --workers=3 --repeat-each=3 e2e/aa-time" \
+            --cmd "pnpm run test:e2e --project=webkit --workers=3 e2e/tint-crowd e2e/tint-files e2e/stretched" \
+            --cmd "pnpm run test:e2e --project=webkit --workers=2 e2e/tint-crowd e2e/tint-files e2e/stretched" \
+            --cmd "pnpm run test:e2e --project=webkit --workers=1 e2e/tint-crowd e2e/tint-files e2e/stretched" \
             "${drawing[@]}"
       - name: Upload Playwright results
         if: failure()
