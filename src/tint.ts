@@ -33,17 +33,43 @@ const files = new WeakMap<HTMLImageElement, Map<string, WeakRef<HTMLImageElement
 /** Frees the address of a file that nothing holds any more. */
 const ended = new FinalizationRegistry<string>((url) => URL.revokeObjectURL(url));
 
-/** The last ones, held for an animation that comes back to them: 4 million pixels, 16 MB. */
+/** The pixels of the files that are held: 4 million, 16 MB. */
+const MOST = 4e6;
+/** The last ones, held for an animation that comes back to them. */
 const recent = new Set<HTMLImageElement>();
 let held = 0;
 export function hold(file: HTMLImageElement): void {
   if (!recent.delete(file)) held += file.naturalWidth * file.naturalHeight;
   recent.add(file);
   for (const old of recent) {
-    if (held <= 4e6) return;
+    if (held <= MOST) return;
     recent.delete(old);
     held -= old.naturalWidth * old.naturalHeight;
   }
+}
+
+/** The files that animations come back to: their pixels, and the last frame that asked for each one. */
+const wanted = new Map<string, readonly [pixels: number, frame: number]>();
+let sum = 0;
+let crowd = false;
+export function want(file: string, pixels: number, frame: number): void {
+  if (!wanted.delete(file)) sum += pixels;
+  wanted.set(file, [pixels, frame]);
+}
+
+/**
+ * Whether the animations of the last 240 frames want more files than the ones that are held: each file would be
+ * made again at each turn. It ends at three quarters, or a crowd at the limit would change its way all the time.
+ */
+export function crowded(frame: number): boolean {
+  for (const [file, [pixels, at]] of wanted) {
+    // Before too: another engine counts from 0.
+    if (Math.abs(frame - at) <= 240) break;
+    wanted.delete(file);
+    sum -= pixels;
+  }
+  crowd = sum > (crowd ? 0.75 * MOST : MOST);
+  return crowd;
 }
 
 /** The part in this colour, as a file that CSS paints at once: not yet decoded, a frame would be empty. */
