@@ -51,7 +51,8 @@ if (mode === "serve") {
     build: { outDir: out },
     preview: { host: "127.0.0.1", port: Number(arg), strictPort: true },
   });
-  server.printUrls();
+  // Playwright waits for this line, not for the address: another program can answer there during the build.
+  console.log(`serving ${fixture} on ${arg}`);
   const stop = () => {
     server.httpServer.close();
     rmSync(out, { recursive: true, force: true });

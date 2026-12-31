@@ -33,9 +33,8 @@ export default defineConfig({
     command: `node scripts/e2e-fixture.mjs serve ${fixture} ${port}`,
     cwd: root,
     env: { PHYSICS_HZ: `${physicsHz}` },
-    url: `http://127.0.0.1:${port}/`,
+    wait: { stdout: new RegExp(`serving ${fixture} on ${port}`) },
     timeout: 120_000,
-    reuseExistingServer: false,
   })),
   // Safari draws a filter another way than Chromium: `*.webkit.pw.ts` reads the pixels of WebKit.
   projects: [
