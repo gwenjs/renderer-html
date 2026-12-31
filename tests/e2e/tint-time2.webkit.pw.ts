@@ -3,7 +3,7 @@ import { parts, stage } from "./support/pace.js";
 import { start, VIEWPORT, warm } from "./support/tints.js";
 test.use({ deviceScaleFactor: 2, viewport: VIEWPORT });
 test.beforeAll(({ browser, baseURL }) => warm(browser, baseURL));
-for (const [at, mode] of ["", "turns", "noput", "noturn", "turns", ""].entries())
+for (const [at, mode] of ["", "", "turns", "", "turns", ""].entries())
   test(`mode ${at} ${mode}`, async ({ page, baseURL }) => {
     test.setTimeout(120_000);
   

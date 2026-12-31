@@ -14,7 +14,10 @@ export const parts = (count: number, first = 0, held = 2): readonly number[] =>
 const pace = (page: Page, rate: number, mode: string) =>
   page.evaluateHandle(async ([fps, mode]) => {
     const { requestAnimationFrame: next } = window;
-    const { toBlob } = HTMLCanvasElement.prototype;
+    const { getContext, toBlob }: any = HTMLCanvasElement.prototype;
+    (HTMLCanvasElement.prototype as any).getContext = function (kind: string) {
+      return getContext.call(this, kind, { willReadFrequently: true });
+    };
     const { decode } = HTMLImageElement.prototype;
     const asked: FrameRequestCallback[] = [];
     window.requestAnimationFrame = (call) => asked.push(call);
