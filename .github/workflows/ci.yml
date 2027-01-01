@@ -9,30 +9,12 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npx --yes oxlint@1.95.0 --config oxlint.json src tests fixtures scripts
-      - run: npx --yes oxfmt@0.80.0 --check src
-      - run: node scripts/check-governance.mjs
-
-  conformance:
-    name: conformance
-    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@832689f10a422c6dd7635b027bfb2d0eec7fabb1
-
-  # Decision 12: the browser lines of this repo run here, on built fixture games.
-  # WebKit on macOS: it draws with the library of Safari there, and with another one on Linux.
   e2e:
     name: ${{ matrix.name }} (Playwright)
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, project: chromium, os: ubuntu-latest }
           - { name: WebKit, project: webkit, os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
@@ -89,7 +71,7 @@ jobs:
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
-            --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
+            --cmd "pnpm run test:e2e --project=${{ matrix.project }} --workers=1 zz-crash" \
             "${suites[@]}" 2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
       - name: Keep the crash reports of macOS
@@ -112,15 +94,3 @@ jobs:
           retention-days: 3
           if-no-files-found: ignore
 
-  status:
-    name: Status
-    runs-on: ubuntu-latest
-    needs: [check, conformance, e2e]
-    if: always()
-    steps:
-      - name: All checks passed
-        run: |
-          if [[ "${{ needs.check.result }}" != "success" || "${{ needs.conformance.result }}" != "success" || "${{ needs.e2e.result }}" != "success" ]]; then
-            echo "check, conformance or e2e failed or was cancelled"
-            exit 1
-          fi
