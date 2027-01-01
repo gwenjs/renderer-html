@@ -22,7 +22,7 @@ import { addEntryLayer } from "./entry-layer.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
-import { boxOf, paintImage, sidesOf } from "./picture.js";
+import { boxOf, paintImage, sidesOf, webkit } from "./picture.js";
 import { loadOf } from "./picture-load.js";
 import type { Load } from "./picture-load.js";
 import { canTake, canvasOn, fileOf, fits, hold, PLAIN, rgbOf } from "./tint.js";
@@ -43,8 +43,6 @@ type Engine = ReturnType<typeof useEngine>;
 
 const LAYER = "gwen:visual";
 
-/** Safari, and each browser of iOS. */
-const webkit = (): boolean => navigator.vendor.startsWith("Apple");
 /**
  * Upright and smaller than its file at the same scale on both sides, WebKit draws a part with the pixels around it,
  * on another grid. A cut does not have them. Two scales that differ give it the grid of all the others.

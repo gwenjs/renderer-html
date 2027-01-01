@@ -21,6 +21,18 @@ function cutOf(source: HTMLImageElement, frame: NonNullable<ImageLook["frame"]>)
   return url;
 }
 
+/** Safari, and each browser of iOS. */
+export const webkit = (): boolean => navigator.vendor.startsWith("Apple");
+
+/**
+ * WebKit makes one copy of an SVG on whole pixels of the screen: for 40.4 of them it takes 41, the last one not full, and
+ * repeats it too: a line between two copies. From a file to itself, a fade is made of the pixels of the file, like a PNG.
+ */
+const inCopies = ({ frame, repeat, image }: ImageLook, file: string): string =>
+  repeat && !frame && webkit() && /^(data:image\/svg|(?!data:).*\.svg([?#]|$))/i.test(image.url)
+    ? `-webkit-cross-fade(${file}, ${file}, 1)`
+    : file;
+
 /** What CSS paints for a file whose own url would copy its whole text in each element. */
 export const addresses = new WeakMap<HTMLImageElement, string>();
 
@@ -68,7 +80,7 @@ export function paintImage(
   const box = frame && (repeat ? frame : tinted && boxOf(now, source, 0));
   const whole = addresses.get(source) ?? now.image.url;
   const file = `url(${JSON.stringify(frame && repeat ? cutOf(source, frame) : whole)})`;
-  style.backgroundImage = tinted?.(file) ?? file;
+  style.backgroundImage = tinted?.(file) ?? inCopies(now, file);
   const at = !box ? [-x, -y] : repeat ? [0, 0] : [box[0] - snap(x), box[1] - snap(y)];
   style.backgroundPosition = `${at[0]}px ${at[1]}px`;
   style.backgroundSize = `${box?.[2] ?? naturalWidth}px ${box?.[3] ?? naturalHeight}px`;
