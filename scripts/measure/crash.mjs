@@ -1,0 +1,18 @@
+import { createRequire } from "node:module"; import { createServer } from "node:http"; import { readFileSync, existsSync, statSync } from "node:fs"; import { join, extname } from "node:path";
+const [wt, game, secs, label] = process.argv.slice(2); const { webkit } = createRequire(wt + "/package.json")("@playwright/test");
+const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".wasm": "application/wasm", ".json": "application/json", ".svg": "image/svg+xml", ".png": "image/png" };
+const srv = createServer((q, r) => { let p = join(game, decodeURIComponent(new URL(q.url, "http://a").pathname)); if (existsSync(p) && statSync(p).isDirectory()) p = join(p, "index.html"); if (!existsSync(p)) return r.writeHead(404).end(); r.writeHead(200, { "content-type": types[extname(p)] ?? "application/octet-stream" }).end(readFileSync(p)); });
+await new Promise((d) => srv.listen(0, "127.0.0.1", d)); const url = `http://127.0.0.1:${srv.address().port}/`;
+const svg = (w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}"/></svg>`; const ref = (u) => ({ kind: "image", key: u, url: u }); const black = (w, h) => ref("data:image/svg+xml," + encodeURIComponent(svg(w, h)));
+const W = [[[-150,-50],{w:80,h:40,repeat:[40,20],image:black(300,150)}],[[0,-50],{w:80,h:40,repeat:[40,20],image:black(600,300)}],[[150,-50],{w:90,h:50,repeat:[40,20],image:black(600,300)}],[[-150,50],{w:70,h:70,repeat:[7,7],image:black(90,90)}],[[0,50],{w:80,h:40,repeat:[40,20],image:black(40,20)}],[[150,50],{w:80,h:40,repeat:[40,20],image:ref("/wall.svg?v=2")}],[[-250,-50],{w:80,h:40,repeat:[40,20],image:black(300,150),tint:"#888888"}]];
+const end = Date.now() + secs * 1000; let runs = 0, crash = 0, other = 0; const notes = [];
+const lim = (q, ms) => Promise.race([q, new Promise((_, no) => setTimeout(() => no(new Error('stuck')), ms))]);
+const one = async () => { while (Date.now() < end) { let dead = ""; let at = "launch"; const b = await webkit.launch(); b.on("disconnected", () => (dead ||= "browser gone at " + at));
+  try { await lim((async () => { const c = await b.newContext({ deviceScaleFactor: 3, viewport: { width: 1280, height: 720 } }); const p = await c.newPage(); p.on("crash", () => (dead = "page crash at " + at));
+    await p.route("**/wall.svg?v=2", (r) => r.fulfill({ body: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 90"><rect width="40" height="90"/></svg>`, contentType: "image/svg+xml" }));
+    at = "load"; await p.goto(url); await p.waitForFunction(() => globalThis.__images !== undefined); at = "spawn";
+    await p.evaluate(async (all) => { let i = 0; for (const [at, look] of all) { await globalThis.__images.preload(look.image); globalThis.__images.spawn("w" + i++, look, at); } }, W);
+    for (const z of [1, 2, 1.01, 1.125, 1.37, 1.77]) { at = "zoom " + z; await p.evaluate((x) => globalThis.__images.camera(x), z); await p.evaluate(() => new Promise((d) => requestAnimationFrame(() => requestAnimationFrame(d)))); await p.screenshot(); }
+    at = "close"; })(), 20000); } catch (e) { if (!dead) { other++; notes.push(at + ": " + e.message.split("\n")[0]); } }
+  if (dead) { crash++; notes.push(dead); } runs++; if (dead || runs % 10 === 0) console.log(new Date().toISOString(), label, 'runs', runs, 'crashes', crash, dead); b.removeAllListeners("disconnected"); await lim(b.close(), 5000).catch(() => notes.push('close stuck')); } };
+await Promise.all(Array.from({ length: +(process.env.N ?? 4) }, one)); srv.close(); console.log(label, "runs", runs, "crashes", crash, "other", other, JSON.stringify(Object.fromEntries([...new Set(notes)].map((n) => [n, notes.filter((x) => x === n).length])))); process.exit(0);

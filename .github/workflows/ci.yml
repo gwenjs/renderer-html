@@ -9,33 +9,16 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 22
-      - run: npx --yes oxlint@1.95.0 --config oxlint.json src tests fixtures scripts
-      - run: npx --yes oxfmt@0.80.0 --check src
-      - run: node scripts/check-governance.mjs
-
-  conformance:
-    name: conformance
-    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@832689f10a422c6dd7635b027bfb2d0eec7fabb1
-
-  # Decision 12: the browser lines of this repo run here, on built fixture games.
-  # WebKit on macOS: it draws with the library of Safari there, and with another one on Linux.
   e2e:
-    name: ${{ matrix.name }} (Playwright)
+    name: crashes, ${{ matrix.game }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, project: chromium, os: ubuntu-latest }
-          - { name: WebKit, project: webkit, os: macos-latest }
+          - { game: fix, project: webkit, os: macos-latest }
+          - { game: base, project: webkit, os: macos-latest }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     env:
       GWEN_REF: v1-alpha
     steps:
@@ -69,42 +52,29 @@ jobs:
           repository: gwenjs/gwen
           run-id: ${{ steps.stack-run.outputs.run-id }}
           github-token: ${{ github.token }}
-      - name: Install the stack, build, run the specs
+      - name: Count the crashes
         run: |
-          # The drawing, HUD and clock suites run in Chromium and need `gwen`, and the last one a sprite. @gwenjs/cli and
-          # @gwenjs/sprite are added here, not in package.json: each repository that installs this one from the throw-away
-          # registry would have to publish them first.
-          suites=()
-          if [ "${{ matrix.project }}" = chromium ]; then
-            suites=(--publish https://github.com/gwenjs/cli --publish https://github.com/gwenjs/sprite)
-            suites+=(--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite")
-            suites+=(--cmd "pnpm run test:drawing" --cmd "pnpm run test:hud" --cmd "pnpm run test:clock")
+          if [ "${{ matrix.game }}" = base ]; then
+            git fetch -q --depth=1 origin 3f3a6874c3d7eff5b8ece5eab6f49d306d9eb73f
+            git checkout -q FETCH_HEAD -- src
           fi
           cd "$RUNNER_TEMP"
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
-            --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
-            --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
-            "${suites[@]}"
-      - name: Upload Playwright results
-        if: failure()
+            --cmd "pnpm exec playwright install --with-deps webkit" \
+            --cmd "node scripts/e2e-fixture.mjs build app-images $RUNNER_TEMP/game"
+          cd "$GITHUB_WORKSPACE"
+          grep -c "cross-fade" "$RUNNER_TEMP"/game/assets/*.js || true
+          N=3 node scripts/measure/crash.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/game" 480 ${{ matrix.game }}
+          sleep 15
+          mkdir -p reports && cp -R ~/Library/Logs/DiagnosticReports/. reports/ || true
+          ls -la reports
+      - name: Upload the crash reports
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results-${{ matrix.project }}
-          path: test-results
+          name: crash-${{ matrix.game }}
+          path: reports
           retention-days: 3
           if-no-files-found: ignore
-
-  status:
-    name: Status
-    runs-on: ubuntu-latest
-    needs: [check, conformance, e2e]
-    if: always()
-    steps:
-      - name: All checks passed
-        run: |
-          if [[ "${{ needs.check.result }}" != "success" || "${{ needs.conformance.result }}" != "success" || "${{ needs.e2e.result }}" != "success" ]]; then
-            echo "check, conformance or e2e failed or was cancelled"
-            exit 1
-          fi
