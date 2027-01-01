@@ -41,6 +41,10 @@ They take no click: it goes to what is under them.
 
 With several viewports, each one shows the maps and the scenery with its own camera. With a `viewportId` in the [options](/api/options#viewportid), they are in this viewport only. It is the rule of the [boxes and pictures](/api/visual#the-layer).
 
+## When the browser empties its canvases
+
+After a restart of the graphics process of the browser, the maps and the scenery are drawn again. This is not proved in Firefox, nor for a restart while the page is hidden.
+
 ## What it costs
 
 The maps and the scenery behind the looks share one canvas of the size of the viewport, in pixels of the screen. The ones in front share another one. A side with nothing has no canvas. They are drawn again only when a camera, a size or one of them changes.

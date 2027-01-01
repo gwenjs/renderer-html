@@ -41,6 +41,10 @@ Ils ne prennent aucun clic : il va à ce qui est dessous.
 
 Avec plusieurs viewports, chacun montre les cartes et les décors avec sa propre caméra. Avec un `viewportId` dans les [options](/fr/api/options#viewportid), ils sont dans ce viewport seulement. C'est la règle des [boîtes et des images](/fr/api/visual#le-layer).
 
+## Quand le navigateur vide ses canvas
+
+Après un redémarrage du processus graphique du navigateur, les cartes et les décors sont redessinés. Ce n'est pas prouvé dans Firefox, ni pour un redémarrage pendant que la page est cachée.
+
 ## Ce que cela coûte
 
 Les cartes et les décors placés derrière se partagent un canvas de la taille du viewport, en pixels de l'écran. Ceux de devant s'en partagent un autre. Un côté vide n'a pas de canvas. Ils sont redessinés seulement quand une caméra, une taille ou l'un d'eux change.
