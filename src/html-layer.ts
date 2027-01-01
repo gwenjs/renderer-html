@@ -21,6 +21,7 @@ import type { LayerDef } from "@gwenjs/renderer-core";
 import type { HtmlLayerView } from "./extension.js";
 import { NONE } from "./stretch.js";
 import type { Stretch } from "./stretch.js";
+import { turnOf } from "./turn.js";
 
 /**
  * Layer definition for `@gwenjs/renderer-html`.
@@ -88,8 +89,11 @@ export class HTMLLayer {
   /** Who wrote the last place of a slot: a followed pose (`true`) or the game (`false`). */
   private readonly _places = new WeakMap<HTMLDivElement, boolean>();
   private readonly _log: IGwenLogger | undefined;
-  /** The zoom of the last camera transform. */
+  /** The zoom of the last camera transform, and its turn in radians. */
   zoom = 1;
+  turn = 0;
+  /** Called when `turn` changes, for what stays upright in a layer that turns. */
+  readonly turning = new Set<() => void>();
   readonly layerName: string;
   readonly def: HTMLLayerDef;
   /** The read-only view an extension gets of this layer: one frozen object for the layer's life. */
@@ -269,6 +273,8 @@ export class HTMLLayer {
    * - **World layer**: outer div clipped to `place` + inner div gets
    *   `translate(width/2 − camX·px·zoom, height/2 − camY·py·zoom) scale(zoom)`,
    *   where `px`/`py` are `def.parallax` (read on every call, `1` when unset).
+   *   A camera that turns: `translate(width/2, height/2) rotate(−turn) scale(zoom)
+   *   translate(−camX·px, −camY·py)`, the same place with the turn about the centre of the viewport.
    *   In a page that stretches the game, `scale(x, y)` comes before it.
    * - **Screen layer + viewportId**: outer div clipped to `place`, no camera transform.
    *   Its content is not stretched: a text keeps its size.
@@ -283,6 +289,7 @@ export class HTMLLayer {
    * @param zoom       - Pixels per world unit (1 = no zoom, 2 = magnified 2×).
    * @param place      - The viewport in the game. It is read, not kept.
    * @param arriving   - The scene whose new slots stay hidden: the one it replaces is still there.
+   * @param turn       - The turn of the camera, in radians.
    */
   applyTransform(
     camX: number,
@@ -290,14 +297,24 @@ export class HTMLLayer {
     zoom: number,
     place: Readonly<ViewportPlace>,
     arriving?: GwenSceneName,
+    turn = 0,
   ): void {
     if (this.def.coordinate === "world") {
       this._clip(place);
 
-      const tx = place.width / 2 - camX * (this.def.parallax?.x ?? 1) * zoom;
-      const ty = place.height / 2 - camY * (this.def.parallax?.y ?? 1) * zoom;
-      this._inner.style.transform = `${this.stretch.css}translate(${tx}px, ${ty}px) scale(${zoom})`;
+      const x = camX * (this.def.parallax?.x ?? 1);
+      const y = camY * (this.def.parallax?.y ?? 1);
+      const [midX, midY] = [place.width / 2, place.height / 2];
+      this._inner.style.transform =
+        this.stretch.css +
+        (turn === 0
+          ? `translate(${midX - x * zoom}px, ${midY - y * zoom}px) scale(${zoom})`
+          : `translate(${midX}px, ${midY}px) ${turnOf(-turn)} scale(${zoom}) translate(${-x}px, ${-y}px)`);
       this.zoom = zoom;
+      if (turn !== this.turn) {
+        this.turn = turn;
+        for (const told of this.turning) told();
+      }
       for (const [slot, scene] of this._unplaced) {
         if (arriving !== undefined && scene === arriving) continue;
         this._unplaced.delete(slot);

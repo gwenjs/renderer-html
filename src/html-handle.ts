@@ -91,8 +91,8 @@ export interface HandleFollowing {
  */
 export type FrameworkRenderFn = (content: unknown, container: HTMLElement) => () => void;
 
-/** @internal Takes the turn and the scale of a slot, and returns true, or leaves them to the slot. */
-export type Carry = (rotation: number, scaleX: number, scaleY: number) => boolean;
+/** @internal Takes the turn and the scale of a slot, and returns true, or leaves them to the slot. `camera`: the turn of its layer. */
+export type Carry = (rotation: number, scaleX: number, scaleY: number, camera: number) => boolean;
 
 /** @internal Concrete HTMLHandle bound to a specific layer slot. */
 export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
@@ -320,7 +320,8 @@ export class HTMLHandleImpl implements HTMLRendererHandle, BlockTarget {
     const place = `translate(${x}px, ${y}px)`;
     // Most actors neither turn nor scale: their element gets the short text.
     slot.style.transform =
-      this._carry?.(rotation, scaleX, scaleY) || (rotation === 0 && scaleX === 1 && scaleY === 1)
+      this._carry?.(rotation, scaleX, scaleY, this._layer.turn) ||
+      (rotation === 0 && scaleX === 1 && scaleY === 1)
         ? place
         : `${place} rotate(${rotation}rad) scale(${scaleX}, ${scaleY})`;
     slot.style.position = "absolute";

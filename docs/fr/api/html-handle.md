@@ -120,6 +120,35 @@ export const Barrel = defineActor(() => {
 })
 ```
 
+#### Sous une caméra qui tourne
+
+Cet élément tourne avec la caméra, comme tout ce qui est dans un layer monde. Sa place reste juste. Pour le garder droit à l'écran, tournez ce que vous avez monté de la rotation de la caméra. `readCameraPose` donne celle qui est dessinée : son sixième nombre, en radians.
+
+```ts build
+import { useEngine } from '@gwenjs/core'
+import { defineActor, onStart, useEntityId, useTransform } from '@gwenjs/core/actor'
+import { onRender } from '@gwenjs/core/system'
+import { readCameraPose, useCameraManager } from '@gwenjs/renderer-core'
+import { useHTML } from '@gwenjs/renderer-html'
+
+export const Sign = defineActor(() => {
+  const engine = useEngine()
+  const cameras = useCameraManager()
+  const transform = useTransform()
+  const label = useHTML('world', `${useEntityId()}:label`)
+  const text = document.createElement('div')
+  text.textContent = 'Sortie'
+  onStart(() => label.mount(text))
+  onRender(() => {
+    label.syncWorldPosition(transform.world.x, transform.world.y)
+    const camera = cameras.get('main')
+    if (camera) text.style.rotate = `${readCameraPose(engine, camera)[5]}rad`
+  })
+})
+```
+
+Le texte tourne autour de son propre centre. Mettez `transform-origin: 0 0` pour le tourner autour de la place de l'acteur.
+
 ---
 
 ## Un acteur poolé

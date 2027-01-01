@@ -148,6 +148,7 @@ export const HTMLRenderer = defineRendererService<
      * @param camY       - Camera world Y (viewport centre).
      * @param zoom       - Pixels per world unit (1 = no zoom, 2 = magnified 2×).
      * @param region     - Normalised viewport region [0–1].
+     * @param turn       - The turn of the camera, in radians. 0 by default.
      */
     applyViewportTransforms(
       viewportId: string,
@@ -155,6 +156,7 @@ export const HTMLRenderer = defineRendererService<
       camY: number,
       zoom: number,
       region: ViewportRegion,
+      turn?: number,
     ): void;
     /**
      * Clear all slots and hide all layers whose resolved viewport matches
@@ -359,12 +361,13 @@ export const HTMLRenderer = defineRendererService<
         camY: number,
         zoom: number,
         region: ViewportRegion,
+        turn?: number,
       ): void {
         trackFirstViewport(viewportId);
         placeOf(viewportId, region);
         for (const layer of htmlLayers.values()) {
           if (resolveViewport(layer) !== viewportId) continue;
-          layer.applyTransform(camX, camY, zoom, place, leaving.arriving);
+          layer.applyTransform(camX, camY, zoom, place, leaving.arriving, turn);
         }
       },
 
