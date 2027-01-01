@@ -32,8 +32,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, project: chromium, os: ubuntu-latest }
-          - { name: WebKit, project: webkit, os: macos-latest }
+          - { name: WebKit 1, project: webkit, os: macos-latest, n: 1 }
+          - { name: WebKit 2, project: webkit, os: macos-latest, n: 2 }
+          - { name: WebKit 3, project: webkit, os: macos-latest, n: 3 }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     env:
@@ -73,22 +74,26 @@ jobs:
       - name: Note the state of the machine every 10 seconds
         if: matrix.project == 'webkit'
         run: |
-          note() {
-            set +e
-            for ((at = 0; ; at += 1)); do
-              echo "== $(date -u +%FT%TZ)"
-              uptime
-              sysctl vm.swapusage
-              vm_stat
-              # Once a minute, the processes with the most memory, then the ones with the most work. No arguments.
-              if ((at % 6 == 0)); then
-                ps -Amo rss,pcpu,pid,etime,comm | head -n 13
-                ps -Aro pcpu,rss,pid,etime,comm | head -n 9
-              fi
-              sleep 10
-            done
-          }
-          note > "$RUNNER_TEMP/machine.log" 2>&1 < /dev/null &
+          cat > "$RUNNER_TEMP/note.sh" <<'END'
+          dumps=0
+          last=$(date +%s)
+          while true; do
+            now=$(date +%s)
+            threads=$(ps -AM | awk 'NR > 1 { for (i = 1; i <= NF; i++) if ($i ~ /^R[<N+Ls]*$/) { n++; break } } END { print n + 0 }')
+            echo "== $(date -u +%FT%TZ) late $((now - last - 1)) running $threads load $(sysctl -n vm.loadavg) free $(vm_stat | awk '/Pages free/ { print $3 }')"
+            if [ -f "$RUNNER_TEMP/go" ] && [ $dumps -lt 8 ] && { [ $((now - last)) -gt 4 ] || [ "$threads" -gt 40 ]; }; then
+              dumps=$((dumps + 1))
+              ps -Aro pcpu,rss,pid,state,etime,comm | head -n 40
+              sudo spindump 3 20 -noBinary -o "$RUNNER_TEMP/spin/$dumps.txt" > /dev/null 2>&1
+              echo "dump $dumps until $(date -u +%T)"
+              now=$(date +%s)
+            fi
+            last=$now
+            sleep 1
+          done
+          END
+          mkdir "$RUNNER_TEMP/spin"
+          bash "$RUNNER_TEMP/note.sh" > "$RUNNER_TEMP/machine.log" 2>&1 < /dev/null &
       - name: Install the stack, build, run the specs
         env:
           # For WebKit, the errors also have the start and the end of each browser, with its exit code.
@@ -112,23 +117,25 @@ jobs:
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
-            --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
-            "${suites[@]}" 2> >(tee errors.log >&2)
+            --cmd "touch $RUNNER_TEMP/go" \
+            --cmd "pnpm run test:e2e --project=${{ matrix.project }} tint-crowd --repeat-each=20" \
+            2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
       - name: Keep the crash reports of macOS
-        if: failure() && matrix.project == 'webkit'
+        if: always()
         run: |
           # macOS wrote the report of a crash 30 seconds later here.
-          sleep 60
+          sleep 20
           mkdir crash
           cp "$RUNNER_TEMP/errors.log" "$RUNNER_TEMP/machine.log" crash
+          cp -r "$RUNNER_TEMP/spin" crash
           find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
           ls -l crash
       - name: Upload Playwright results
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results-${{ matrix.project }}
+          name: study-${{ matrix.n }}
           path: |
             test-results
             crash
