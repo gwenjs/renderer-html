@@ -17,7 +17,7 @@ import {
 } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
-import { useHTML } from "./composables/use-html.js";
+import { openHandle } from "./composables/use-html.js";
 import { addEntryLayer } from "./entry-layer.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
@@ -41,6 +41,7 @@ export type {
 } from "@gwenjs/schema";
 
 type Engine = ReturnType<typeof useEngine>;
+type Scope = ReturnType<typeof getCurrentScope>;
 
 const LAYER = "gwen:visual";
 
@@ -50,20 +51,40 @@ const LAYER = "gwen:visual";
  */
 const NUDGE = "1 1.00001";
 
-/** One look: its element is the only child of a slot of the layer, and the slot has the pose. */
-interface Drawn {
+/** What paints one element for a kind of look, with what it knows of the last frames. */
+interface Painter<L> {
+  /** Write what is proper to the kind of look, at the start and on a `set` of anything but the order. */
+  paint(now: L): void;
+  end?(): void;
+}
+
+/** A look in one layer: its element is the only child of a slot of the layer, and the slot has the pose. */
+interface Face {
+  readonly layer: string;
   readonly el: HTMLElement;
   readonly html: HTMLRendererHandle;
+}
+interface Painted<L> extends Face {
+  readonly painter: Painter<L>;
+  /** Ends its handle. */
+  end(): void;
+}
+
+/** One look: an element in each layer. */
+interface Drawn {
+  readonly faces: readonly Face[];
   /** How many looks were made before this one: the later one is in front at the same order. */
   readonly made: number;
   order: number;
   /** Its order changed since the last picture. */
   stale: boolean;
-  /** Put the element in its slot, made again when the viewport that held it went away. */
-  show(): void;
+  /** Put an element in its slot, made again when the viewport that held it went away. */
+  show(face: Face): void;
 }
 
 interface Shelf {
+  /** The names of the layers. */
+  readonly layers: readonly string[];
   /** Sorted like the slots in the page: by order, then by age. The last one is in front. */
   readonly looks: Drawn[];
   made: number;
@@ -85,7 +106,8 @@ function shelfOf(engine: Engine): Shelf {
   const known = shelves.get(layers);
   if (known !== undefined) return known;
   const clock = { game: 0, real: 0 };
-  const shelf: Shelf = { looks: [], made: 0, stale: false, clock, crowd: new Crowd() };
+  const looks: Drawn[] = [];
+  const shelf: Shelf = { layers: [LAYER], looks, made: 0, stale: false, clock, crowd: new Crowd() };
   shelves.set(layers, shelf);
   const layer = addEntryLayer(engine, layers, LAYER, { order: 1, coordinate: "world" });
   const hooks = hooksOf(engine);
@@ -97,13 +119,18 @@ function shelfOf(engine: Engine): Shelf {
       clock.game += dt;
       clock.real += engine.time.realDeltaTime;
     });
-  /** The looks whose slot left the page with its viewport. */
-  const lost = (): Drawn[] => shelf.looks.filter((one) => !one.el.parentElement?.parentElement);
-  const back = (): void => lost().forEach((one) => one.show());
+  /** The elements whose slot left the page with its viewport. */
+  const lost = () =>
+    looks.flatMap((one) =>
+      one.faces
+        .filter(({ el }) => !el.parentElement?.parentElement)
+        .map((face) => [one, face] as const),
+    );
+  const back = (): void => lost().forEach(([one, face]) => one.show(face));
   // Under the layers of order 1 of the game, and viewport hooks that run after the renderer's.
   const ready = (): void => {
     layer?.element.parentElement?.prepend(layer.element);
-    hooks.hook("viewport:remove", () => lost().forEach((one) => one.html.follow(null)));
+    hooks.hook("viewport:remove", () => lost().forEach(([, face]) => face.html.follow(null)));
     hooks.hook("viewport:add", back);
   };
   if (engine.frameCount > 0) ready();
@@ -127,67 +154,82 @@ function arrange(shelf: Shelf): void {
   shelf.stale = false;
   const { looks } = shelf;
   looks.sort((one, other) => one.order - other.order || one.made - other.made);
-  let next: Element | null = null;
-  for (let at = looks.length - 1; at >= 0; at -= 1) {
-    const one = looks[at];
-    const slot = one.el.parentElement;
-    if (one.stale && slot?.parentElement && slot.nextElementSibling !== next)
-      slot.parentElement.insertBefore(slot, next);
-    one.stale = false;
-    next = slot;
+  for (const layer of shelf.layers) {
+    let next: Element | null = null;
+    for (let at = looks.length - 1; at >= 0; at -= 1) {
+      const slot: Element | null =
+        looks[at].faces.find((face) => face.layer === layer)?.el.parentElement ?? null;
+      if (looks[at].stale && slot?.parentElement && slot.nextElementSibling !== next)
+        slot.parentElement.insertBefore(slot, next);
+      next = slot;
+    }
   }
+  for (const one of looks) one.stale = false;
 }
 
 /**
- * One element at the drawn pose of the actor whose factory runs. `paint` writes what is proper to
- * the kind of look, at the start and on a `set` of anything but the order.
+ * One element in each layer at the drawn pose of the actor whose factory runs. `paints` makes the painter of an
+ * element. `again` paints it with the look of now.
  */
 function useLook<L extends VisualStyle>(
   name: string,
   look: L,
-  paint: (el: HTMLElement, now: L, html: HTMLRendererHandle) => void,
+  paints: (el: HTMLElement, html: HTMLRendererHandle, again: () => void) => Painter<L>,
 ): (change: Partial<L>) => void {
   const engine = useEngine(name);
   const entity = useEntityId(name);
+  const service = engine.inject("renderer:html");
+  const owner = getCurrentScope();
   const shelf = shelfOf(engine);
   const made = shelf.made++;
-  const html = useHTML(LAYER, `${entity}:${made}`);
-  const el = document.createElement("div");
-  // One pixel, which `paint` stretches: the browser rounds a `width` to its grid before the zoom.
-  el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
   let now = look;
   let awake = true;
 
-  const reveal = (): void => html.setVisible(now.visible !== false && awake);
-  const write = (): void => {
-    reveal();
-    el.style.opacity = String(now.opacity ?? 1);
-    paint(el, now, html);
+  const reveal = ({ html }: Face): void => html.setVisible(now.visible !== false && awake);
+  const show = (face: Face): void => {
+    face.html.mount(face.el);
+    face.html.follow(entity);
+    reveal(face);
   };
-  const one: Drawn = {
-    el,
-    html,
+  const write = (face: Painted<L>): void => {
+    reveal(face);
+    face.el.style.opacity = String(now.opacity ?? 1);
+    face.painter.paint(now);
+  };
+  const one: Omit<Drawn, "faces"> & { faces: readonly Painted<L>[] } = {
+    faces: [],
     made,
     order: now.order ?? 0,
     stale: true,
-    show() {
-      html.mount(el);
-      html.follow(entity);
-      reveal();
-    },
+    show,
   };
-  one.show();
+  const open = (layer: string): void => {
+    const el = document.createElement("div");
+    // One pixel, which the painter stretches: the browser rounds a `width` to its grid before the zoom.
+    el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
+    const { handle: html, end } = openHandle(service, layer, `${entity}:${made}`, owner);
+    const face = { layer, el, html, end, painter: paints(el, html, () => write(face)) };
+    one.faces = [...one.faces, face];
+    show(face);
+    write(face);
+  };
+  onCleanup(() => {
+    shelf.looks.splice(shelf.looks.indexOf(one), 1);
+    for (const { painter, end } of one.faces) {
+      painter.end?.();
+      end();
+    }
+  });
   shelf.looks.push(one);
   shelf.stale = true;
-  write();
+  for (const layer of shelf.layers) open(layer);
 
   // The slot hides with its scene, on the picture that shows the next one.
-  const show = (to: boolean): void => {
+  const wake = (to: boolean): void => {
     awake = to;
-    reveal();
+    one.faces.forEach(reveal);
   };
-  useOwnerVisibility(name, show, { sleepHides: false });
-  onCleanup(() => void shelf.looks.splice(shelf.looks.indexOf(one), 1));
+  useOwnerVisibility(name, wake, { sleepHides: false });
 
   return (change) => {
     now = { ...now, ...change };
@@ -196,19 +238,21 @@ function useLook<L extends VisualStyle>(
       one.order = order;
       one.stale = shelf.stale = true;
     }
-    for (const key in change) if (key !== "order") return write();
+    for (const key in change) if (key !== "order") return one.faces.forEach(write);
   };
 }
 
 /** Draws a box of one colour at the pose of the actor. Call it in the factory of the actor. */
 export const useBox: VisualEntry["useBox"] = (look) => {
   checkHexColor(look.color);
-  const set = useLook<BoxLook>("useBox", { ...look }, (el, now) => {
-    const [x, y] = now.anchor ?? [0.5, 0.5];
-    el.style.transform = `scale(${now.w}, ${now.h}) translate(${-x}px, ${-y}px)`;
-    el.style.background = now.color;
-    el.style.borderRadius = now.round ? "50%" : "";
-  });
+  const set = useLook<BoxLook>("useBox", { ...look }, (el) => ({
+    paint(now) {
+      const [x, y] = now.anchor ?? [0.5, 0.5];
+      el.style.transform = `scale(${now.w}, ${now.h}) translate(${-x}px, ${-y}px)`;
+      el.style.background = now.color;
+      el.style.borderRadius = now.round ? "50%" : "";
+    },
+  }));
   return {
     set(change) {
       if (change.color !== undefined) checkHexColor(change.color);
@@ -363,13 +407,15 @@ function carryBy(html: HTMLRendererHandle, carry: Carry | undefined): (() => voi
   return () => turning.delete(write);
 }
 
-/**
- * Draws a picture, or a part of it, at the pose of the actor. Call it in the factory of the actor.
- * Nothing is drawn until the file is there. A file that cannot be loaded is told on `engine.errors`.
- */
-export const useImage: VisualEntry["useImage"] = (look) => {
-  if (look.tint !== undefined) checkHexColor(look.tint);
-  const engine = useEngine("useImage");
+/** Paints a picture in one element. Its file is the one of all the elements that show it. `hard`: `pixelated`. */
+function pictureOn(
+  engine: Engine,
+  scope: Scope,
+  hard: boolean,
+  el: HTMLElement,
+  html: HTMLRendererHandle,
+  again: () => void,
+): Painter<ImageLook> {
   let load: Load | undefined;
   let url = "";
   let gone = false;
@@ -381,9 +427,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   /** A part is one that stays after so many: more than the last one, that moved on. */
   let wait = CALM;
   const loop = new Loop();
-  useEntityId("useImage"); // out of an actor, it throws before it adds the layer
   const { clock, crowd } = shelfOf(engine);
-  const scope = getCurrentScope();
   /** When this part came, on both clocks: a pool can give the actor to a scene that has the other one. */
   let since = { ...clock };
   /** This part stays: the animation, if there was one, has stopped on it. */
@@ -397,7 +441,6 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let tint: Tint | undefined;
   /** The tint no longer follows the turn of the camera. */
   let straight: (() => void) | undefined;
-  const hard = look.pixelated === true;
   const turn = (html: HTMLRendererHandle, make?: () => Tint): void => {
     tint?.drop();
     tint = make?.();
@@ -435,7 +478,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     if (asked.source !== undefined) return asked;
     asked.ready.then(
       () => {
-        if (load === asked && !gone) set({ image: now.image });
+        if (load === asked && !gone) again();
       },
       (error: unknown) => {
         if (gone || asked.told) return;
@@ -447,7 +490,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     );
     return asked;
   };
-  const set = useLook<ImageLook>("useImage", { ...look }, (el, now, html) => {
+  const paint = (now: ImageLook): void => {
     if (load === undefined || now.image.url !== url) load = ask(now);
     if (hard) el.style.imageRendering = "pixelated";
     // Or WebKit draws each picture of the page coarsely, for as long as one of them changes of size.
@@ -488,8 +531,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
             calm += 1;
             // A file for a part that stays or comes back: not for each one of a picture that scrolls.
             const ask = stay >= wait || (stay > 0 && loop.back);
-            if (wayOf(el, now, source, html, color, ask) !== tint?.by || tint.late?.())
-              set({ tint: now.tint });
+            if (wayOf(el, now, source, html, color, ask) !== tint?.by || tint.late?.()) again();
           };
     if (!check) {
       wish = want(NONE, wish);
@@ -513,15 +555,32 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       turn(html, () => filterOn(el));
       tint.draw(now, source, color);
     }
-  });
-  if (webkit()) onCleanup(hooksOf(engine).hook("renderer-html:frame", () => check?.()));
-  onCleanup(() => {
-    gone = true;
-    check = undefined;
-    wish = want(NONE, wish);
-    tint?.leave?.();
-    straight?.();
-  });
+  };
+  const stop = webkit() ? hooksOf(engine).hook("renderer-html:frame", () => check?.()) : undefined;
+  return {
+    paint,
+    end() {
+      stop?.();
+      gone = true;
+      check = undefined;
+      wish = want(NONE, wish);
+      tint?.leave?.();
+      straight?.();
+    },
+  };
+}
+
+/**
+ * Draws a picture, or a part of it, at the pose of the actor. Call it in the factory of the actor.
+ * Nothing is drawn until the file is there. A file that cannot be loaded is told on `engine.errors`.
+ */
+export const useImage: VisualEntry["useImage"] = (look) => {
+  if (look.tint !== undefined) checkHexColor(look.tint);
+  const engine = useEngine("useImage");
+  const scope = getCurrentScope();
+  const set = useLook<ImageLook>("useImage", { ...look }, (el, html, again) =>
+    pictureOn(engine, scope, look.pixelated === true, el, html, again),
+  );
   return {
     set(change) {
       if (change.tint !== undefined) checkHexColor(change.tint);
