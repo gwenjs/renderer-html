@@ -2,7 +2,7 @@
 
 import { createEngineLocal } from "#gwen/core";
 import type { useEngine } from "#gwen/core";
-import { pictureOf, RendererErrorCodes } from "@gwenjs/renderer-core";
+import { getPictureName, pictureOf, RendererErrorCodes } from "@gwenjs/renderer-core";
 import type { Picture } from "@gwenjs/renderer-core";
 import { GwenError } from "@gwenjs/schema";
 import type { ImageLook } from "@gwenjs/schema";
@@ -105,7 +105,7 @@ export function loadOf(engine: Engine, image: ImageLook["image"]): Load {
       await load.plain.decode().catch((cause: unknown) => {
         // The next one who asks tries again.
         loads.delete(picture);
-        const message = `The picture "${image.url}" cannot be loaded.`;
+        const message = `The picture "${getPictureName(image)}" cannot be loaded.`;
         throw new GwenError(RendererErrorCodes.IMAGE_LOAD_FAILED, message, { cause });
       });
     }
