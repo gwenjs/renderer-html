@@ -10,13 +10,20 @@ import { onCleanup, useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
 import {
   createBackdropPainter,
+  createCanvasWatch,
   getPictureName,
   getTileGridFault,
   pictureOf,
   RendererErrorCodes,
   useOwnerVisibility,
 } from "@gwenjs/renderer-core";
-import type { Backdrop, BackdropGrid, BackdropPainter, BackdropView } from "@gwenjs/renderer-core";
+import type {
+  Backdrop,
+  BackdropGrid,
+  BackdropPainter,
+  BackdropView,
+  CanvasWatch,
+} from "@gwenjs/renderer-core";
 import { GwenError } from "@gwenjs/schema";
 import type { BackdropEntry, GwenSceneName, TilesLook } from "@gwenjs/schema";
 import "./augment.js";
@@ -124,8 +131,18 @@ function backdropsOf(engine: Engine): Backdrops {
     screen.free(1);
     screens.delete(name);
   };
+  /** Not `onEmptied` of the painter: it says nothing while it keeps no canvas, as for a picture that does not repeat. */
+  let watch: CanvasWatch | undefined;
+  /** The browser emptied them. The next frame draws on new ones: WebKit paints wrong on one that was lost. */
+  const emptied = (): void => {
+    screens.forEach((screen, name) => drop(name, screen));
+    all.stale = true;
+  };
+  const unwatch = (): undefined => void watch?.stop();
   const draw = (): void => {
-    for (const one of all.sides.flat()) {
+    const backdrops = all.sides.flat();
+    watch = backdrops.length > 0 ? (watch ?? createCanvasWatch(emptied)) : unwatch();
+    for (const one of backdrops) {
       // A scene that comes in waits for the one it replaces to leave, as its looks do.
       const present = one.awake && (!leaving?.arriving || one.scene !== leaving.arriving);
       if (present !== one.present) all.stale = true;
@@ -166,6 +183,7 @@ function backdropsOf(engine: Engine): Backdrops {
   if (keeper)
     keeper.stop = () => {
       all.ended = true;
+      watch = unwatch();
       screens.forEach((screen, name) => drop(name, screen));
       for (const one of all.sides.flat()) one.cells?.free();
       painter.end();
