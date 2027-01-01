@@ -3,7 +3,7 @@
 import type { useEngine } from "#gwen/core";
 import "./augment.js";
 import type { HTMLLayer, HTMLLayerDef } from "./html-layer.js";
-import { layerAdders } from "./html-renderer-service.js";
+import { layerKeepers } from "./html-renderer-service.js";
 
 type Engine = ReturnType<typeof useEngine>;
 
@@ -18,7 +18,7 @@ export function addEntryLayer(
   def: HTMLLayerDef,
   ready?: (layer: HTMLLayer) => void,
 ): HTMLLayer | undefined {
-  const layer = layerAdders.get(layers)?.(name, def);
+  const layer = layerKeepers.get(layers)?.add(name, def);
   if (layer === undefined) return undefined;
   layer.element.style.pointerEvents = "none";
   ready?.(layer);
