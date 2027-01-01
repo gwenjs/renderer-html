@@ -74,15 +74,18 @@ jobs:
           # For WebKit, the errors also have the start and the end of each browser, with its exit code.
           DEBUG: ${{ matrix.project == 'webkit' && 'pw:browser' || '' }}
         run: |
-          # The drawing, HUD and clock suites run in Chromium and need `gwen`, and the last one a sprite. @gwenjs/cli and
-          # @gwenjs/sprite are added here, not in package.json: each repository that installs this one from the throw-away
-          # registry would have to publish them first.
-          suites=()
+          # The drawing suite runs in both browsers, the HUD and clock suites in Chromium. They need `gwen`, and the last one
+          # a sprite. @gwenjs/cli and @gwenjs/sprite are added here, not in package.json: each repository that installs this
+          # one from the throw-away registry would have to publish them first.
+          suites=(--publish https://github.com/gwenjs/cli)
           if [ "${{ matrix.project }}" = chromium ]; then
-            suites=(--publish https://github.com/gwenjs/cli --publish https://github.com/gwenjs/sprite)
+            suites+=(--publish https://github.com/gwenjs/sprite)
             suites+=(--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite")
-            suites+=(--cmd "pnpm run test:drawing" --cmd "pnpm run test:hud" --cmd "pnpm run test:clock")
+            suites+=(--cmd "pnpm run test:hud" --cmd "pnpm run test:clock")
+          else
+            suites+=(--cmd "pnpm add -D @gwenjs/cli")
           fi
+          suites+=(--cmd "pnpm run test:drawing --project=${{ matrix.project }}")
           cd "$RUNNER_TEMP"
           touch before-specs
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
