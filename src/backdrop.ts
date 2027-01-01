@@ -17,6 +17,7 @@ import {
   useOwnerVisibility,
 } from "@gwenjs/renderer-core";
 import type { Backdrop, BackdropGrid, BackdropPainter, BackdropView } from "@gwenjs/renderer-core";
+import { GwenError } from "@gwenjs/schema";
 import type { BackdropEntry, GwenSceneName, TilesLook } from "@gwenjs/schema";
 import "./augment.js";
 import type { HTMLLayer } from "./html-layer.js";
@@ -43,6 +44,8 @@ interface Backdrops {
   made: number;
   /** One of them changed since the last picture. */
   stale: boolean;
+  /** The renderer stopped. */
+  ended: boolean;
 }
 
 /** What a viewport shows: its two canvases, in the layer of its looks. */
@@ -59,7 +62,9 @@ class Screen {
       // A side with no backdrop has no canvas.
       const context = side.length > 0 ? this._contextOf(front) : this.free(front);
       if (context === undefined) {
-        for (const one of side) one.fail(new Error("The browser gives no canvas."));
+        const code = RendererErrorCodes.CANVAS_UNAVAILABLE;
+        const error = new GwenError(code, "The browser gives no canvas for the screen.");
+        for (const one of side) one.fail(error);
         continue;
       }
       const { canvas } = context;
@@ -96,7 +101,7 @@ function backdropsOf(engine: Engine): Backdrops {
   const known = renderers.get(layers);
   if (known !== undefined) return known;
   const painter = createBackdropPainter();
-  const all: Backdrops = { painter, sides: [[], []], made: 0, stale: false };
+  const all: Backdrops = { painter, sides: [[], []], made: 0, stale: false, ended: false };
   renderers.set(layers, all);
   const names = shelfOf(engine).layers;
   const keeper = layerKeepers.get(layers);
@@ -150,6 +155,7 @@ function backdropsOf(engine: Engine): Backdrops {
   // After an `unuse`, its actors live on.
   if (keeper)
     keeper.stop = () => {
+      all.ended = true;
       screens.forEach((screen, name) => drop(name, screen));
       for (const one of all.sides.flat()) one.cells?.free();
       painter.end();
@@ -192,7 +198,8 @@ function useBackdrop(
       // A game that calls `set` in each frame gets no flood.
       if (refused === String(error)) return;
       refused = String(error);
-      const code = RendererErrorCodes.CANVAS_UNAVAILABLE;
+      // The browser has no name of ours for a picture that it cannot draw.
+      const code = error instanceof GwenError ? error.code : RendererErrorCodes.IMAGE_LOAD_FAILED;
       const message = `The browser refuses to draw "${getPictureName(image)}".`;
       // Later: a handler can end the owner, and take it out of the list being drawn.
       queueMicrotask(() => engine.errors.emit({ level: "error", code, message, error }));
@@ -200,7 +207,7 @@ function useBackdrop(
   };
   const start = (): void => {
     all.stale = true;
-    if (!live || !picture.source) return;
+    if (!live || all.ended || !picture.source) return;
     try {
       one.cells ??= cellsOf(all.painter, picture.source);
     } catch (error) {
