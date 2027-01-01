@@ -9,29 +9,29 @@ importers:
   .:
     devDependencies:
       '@gwenjs/app':
-        specifier: 1.0.0-integration.20270101171524.gc320f62
-        version: 1.0.0-integration.20270101171524.gc320f62(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)
+        specifier: 1.0.0-integration.20270101222809.g55a7f86
+        version: 1.0.0-integration.20270101222809.g55a7f86(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)
       '@gwenjs/camera-core':
-        specifier: 1.0.0-integration.20270101171524.gc320f62
-        version: 1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/renderer-core@1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62))(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)
+        specifier: 1.0.0-integration.20270101222809.g55a7f86
+        version: 1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/renderer-core@1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86))(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)
       '@gwenjs/core':
-        specifier: 1.0.0-integration.20270101171524.gc320f62
-        version: 1.0.0-integration.20270101171524.gc320f62
+        specifier: 1.0.0-integration.20270101222809.g55a7f86
+        version: 1.0.0-integration.20270101222809.g55a7f86
       '@gwenjs/kit':
-        specifier: 1.0.0-integration.20270101171524.gc320f62
-        version: 1.0.0-integration.20270101171524.gc320f62
+        specifier: 1.0.0-integration.20270101222809.g55a7f86
+        version: 1.0.0-integration.20270101222809.g55a7f86
       '@gwenjs/plugin-conformance':
-        specifier: 1.0.0-integration.20270101171524.gc320f62
-        version: 1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/vite@1.0.0-integration.20270101171524.gc320f62(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))(vitest@5.1.2(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))
+        specifier: 1.0.0-integration.20270101222809.g55a7f86
+        version: 1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/vite@1.0.0-integration.20270101222809.g55a7f86(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))(vitest@5.1.2(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))
       '@gwenjs/renderer-core':
-        specifier: 1.0.0-integration.20270101171524.gc320f62
-        version: 1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)
+        specifier: 1.0.0-integration.20270101222809.g55a7f86
+        version: 1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)
       '@gwenjs/schema':
-        specifier: 1.0.0-integration.20270101171524.gc320f62
-        version: 1.0.0-integration.20270101171524.gc320f62
+        specifier: 1.0.0-integration.20270101222809.g55a7f86
+        version: 1.0.0-integration.20270101222809.g55a7f86
       '@gwenjs/vite':
-        specifier: 1.0.0-integration.20270101171524.gc320f62
-        version: 1.0.0-integration.20270101171524.gc320f62(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))
+        specifier: 1.0.0-integration.20270101222809.g55a7f86
+        version: 1.0.0-integration.20270101222809.g55a7f86(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))
       '@playwright/test':
         specifier: 1.63.0
         version: 1.63.0
@@ -350,59 +350,59 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@gwenjs/app@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-QRkAkKYRaLmggKSjIjSaSpTZILLoxAjeDddBn4NRMCe9JGgzGPebrmvWoJXFy31JEc4qcvbE6clJvafk83s/jQ==}
+  '@gwenjs/app@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-DyR4TV86QmCcmvUWo6yeJtSGff5M06UOnlebw3vxdrMHhwsPt0hhJqKSMh8Cf/XetHoQx14rDUEwsdsTQhjZYg==}
     engines: {node: ^22.18.0 || >=24.3.0}
 
-  '@gwenjs/camera-core@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-duHoNZoPu74EbuyyCRU3U/2se/GpafFP0xzKgr4FlyK7P/kM1WYjhIBFj27B0E3D/3pQ6Sj28OsDyCfhOkCIYA==}
+  '@gwenjs/camera-core@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-arcitxrwRsv1MH+cmojUejC2KhCtzjnR5kWTHeaYW0gs+DW/yqU8OxH+l2A0sBMDjnhZHqE6yMOhhG3A4SAxkQ==}
     peerDependencies:
-      '@gwenjs/core': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/kit': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/math': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/renderer-core': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/schema': ^1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/core': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/kit': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/math': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/renderer-core': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/schema': ^1.0.0-integration.20270101222809.g55a7f86
 
-  '@gwenjs/core@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-C4hQKSF0Y6ygdXs1RN9rYpher191YT7qiQ6/HJvfCmGqKp7wb0Tvg6wbAopy0YsVlqeYjONuPvJQ5V3mVIty1Q==}
+  '@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-TSeKeMA3TJ/L78xUxe/SH3Zlu6oPz84PwU89W7WPdVZdQjqI5woZ+Od1QU65UNAXKIIG0VDCJhsR8UBo2cAj5Q==}
 
-  '@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-MfZy965bqyKADOeG+keQMAcmCGBAhs64fMfiGpeO7Q+DiMgtVb1UK2LtgTQVvBD4QcJfocRVIM4pI9yUXQ/pzg==}
+  '@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-E7aCzZdGg0zeGQ7sRvaL8CzjpLx3Fq8D1XvzQ5ozUgiiUDcPyuWlKHMQzaUXbwRQrFQBmW+eKwNse8Atv0Y/kg==}
     engines: {node: ^22.18.0 || >=24.3.0}
 
-  '@gwenjs/math@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-ablA/RPuYcIbS+tAaHCPdB4mrRzu5f1K964DNbb+FEWQDnarUiWzwNcl7MSbEDP1T7h4OyrnbGu4Gv/XBo1OjA==}
+  '@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-QdkN7YlxVe5GhWBppdmanWWUMufzjvSI8FjptOB2Wgfuo0qMHBDY3vmsX+ydVqoSeogY8J8CLqgTM30bfYtZxg==}
 
-  '@gwenjs/plugin-conformance@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-Mfkcgdnq06qTeoght50UlDN51yfdw4Of19/gMrH0nsiUA4u3LA/LlEzJDootgYmWzDASLwJAJxUiog5o07xfgw==}
+  '@gwenjs/plugin-conformance@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-1dZpeo3K1UJo7jeG3snyrZHafW9M/eCQpJhbrc2W3I/gJnmR5jFnr18tjXzXzWKy95GtCGL1dL7faSOtlpHkaA==}
     engines: {node: '>=22.15'}
     hasBin: true
     peerDependencies:
-      '@gwenjs/core': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/kit': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/schema': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/vite': ^1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/core': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/kit': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/schema': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/vite': ^1.0.0-integration.20270101222809.g55a7f86
       vitest: ^4.1.2
     peerDependenciesMeta:
       '@gwenjs/vite':
         optional: true
 
-  '@gwenjs/renderer-core@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-Db9SeH1tF1xVGIMjRohORxIFrBYMe3bvP7ZJTnj1vnee5iJmH4cRIuWfk8DWKaFokH5OfgAht6z06QQZ492MSg==}
+  '@gwenjs/renderer-core@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-hq0jT0HH1WMdBI7guaEdCZNLlVOWAJ8o4OuDnbY33jzGIc4HlCIj51H8yXvBYd47BctFRchAB3SZWh0HpzSKew==}
     peerDependencies:
-      '@gwenjs/core': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/kit': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/math': ^1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/schema': ^1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/core': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/kit': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/math': ^1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/schema': ^1.0.0-integration.20270101222809.g55a7f86
 
-  '@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-cfB8T/1TbBRxpUAMsZSUlvnLSfULJF0sCshDRevhaBnASDkP0Wx9q8h6NPXTmZQbRnaGErVZeBW3+JseuAmy2A==}
+  '@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-SToGBn7EyVANFk6H7Hp3AJfsUieUb6HhtclCTMB3lW5Ny1udRGV5ZcmI88Ke07uQtJrdX3tH6oPNORBl7LH2wQ==}
 
-  '@gwenjs/vite@1.0.0-integration.20270101171524.gc320f62':
-    resolution: {integrity: sha512-G+djJuHodPnHgehz+KnNRW2+jqN8R+nbQFkah54LdEbUmQg9lAHJAKl7cDuseAEqNQ/7Z3CLASHdxjpGXlthsw==}
+  '@gwenjs/vite@1.0.0-integration.20270101222809.g55a7f86':
+    resolution: {integrity: sha512-zNeEtj6gTJInWolzszRmuYO2U8/owxgAzQNGeycX/I5YLXGXDL6JQXD8c0qUjbEpCND+kLC5wXyHyEQc8bIFDw==}
     engines: {node: ^22.18.0 || >=24.3.0}
     peerDependencies:
-      '@gwenjs/core': ^1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/core': ^1.0.0-integration.20270101222809.g55a7f86
       vite: ^8.0.0
 
   '@iconify-json/simple-icons@1.2.77':
@@ -2841,13 +2841,13 @@ snapshots:
   '@esbuild/win32-x64@0.21.5':
     optional: true
 
-  '@gwenjs/app@1.0.0-integration.20270101171524.gc320f62(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)':
+  '@gwenjs/app@1.0.0-integration.20270101222809.g55a7f86(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)':
     dependencies:
-      '@gwenjs/camera-core': 1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/renderer-core@1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62))(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)
-      '@gwenjs/core': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/kit': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/renderer-core': 1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)
-      '@gwenjs/schema': 1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/camera-core': 1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/renderer-core@1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86))(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)
+      '@gwenjs/core': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/kit': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/renderer-core': 1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)
+      '@gwenjs/schema': 1.0.0-integration.20270101222809.g55a7f86
       c12: 4.0.0-beta.3(jiti@2.6.1)
       defu: 6.1.7
       hookable: 6.1.0
@@ -2860,56 +2860,56 @@ snapshots:
       - giget
       - magicast
 
-  '@gwenjs/camera-core@1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/renderer-core@1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62))(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)':
+  '@gwenjs/camera-core@1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/renderer-core@1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86))(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)':
     dependencies:
-      '@gwenjs/core': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/kit': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/math': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/renderer-core': 1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)
-      '@gwenjs/schema': 1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/core': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/kit': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/math': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/renderer-core': 1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)
+      '@gwenjs/schema': 1.0.0-integration.20270101222809.g55a7f86
 
-  '@gwenjs/core@1.0.0-integration.20270101171524.gc320f62':
+  '@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86':
     dependencies:
-      '@gwenjs/kit': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/math': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/schema': 1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/kit': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/math': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/schema': 1.0.0-integration.20270101222809.g55a7f86
       hookable: 6.1.0
 
-  '@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62':
+  '@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86':
     dependencies:
-      '@gwenjs/schema': 1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/schema': 1.0.0-integration.20270101222809.g55a7f86
 
-  '@gwenjs/math@1.0.0-integration.20270101171524.gc320f62': {}
+  '@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86': {}
 
-  '@gwenjs/plugin-conformance@1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/vite@1.0.0-integration.20270101171524.gc320f62(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))(vitest@5.1.2(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))':
+  '@gwenjs/plugin-conformance@1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/vite@1.0.0-integration.20270101222809.g55a7f86(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))(vitest@5.1.2(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1)))':
     dependencies:
       '@arethetypeswrong/cli': 0.18.5
       '@arethetypeswrong/core': 0.18.5
-      '@gwenjs/core': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/kit': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/schema': 1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/core': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/kit': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/schema': 1.0.0-integration.20270101222809.g55a7f86
       publint: 0.3.25
       semver: 7.7.4
       typescript: 6.0.2
       vitest: 5.1.2(@types/node@25.9.12)(happy-dom@21.0.4)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))
     optionalDependencies:
-      '@gwenjs/vite': 1.0.0-integration.20270101171524.gc320f62(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))
+      '@gwenjs/vite': 1.0.0-integration.20270101222809.g55a7f86(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))
 
-  '@gwenjs/renderer-core@1.0.0-integration.20270101171524.gc320f62(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/kit@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62)':
+  '@gwenjs/renderer-core@1.0.0-integration.20270101222809.g55a7f86(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/kit@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86)':
     dependencies:
-      '@gwenjs/core': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/kit': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/math': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/schema': 1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/core': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/kit': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/math': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/schema': 1.0.0-integration.20270101222809.g55a7f86
 
-  '@gwenjs/schema@1.0.0-integration.20270101171524.gc320f62': {}
+  '@gwenjs/schema@1.0.0-integration.20270101222809.g55a7f86': {}
 
-  '@gwenjs/vite@1.0.0-integration.20270101171524.gc320f62(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101171524.gc320f62)(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))':
+  '@gwenjs/vite@1.0.0-integration.20270101222809.g55a7f86(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)(@gwenjs/core@1.0.0-integration.20270101222809.g55a7f86)(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)(acorn@8.19.0)(rolldown@1.3.4)(rollup@4.60.1)(vite@8.4.0(@types/node@25.9.12)(jiti@2.6.1))':
     dependencies:
-      '@gwenjs/app': 1.0.0-integration.20270101171524.gc320f62(@gwenjs/math@1.0.0-integration.20270101171524.gc320f62)
-      '@gwenjs/core': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/kit': 1.0.0-integration.20270101171524.gc320f62
-      '@gwenjs/schema': 1.0.0-integration.20270101171524.gc320f62
+      '@gwenjs/app': 1.0.0-integration.20270101222809.g55a7f86(@gwenjs/math@1.0.0-integration.20270101222809.g55a7f86)
+      '@gwenjs/core': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/kit': 1.0.0-integration.20270101222809.g55a7f86
+      '@gwenjs/schema': 1.0.0-integration.20270101222809.g55a7f86
       magic-string: 0.30.21
       oxc-parser: 0.123.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3)
       oxc-walker: 0.7.0(oxc-parser@0.123.0(@emnapi/core@1.11.3)(@emnapi/runtime@1.11.3))
