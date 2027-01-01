@@ -21,7 +21,8 @@ async function compare(page: Page, names: readonly Name[]) {
         image.src = url;
         await image.decode();
         const { naturalWidth: width, naturalHeight: height } = image;
-        const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
+        const canvas = Object.assign(document.createElement("canvas"), { width, height });
+        const context = canvas.getContext("2d", { willReadFrequently: true });
         if (context === null) throw new Error("no 2d context");
         context.drawImage(image, 0, 0);
         return { width, height, pixels: context.getImageData(0, 0, width, height).data };
@@ -32,21 +33,36 @@ async function compare(page: Page, names: readonly Name[]) {
       const { width, height } = shown;
       if (width !== wanted.width || height !== wanted.height) throw new Error("two pictures of one size");
       const result: Record<string, { seen: boolean; away: number; middle: [x: number, y: number] }> = {};
+      // Plain loops: a function called for each pixel takes seconds in a browser that has just started.
+      const maskOf = ({ pixels }: typeof shown, color: string): Uint8Array => {
+        const [r = 0, g = 0, b = 0] = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
+        const mask = new Uint8Array(width * height);
+        for (let at = 0, i = 0; at < mask.length; at += 1, i += 4) {
+          const off = Math.max(
+            Math.abs((pixels[i] ?? 0) - r),
+            Math.abs((pixels[i + 1] ?? 0) - g),
+            Math.abs((pixels[i + 2] ?? 0) - b),
+          );
+          if (off < 64) mask[at] = 1;
+        }
+        return mask;
+      };
+      /** The pixel `at` or one of the eight around it is in `mask`. */
+      const near = (mask: Uint8Array, at: number): boolean => {
+        for (let row = at - width; row <= at + width; row += width)
+          if (mask[row - 1] === 1 || mask[row] === 1 || mask[row + 1] === 1) return true;
+        return false;
+      };
       for (const [name, color] of asked) {
-        const rgb = [1, 3, 5].map((at) => Number.parseInt(color.slice(at, at + 2), 16));
-        const has = ({ pixels }: typeof shown, at: number): boolean =>
-          rgb.every((part, i) => Math.abs((pixels[at * 4 + i] ?? 0) - part) < 64);
-        const near = (picture: typeof shown, at: number): boolean =>
-          [-width, 0, width].some((row) => [-1, 0, 1].some((column) => has(picture, at + row + column)));
+        const [here, there] = [maskOf(shown, color), maskOf(wanted, color)];
         let [count, away, x, y] = [0, 0, 0, 0];
-        for (let at = 0; at < width * height; at += 1) {
-          const here = has(shown, at);
-          if (here) {
+        for (let at = 0; at < here.length; at += 1) {
+          if (here[at] === 1) {
             count += 1;
             x += (at % width) + 0.5;
             y += Math.floor(at / width) + 0.5;
-          }
-          if ((here && !near(wanted, at)) || (has(wanted, at) && !near(shown, at))) away += 1;
+            if (there[at] !== 1 && !near(there, at)) away += 1;
+          } else if (there[at] === 1 && !near(here, at)) away += 1;
         }
         result[name] = { seen: count > 200, away, middle: [x / count / devicePixelRatio, y / count / devicePixelRatio] };
       }
@@ -74,6 +90,8 @@ export function cameraTurnTests(): void {
       test.beforeEach(async ({ page }) => {
         await page.goto("http://127.0.0.1:4192/");
         await expect.poll(() => page.evaluate(() => window.turnLab !== undefined), "the game runs").toBe(true);
+        // In a new WebKit on the macOS machine of the CI, the first picture to be read takes 5 to 7 s: not the game.
+        await compare(page, ["look"]);
       });
 
       for (const zoom of [1, 1.5])
