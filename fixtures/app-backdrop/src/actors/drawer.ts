@@ -1,4 +1,4 @@
-import { useScenery, useTiles } from "@gwenjs/renderer-html/backdrop";
+import { useScenery, useTiles } from "#gwen/backdrop";
 import { defineActor, useTransform } from "#gwen/actor";
 import { useBox } from "#gwen/visual";
 import type { Drawn } from "../plugins/lab.js";

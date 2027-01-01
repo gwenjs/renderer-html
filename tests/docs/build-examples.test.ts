@@ -12,6 +12,7 @@ const PAGES = [
   { page: "api/html-handle.md", blocks: 3 },
   { page: "api/visual.md", blocks: 2 },
   { page: "api/hud.md", blocks: 1 },
+  { page: "api/backdrop.md", blocks: 1 },
 ] as const;
 const LANGS = ["docs", "docs/fr"] as const;
 const VIRTUAL = path.join(root, "tests/docs/.virtual");

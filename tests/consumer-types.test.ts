@@ -96,7 +96,7 @@ describe("renderer-html declarations for a consumer", () => {
     expect(text).toMatch(/make: \(\) => .*RendererHtmlModuleOptions/);
   });
 
-  it.each(["index", "visual", "hud"])("type renderer:html from the built dist/%s.d.ts alone", (entry) => {
+  it.each(["index", "visual", "hud", "backdrop"])("type renderer:html from the built dist/%s.d.ts alone", (entry) => {
     expect(consumerDiagnostics(entry)).toEqual([]);
   });
 });

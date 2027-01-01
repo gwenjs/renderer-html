@@ -43,6 +43,7 @@ describe("the bundle of a game", () => {
     ["@gwenjs/renderer-html/visual", "useBox"],
     ["@gwenjs/renderer-html/visual", "useImage"],
     ["@gwenjs/renderer-html/hud", "useHudText"],
+    ["@gwenjs/renderer-html/backdrop", "useTiles"],
   ])("an empty game that imports %s and does not use it is the empty game", async (entry, name) => {
     const imported = `import { ${name} } from "${entry}";\n${EMPTY_GAME}`;
     expect(await bundleOf(imported)).toBe(await bundleOf(EMPTY_GAME));
