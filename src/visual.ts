@@ -28,6 +28,7 @@ import type { Load } from "./picture-load.js";
 import { canTake, canvasOn, fileOf, fits, hold, PLAIN, rgbOf } from "./tint.js";
 import type { Tint } from "./tint.js";
 import { Crowd, Loop, NONE, numberOf, want } from "./tint-crowd.js";
+import { turnOf } from "./turn.js";
 
 // Under strict pnpm, a game cannot import `@gwenjs/schema`.
 export type {
@@ -238,7 +239,8 @@ function matrixIn(el: HTMLElement, zone: string): { url: string; mix(color: HexC
  * Multiply the colours of a picture by a filter: no second picture to wait for, as a mask has.
  * The browser draws what a filter holds upright, then turns the result: smoothed twice, it is
  * softer. So nothing over the filter turns: `pic`, in it, draws the picture, with the turn and the scale of the actor.
- * With no turn, all is over the filter, as with no tint: the browser then samples the same pixels.
+ * The turn of the camera is over it: `el` undoes it, and `pic` has it too.
+ * With no turn on the screen, all is over the filter, as with no tint: the browser then samples the same pixels.
  */
 function filterOn(el: HTMLElement): Tint {
   const pic = document.createElement("div");
@@ -254,9 +256,10 @@ function filterOn(el: HTMLElement): Tint {
   el.style.filter = url;
   let own = "";
   let pose = "";
+  let upright = "";
   const place = (): void => {
     pic.style.transform = pose && pose + own;
-    el.style.transform = pose ? "" : own;
+    el.style.transform = pose ? upright : own;
   };
   return {
     by: "filter",
@@ -270,14 +273,12 @@ function filterOn(el: HTMLElement): Tint {
       el.replaceChildren();
       el.style.filter = "";
     },
-    carry(rotation, x, y) {
-      const quarters = rotation / (Math.PI / 2);
-      const near = Math.round(quarters);
-      // In degrees, a quarter turn is exact: in radians, it takes 1/16 of the pixel next to each one.
-      const turn = Math.abs(quarters - near) < 1e-6 ? `${near * 90}deg` : `${rotation}rad`;
-      const now = rotation === 0 ? "" : `rotate(${turn}) scale(${x}, ${y}) `;
-      if (now !== pose) {
+    carry(rotation, x, y, camera) {
+      const now = rotation === camera ? "" : `${turnOf(rotation - camera)} scale(${x}, ${y}) `;
+      const undo = camera === 0 ? "" : turnOf(camera);
+      if (now !== pose || undo !== upright) {
         pose = now;
+        upright = undo;
         place();
       } // else it only moves
       return pose !== "";
@@ -341,17 +342,25 @@ function grainOf(now: ImageLook, source: HTMLImageElement, html: HTMLRendererHan
 
 /**
  * From now on `carry` takes the turn of the slot, and the scale with it. `undefined`: the slot has them again.
+ * It is told when the camera turns, until the returned function is called.
  * Not in WebKit, on iOS too: it draws a filter at one pixel for each unit of what holds it. In units of the
  * world, a camera with a zoom would then enlarge a small picture. In pixels of the file, less so.
  */
-function carryBy(html: HTMLRendererHandle, carry: Carry | undefined): void {
+function carryBy(html: HTMLRendererHandle, carry: Carry | undefined): (() => void) | undefined {
   if (!(html instanceof HTMLHandleImpl) || webkit()) return;
   html._carry = carry;
-  const [turn, x, y] = [html._placedRotation, html._placedScaleX, html._placedScaleY];
-  const none = carry?.(turn, x, y) || (turn === 0 && x === 1 && y === 1);
-  const pose = none ? "" : ` rotate(${turn}rad) scale(${x}, ${y})`;
-  const slot = html._placedSlot;
-  if (slot) slot.style.transform = `translate(${html._placedX}px, ${html._placedY}px)${pose}`;
+  const { turning } = html._layer;
+  const write = (): void => {
+    const [turn, x, y] = [html._placedRotation, html._placedScaleX, html._placedScaleY];
+    const none = carry?.(turn, x, y, html._layer.turn) || (turn === 0 && x === 1 && y === 1);
+    const pose = none ? "" : ` rotate(${turn}rad) scale(${x}, ${y})`;
+    const slot = html._placedSlot;
+    if (slot) slot.style.transform = `translate(${html._placedX}px, ${html._placedY}px)${pose}`;
+  };
+  write();
+  if (!carry) return;
+  turning.add(write);
+  return () => turning.delete(write);
 }
 
 /**
@@ -386,11 +395,14 @@ export const useImage: VisualEntry["useImage"] = (look) => {
   let last: HexColor | undefined;
   let calm = 0;
   let tint: Tint | undefined;
+  /** The tint no longer follows the turn of the camera. */
+  let straight: (() => void) | undefined;
   const hard = look.pixelated === true;
   const turn = (html: HTMLRendererHandle, make?: () => Tint): void => {
     tint?.drop();
     tint = make?.();
-    carryBy(html, tint?.carry);
+    straight?.();
+    straight = carryBy(html, tint?.carry);
   };
   /** For WebKit. `ask`: make the files that are not there. */
   const wayOf = (
@@ -508,6 +520,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
     check = undefined;
     wish = want(NONE, wish);
     tint?.leave?.();
+    straight?.();
   });
   return {
     set(change) {

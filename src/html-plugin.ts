@@ -9,7 +9,7 @@
  * `cameraManager` is an optional service: the plugin reads it live (`optionalService`) on
  * every `engine:render` and viewport resize, so a replaced store is followed. World-coordinate
  * layers follow the active camera with an orthographic CSS transform (zoom above 1 magnifies).
- * `engine:render` draws them at `readCameraPose`: place and zoom between the last two fixed steps
+ * `engine:render` draws them at `readCameraPose`: place, turn and zoom between the last two fixed steps
  * of the camera, at most one step late. A new camera is drawn at once, and a jump too when a
  * screen service gives the size of the view.
  * A viewport with no active orthographic camera (or no camera store) uses a virtual camera at
@@ -190,8 +190,8 @@ export const HTMLRendererPlugin = definePlugin(
         const applyViewport = (id: string, region: ViewportRegion): void => {
           const camState = cameras.current?.get(id);
           if (camState?.active && camState.projection.type === "orthographic") {
-            const [x, y, , , , , zoom] = readCameraPose(full, camState);
-            service.applyViewportTransforms(id, x, y, zoom, region);
+            const [x, y, , , , turn, zoom] = readCameraPose(full, camState);
+            service.applyViewportTransforms(id, x, y, zoom, region, turn);
           } else {
             service.applyViewportTransforms(id, 0, 0, 1, region);
           }

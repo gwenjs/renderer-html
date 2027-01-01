@@ -10,9 +10,9 @@ des entités.
 - **Layers écran** (`coordinate: 'screen'` ou non défini) : les positions sont en
   pixels CSS relatifs au viewport — aucune transformation caméra n'est appliquée.
 - **Layers monde** (`coordinate: 'world'`) : l'élément layer reçoit une transformation
-  CSS `translate + scale` dérivée du `CameraState` actif à chaque frame. Les slots
+  CSS dérivée du `CameraState` actif à chaque frame : sa position, son zoom et sa rotation. Les slots
   d'entités positionnés via `syncWorldPosition(wx, wy)` restent visuellement corrects
-  quand la caméra se déplace ou change de zoom. Un nouveau slot monde reste caché
+  quand la caméra se déplace, change de zoom ou tourne. Un nouveau slot monde reste caché
   (`visibility: hidden`) jusqu'à la première transformation caméra de son layer : il
   n'est jamais peint à la position de la caméra précédente.
 - **Binding viewport par layer** (`viewportId`) : chaque layer peut déclarer le
@@ -41,7 +41,7 @@ de hauteur, où le jeu prend la place qui reste dans la fenêtre.
 ### Entre deux pas
 
 Avec un pas fixe (`physicsHz`), un layer monde est dessiné entre les deux derniers pas de
-la caméra, position et zoom, avec au plus un pas de retard : le décor avance régulièrement
+la caméra, position, rotation et zoom, avec au plus un pas de retard : le décor avance régulièrement
 sur un écran à 120 ou 144 Hz. Un saut de plus d'un quart de la vue, ou une nouvelle caméra,
 est dessiné tout de suite. Le saut demande la taille de la vue, donc `ScreenPlugin` :
 `@gwenjs/app` l'installe, un enregistrement direct l'ajoute. À `physicsHz: 0`, le layer est
@@ -110,7 +110,7 @@ export const CharacterActor = defineActor(CharacterPrefab, () => {
 })
 ```
 
-L'étiquette tourne et change d'échelle avec le personnage. Pour une étiquette droite, voir [un élément qui ne tourne pas](/fr/api/html-handle#un-element-qui-ne-tourne-pas).
+L'étiquette tourne et change d'échelle avec le personnage, et tourne avec la caméra. Pour une étiquette droite, voir [un élément qui ne tourne pas](/fr/api/html-handle#un-element-qui-ne-tourne-pas).
 
 ## Mathématiques de la transformation caméra
 
@@ -126,6 +126,9 @@ div intérieure du layer  (transformation caméra) :
   transform-origin: 0 0
   transform: translate(vpW/2 - camX*px*zoom, vpH/2 - camY*py*zoom) scale(zoom)
 
+div intérieure du layer, pour une caméra tournée de `turn` radians (rotation.z) :
+  transform: translate(vpW/2, vpH/2) rotate(-turn) scale(zoom) translate(-camX*px, -camY*py)
+
 slot d'entité (syncWorldPosition) :
   transform: translate(worldX, worldY)
 
@@ -137,7 +140,12 @@ Un jeu que la page étire : scale(elementW / gameW, elementH / gameH) vient en p
 dans la div intérieure, et les quatre côtés de la div extérieure sont multipliés par ces nombres.
 
 Résultat : screenX = vpW/2 + (worldX - camX*px) * zoom ✓ (px = py = 1 sans parallax)
+Avec une rotation : screen = (vpW/2, vpH/2) + tourné de -turn((world - cam*p) * zoom)
 ```
+
+Une caméra qui tourne fait tourner ses layers monde dans l'autre sens, autour du centre du viewport,
+layers avec parallax compris. Les layers écran et le HUD ne bougent pas. Tout ce qui est dans un layer
+monde tourne, un texte aussi : voir [un élément qui ne tourne pas](/fr/api/html-handle#sous-une-camera-qui-tourne).
 
 Comme la div intérieure porte la transformation caméra et que chaque slot d'entité en est
 un enfant, `syncWorldPosition` n'a jamais besoin de connaître la caméra.
@@ -292,4 +300,4 @@ export const PlayerSystem = defineSystem('PlayerSystem', () => {
 - **Caméras en perspective (3D) :** traitées comme une absence de caméra (caméra virtuelle en
   `(0, 0)`, zoom 1) — CSS ne peut pas représenter une projection en perspective comme une
   transformation CSS 2D.
-- **Rotation de caméra (axe z en 2D) :** non appliquée dans cette version.
+- **Rotation de caméra autour de x ou y :** non appliquée. Seule la rotation autour de z l'est.

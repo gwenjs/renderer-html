@@ -10,9 +10,9 @@ frame without any extra setup in entity code.
   relative to the viewport — no camera transform applied.
 - **World layers** (`coordinate: 'world'`): the outer layer element provides
   viewport sizing/clipping, while its inner camera-transform div receives the CSS
-  `translate + scale` transform derived from the active `CameraState` each frame.
+  transform derived from the active `CameraState` each frame: its place, its zoom and its turn.
   Entity slots positioned via `syncWorldPosition(wx, wy)` stay visually correct
-  as the camera moves or zooms. A new world slot stays hidden (`visibility: hidden`)
+  as the camera moves, zooms or turns. A new world slot stays hidden (`visibility: hidden`)
   until its layer gets its first camera transform, so it is never painted at the
   previous camera position.
 - **Per-layer viewport binding** (`viewportId`): each layer can declare which viewport
@@ -41,7 +41,7 @@ writes no height, where the game takes the room left in the window.
 ### Between two steps
 
 With a fixed step (`physicsHz`), a world layer is drawn between the last two steps of
-the camera, place and zoom, at most one step late, so the scenery moves evenly on a 120 or
+the camera, place, turn and zoom, at most one step late, so the scenery moves evenly on a 120 or
 144 Hz screen. A jump of more than a quarter of the view, or a new camera, is drawn at once.
 The jump needs the size of the view, so it needs `ScreenPlugin`: `@gwenjs/app` installs it, a
 direct registration adds it. At `physicsHz: 0` the layer is drawn at the camera state itself.
@@ -107,7 +107,7 @@ export const CharacterActor = defineActor(CharacterPrefab, () => {
 })
 ```
 
-The label turns and scales with the character. For one that stays straight, see [an element that does not turn](/api/html-handle#an-element-that-does-not-turn).
+The label turns and scales with the character, and turns with the camera. For one that stays straight, see [an element that does not turn](/api/html-handle#an-element-that-does-not-turn).
 
 ## Camera transform math
 
@@ -122,6 +122,9 @@ layer inner div  (camera transform):
   transform-origin: 0 0
   transform: translate(vpW/2 - camX*px*zoom, vpH/2 - camY*py*zoom) scale(zoom)
 
+layer inner div, for a camera that is turned by `turn` radians (rotation.z):
+  transform: translate(vpW/2, vpH/2) rotate(-turn) scale(zoom) translate(-camX*px, -camY*py)
+
 entity slot (syncWorldPosition):
   transform: translate(worldX, worldY)
 
@@ -133,7 +136,12 @@ A game that the page stretches: scale(elementW / gameW, elementH / gameH) comes 
 in the inner div, and the outer div has its four sides multiplied by the same numbers.
 
 Result: screenX = vpW/2 + (worldX - camX*px) * zoom ✓ (px = py = 1 without parallax)
+With a turn: screen = (vpW/2, vpH/2) + turned by -turn((world - cam*p) * zoom)
 ```
+
+A camera that turns makes its world layers turn the other way, about the centre of the viewport,
+parallax layers too. Screen layers and the HUD stay as they are. Everything in a world layer turns,
+a text too: see [an element that does not turn](/api/html-handle#under-a-camera-that-turns).
 
 Because the inner div carries the camera transform and each entity slot is a child
 of that div, `syncWorldPosition` never needs to know about the camera — it simply
@@ -298,4 +306,4 @@ export const PlayerSystem = defineSystem('PlayerSystem', () => {
 
 - **Perspective cameras (3D):** treated as no camera (virtual camera at `(0, 0)`, zoom 1) —
   CSS cannot represent a perspective projection as a 2D CSS transform.
-- **Camera rotation (2D z-axis):** not applied in this version.
+- **Camera rotation about x or y:** not applied. Only the turn about z is.
