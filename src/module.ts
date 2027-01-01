@@ -31,7 +31,11 @@ export default defineGwenModule<RendererHtmlModuleOptions>({
     configKey: "rendererHtml",
   },
   // What the `#gwen` entries can link to. Data only: the build reads it.
-  implements: { visual: "@gwenjs/renderer-html/visual", hud: "@gwenjs/renderer-html/hud" },
+  implements: {
+    visual: "@gwenjs/renderer-html/visual",
+    hud: "@gwenjs/renderer-html/hud",
+    backdrop: "@gwenjs/renderer-html/backdrop",
+  },
   validate: validateRendererHtmlOptions,
   // A declaration, not a bare name: a bare name would turn the feature on in every build.
   features: [

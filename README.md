@@ -74,6 +74,7 @@ The label turns and scales with the enemy. For one that stays straight, see [An 
 - `useHTML()` — a handle on a named layer, from an actor, a system or a scene
 - `useBox()` and `useImage()` from `@gwenjs/renderer-html/visual` — a box of one colour or a picture at the pose of an actor, with no HTML and no layer to declare, and `preloadImage()`: [useBox() and useImage()](https://gwenjs.github.io/renderer-html/api/visual). The entry exports its types too: `AssetRef`, `BoxLook`, `ImageLook`, `HexColor`, `VisualHandle`, `VisualStyle`
 - `useHudText()` from `@gwenjs/renderer-html/hud` — a text in a corner of the screen: [useHudText()](https://gwenjs.github.io/renderer-html/api/hud). The entry exports its type too: `HudEntry`
+- `useTiles()` and `useScenery()` from `@gwenjs/renderer-html/backdrop` — a map of tiles, and scenery with parallax: [useTiles() and useScenery()](https://gwenjs.github.io/renderer-html/api/backdrop). The entry exports its types too: `BackdropHandle`, `BackdropStyle`, `SceneryLook`, `TileGrid`, `TilesHandle`, `TilesLook`
 - `HTMLRendererHandle` — the handle type: an `HTMLHandle` plus `follow(entity)`, which places, turns and scales the handle at the interpolated pose of an entity read through `transform:2d`
 
 ## Extending
