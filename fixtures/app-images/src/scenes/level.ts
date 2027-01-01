@@ -33,6 +33,8 @@ interface Images {
   engine(): Promise<Pick<Images, "preload" | "stop">>;
   /** The codes and the messages told on `engine.errors`. */
   readonly errors: string[];
+  /** The message of what each of them comes from. */
+  readonly causes: string[];
 }
 
 declare global {
@@ -45,7 +47,11 @@ export const Level = defineScene("level", () => {
   const scenes = useScenes();
   const cameras = useCameraManager();
   const errors: string[] = [];
-  engine.errors.on(({ code, message }) => void errors.push(`${code} ${message}`));
+  const causes: string[] = [];
+  engine.errors.on(({ code, message, error }) => {
+    errors.push(`${code} ${message}`);
+    causes.push(error instanceof Error ? error.message : String(error));
+  });
   onEnter(() => {
     globalThis.__images = {
       spawn(name, look, at, scale = 1, rotation = 0) {
@@ -74,6 +80,7 @@ export const Level = defineScene("level", () => {
         return { preload: (image) => other.run(() => preloadImage(image)), stop: () => other.stop() };
       },
       errors,
+      causes,
     };
   });
 });

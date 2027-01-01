@@ -23,7 +23,7 @@ const COPIES = "64x64 RLRL BYBY RLRL BYBY";
 const GREY = "#888888";
 
 /** The box of what is painted on the white page, in CSS pixels, then its colours in a grid of 4 by 4. */
-async function seen(page: Page): Promise<string> {
+export async function seen(page: Page): Promise<string> {
   const picture = (await page.screenshot()).toString("base64");
   return page.evaluate(async (data) => {
     const image = new Image();
