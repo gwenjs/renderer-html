@@ -21,7 +21,9 @@ interface Images {
   /** The release of `@gwenjs/assets`. */
   forget(image: AssetRef<"image">): void;
   /** An orthographic camera at (0, 0), turned by `rotation` radians. */
-  camera(zoom: number, rotation?: number): void;
+  camera(zoom: number, rotation?: number, viewportId?: string): void;
+  /** Cuts the game in two viewports of one size, `main` and `right`, or gives it back to `main`. */
+  cut(two: boolean): void;
   /** The next scene: it draws `/next.png`, which it preloads, or another plugin does, or nobody. */
   go(scene: "ready" | "shared" | "late"): Promise<unknown>;
   /** Pauses the game, and returns what ends the pause. */
@@ -63,14 +65,20 @@ export const Level = defineScene("level", () => {
       preload: (image) => engine.run(() => preloadImage(image)),
       share: (image) => pictureOf(engine, image).ready,
       forget: (image) => forgetPicture(engine, image),
-      camera: (zoom, z = 0) =>
-        cameras.set("main", {
+      camera: (zoom, z = 0, viewportId = "main") =>
+        cameras.set(viewportId, {
           worldTransform: { position: { x: 0, y: 0, z: 0 }, rotation: { x: 0, y: 0, z } },
           projection: { type: "orthographic", zoom, near: -1, far: 1 },
-          viewportId: "main",
+          viewportId,
           active: true,
           priority: 0,
         }),
+      cut(two) {
+        const viewports = engine.inject("viewportManager");
+        viewports.set("main", { x: 0, y: 0, width: two ? 0.5 : 1, height: 1 });
+        if (two) viewports.set("right", { x: 0.5, y: 0, width: 0.5, height: 1 });
+        else viewports.remove("right");
+      },
       go: (scene) => scenes.replace(scene),
       hold: () => engine.time.holdSimulation(),
       cover: () => scenes.push("over"),
