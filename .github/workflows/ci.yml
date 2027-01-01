@@ -94,11 +94,13 @@ jobs:
           # For WebKit, the errors also have the start and the end of each browser, with its exit code.
           DEBUG: ${{ matrix.project == 'webkit' && 'pw:browser' || '' }}
         run: |
-          # The drawing suite runs in both browsers, the HUD and clock suites in Chromium. They need `gwen`, and the last one
-          # a sprite. @gwenjs/cli and @gwenjs/sprite are added here, not in package.json: each repository that installs this
+          # The drawing and backdrop suites run in both browsers, and the last one in Firefox too, in the job of Chromium. The
+          # HUD and clock suites run in Chromium. They need `gwen`, and the clock one a sprite. @gwenjs/cli and @gwenjs/sprite are added here, not in package.json: each repository that installs this
           # one from the throw-away registry would have to publish them first.
           suites=(--publish https://github.com/gwenjs/cli)
+          browsers=(${{ matrix.project }})
           if [ "${{ matrix.project }}" = chromium ]; then
+            browsers+=(firefox)
             suites+=(--publish https://github.com/gwenjs/sprite)
             suites+=(--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite")
             suites+=(--cmd "pnpm run test:hud" --cmd "pnpm run test:clock")
@@ -106,12 +108,13 @@ jobs:
             suites+=(--cmd "pnpm add -D @gwenjs/cli")
           fi
           suites+=(--cmd "pnpm run test:drawing --project=${{ matrix.project }}")
+          suites+=(--cmd "pnpm run test:backdrop ${browsers[*]/#/--project=}")
           cd "$RUNNER_TEMP"
           touch before-specs
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
-            --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
+            --cmd "pnpm exec playwright install --with-deps ${browsers[*]}" \
             --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
             "${suites[@]}" 2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
