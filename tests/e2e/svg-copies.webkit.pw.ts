@@ -1,6 +1,7 @@
 /** An SVG in copies, in WebKit: as sharp as the screen, whatever the size that its file says (#145). */
 import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
+import { pace } from "./support/pace.js";
 import { apart, shot, VIEWPORT } from "./support/pixels.js";
 import { black, ref, spawn, start, wrong } from "./support/walls.js";
 
@@ -90,9 +91,11 @@ test.describe("the number of pixels for one of the file", () => {
   test("a camera that comes slowly nearer writes it twice in 120 pictures, and one that trembles once", async ({ page }) => {
     await start(page);
     await spawn(page, [["wall", look, [0, 0]]]);
-    await camera(page, 1);
+    // The test gives the frames. The engine draws between two steps: near 60 pictures a second, but not on it, a camera
+    // that trembles looks calm for 12 of them about once a second, and the number of writes depends on the machine.
+    const game = await pace(page, 50);
     const writes = (zooms: number[]) =>
-      page.evaluate(async (all) => {
+      page.evaluate(async ([all, { frame }]) => {
         const el = [...document.querySelectorAll<HTMLElement>("[data-gwen-slot] *")].find((one) => one.style.backgroundImage);
         if (!el) throw new Error("no wall");
         let [before, changes, written] = [el.style.backgroundImage, 0, 0];
@@ -100,21 +103,23 @@ test.describe("the number of pixels for one of the file", () => {
         new MutationObserver(() => (written += 1)).observe(el, { attributeFilter: ["style"] });
         for (const zoom of all) {
           globalThis.__images?.camera(zoom);
-          await new Promise((done) => requestAnimationFrame(done));
+          await frame();
           if (el.style.backgroundImage !== before) changes += 1;
           before = el.style.backgroundImage;
         }
         return { written, changes };
-      }, zooms);
+      }, [zooms, game] as const);
+    const stay = (zoom: number) => writes(Array.from({ length: 15 }, () => zoom));
+    await stay(1);
     expect(await steps(page)).toEqual([2]);
     expect(await writes(Array.from({ length: 120 }, (_, i) => 1 + (2 * (i + 1)) / 120))).toEqual({ written: 2, changes: 2 });
-    await camera(page, 3);
+    await stay(3);
     expect(await steps(page)).toEqual([8]);
-    await camera(page, 2);
+    await stay(2);
     expect(await steps(page)).toEqual([4]);
     expect(await writes(Array.from({ length: 60 }, (_, i) => 2 + (i % 2 ? 0.3 : -0.3)))).toEqual({ written: 1, changes: 1 });
     expect(await steps(page)).toEqual([8]);
-    await camera(page, 1);
+    await stay(1);
     expect(await steps(page)).toEqual([2]);
   });
 
