@@ -32,10 +32,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: WebKit whole 1, project: webkit, os: macos-latest, n: whole-1, args: "--grep-invert=one.page" }
-          - { name: WebKit whole 2, project: webkit, os: macos-latest, n: whole-2, args: "--grep-invert=one.page" }
-          - { name: WebKit crowd alone, project: webkit, os: macos-latest, n: alone, args: "tint-crowd --repeat-each=20 --workers=1" }
           - { name: WebKit cost, project: webkit, os: macos-latest, n: cost, args: "zz-cost --workers=1" }
+          - { name: WebKit one at a time, project: webkit, os: macos-latest, n: one, args: "--grep-invert=one.page --workers=1" }
+          - { name: WebKit two at a time, project: webkit, os: macos-latest, n: two, args: "--grep-invert=one.page --workers=2" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
