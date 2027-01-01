@@ -9,7 +9,12 @@
 import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
-import { checkHexColor, RendererErrorCodes, useOwnerVisibility } from "@gwenjs/renderer-core";
+import {
+  checkHexColor,
+  getPictureName,
+  RendererErrorCodes,
+  useOwnerVisibility,
+} from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
@@ -425,7 +430,7 @@ export const useImage: VisualEntry["useImage"] = (look) => {
       (error: unknown) => {
         if (gone || asked.told) return;
         asked.told = true;
-        const message = `The picture "${now.image.url}" is not drawn.`;
+        const message = `The picture "${getPictureName(now.image)}" is not drawn.`;
         const code = RendererErrorCodes.IMAGE_LOAD_FAILED;
         engine.errors.emit({ level: "error", code, message, error });
       },
