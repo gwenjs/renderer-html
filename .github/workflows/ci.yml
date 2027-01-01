@@ -32,9 +32,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: WebKit before, project: webkit, os: macos-latest, n: before, args: "--grep-invert=one.page" }
-          - { name: WebKit after 1, project: webkit, os: macos-latest, n: after-1, args: "--grep-invert=one.page" }
-          - { name: WebKit after 2, project: webkit, os: macos-latest, n: after-2, args: "--grep-invert=one.page" }
+          - { name: WebKit all in memory 1, project: webkit, os: macos-latest, n: all-1, args: "--grep-invert=one.page" }
+          - { name: WebKit all in memory 2, project: webkit, os: macos-latest, n: all-2, args: "--grep-invert=one.page" }
+          - { name: WebKit cuts in memory, project: webkit, os: macos-latest, n: cuts, args: "--grep-invert=one.page" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -112,10 +112,10 @@ jobs:
             suites+=(--cmd "pnpm add -D @gwenjs/cli")
           fi
           suites+=(--cmd "pnpm run test:drawing --project=${{ matrix.project }}")
-          if [ "${{ matrix.n }}" = before ]; then
-            sed -i '' 's/, { willReadFrequently: true }//' tests/e2e/support/{pixels,svg-data,walls}.ts
-            git diff --stat
-          fi
+          files=src/picture.ts
+          if [ "${{ matrix.n }}" != cuts ]; then files=$(grep -rl 'getContext("2d")' src tests/e2e); fi
+          sed -i '' 's/getContext("2d")/getContext("2d", { willReadFrequently: true })/' $files
+          git diff --stat
           cd "$RUNNER_TEMP"
           touch before-specs
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
