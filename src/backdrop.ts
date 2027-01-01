@@ -25,6 +25,16 @@ import { layerKeepers, leavingSlots } from "./html-renderer-service.js";
 import { hooksOf } from "./looks-layers.js";
 import { shelfOf } from "./looks-shelf.js";
 
+// Under strict pnpm, a game cannot import `@gwenjs/schema`.
+export type {
+  BackdropHandle,
+  BackdropStyle,
+  SceneryLook,
+  TileGrid,
+  TilesHandle,
+  TilesLook,
+} from "@gwenjs/schema";
+
 type Engine = ReturnType<typeof useEngine>;
 type Context = CanvasRenderingContext2D;
 type Writable<T> = { -readonly [K in keyof T]: T[K] };

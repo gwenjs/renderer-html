@@ -59,5 +59,19 @@
     "types": [
       "HudEntry"
     ]
+  },
+  "./backdrop": {
+    "values": [
+      "useScenery",
+      "useTiles"
+    ],
+    "types": [
+      "BackdropHandle",
+      "BackdropStyle",
+      "SceneryLook",
+      "TileGrid",
+      "TilesHandle",
+      "TilesLook"
+    ]
   }
 }
