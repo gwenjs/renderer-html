@@ -66,7 +66,7 @@ jobs:
             --cmd "node scripts/e2e-fixture.mjs build app-images $RUNNER_TEMP/game"
           cd "$GITHUB_WORKSPACE"
           grep -c "cross-fade" "$RUNNER_TEMP"/game/assets/*.js || true
-          N=3 node scripts/measure/crash.mjs "$GITHUB_WORKSPACE" "$RUNNER_TEMP/game" 480 ${{ matrix.game }}
+          bash scripts/measure/suite.sh 600 ${{ matrix.game }}
           sleep 15
           mkdir -p reports && cp -R ~/Library/Logs/DiagnosticReports/. reports/ || true
           ls -la reports
