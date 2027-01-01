@@ -151,7 +151,7 @@ test.describe("on a dense screen", () => {
   for (const [name, every, files] of [["that comes back every 20 frames", 5, 8], ["that is new at each frame", 1, 0]] as const)
     test(`a crowd smaller than its file, with a part ${name}: ${files} files made`, async ({ page }) => {
       const count = await counted(page);
-      const filters = await page.evaluate(async ([look, frames, parts]) => {
+      const result = await page.evaluate(async ([look, frames, parts, counts]) => {
         let seen = 0;
         const partAt = (at: number) => [at % parts, 8, 32, 32] as const;
         for (let i = 0; i < 12; i += 1) globalThis.__images?.spawn(`a${i}`, { ...look, frame: partAt(0), tint: "#ffaa00" }, [i * 40 - 220, 0]);
@@ -161,15 +161,17 @@ test.describe("on a dense screen", () => {
           await new Promise(requestAnimationFrame);
           if (frame >= 60) seen += document.querySelectorAll('[data-gwen-slot] > div[style*="filter("]').length;
         }
-        return seen;
-      }, [{ ...SOLID, w: 9 }, every, every === 5 ? 4 : 32] as const);
-      expect({ files: await count.evaluate(({ made }) => made), filters }).toEqual({ files, filters: 0 });
+        // In the same call: the last part stays now, and a slow page would give it its files before the next one.
+        return { files: counts.made, filters: seen };
+      }, [{ ...SOLID, w: 9 }, every, every === 5 ? 4 : 32, count] as const);
+      expect(result).toEqual({ files, filters: 0 });
     });
 
   test("a part that moves every 3 frames keeps its way, and is sharp once it comes back", async ({ page }) => {
     const look = { ...SOLID, frame: [0, 0, 32, 32], w: 9, tint: ORANGE } as const;
+    const count = await counted(page);
     const changes = (parts: number, first: number) =>
-      page.evaluate(async ([many, from, one]) => {
+      page.evaluate(async ([many, from, one, counts]) => {
         // In the same frame: a slow page would else show it long enough to get a file.
         if (many === 16) globalThis.__images?.spawn("hero", one, [0, 0]);
         const el = document.querySelector("[data-gwen-slot] > div");
@@ -182,13 +184,13 @@ test.describe("on a dense screen", () => {
           if (frame % 3 === 0) globalThis.__images?.set("hero", { frame: [from + ((frame / 3) % many), 8, 32, 32] });
           await new Promise(requestAnimationFrame);
         }
-        return seen;
-      }, [parts, first, look] as const);
-    const count = await counted(page);
+        // In the same call: the last part stays now, and gets its files some frames later.
+        return { changes: seen, files: counts.made };
+      }, [parts, first, look, count] as const);
     // Each part is new: it stays as it came, and makes no file.
-    expect({ changes: await changes(16, 0), files: await count.evaluate(({ made }) => made) }).toEqual({ changes: 0, files: 0 });
+    expect(await changes(16, 0)).toEqual({ changes: 0, files: 0 });
     // At most one: from the canvas to the files.
-    expect(await changes(4, 20)).toBeLessThanOrEqual(1);
+    expect((await changes(4, 20)).changes).toBeLessThanOrEqual(1);
     await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(0);
   });
 
