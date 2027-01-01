@@ -69,6 +69,26 @@ jobs:
           repository: gwenjs/gwen
           run-id: ${{ steps.stack-run.outputs.run-id }}
           github-token: ${{ github.token }}
+      # In one red run, the machine stood still for 166 seconds, and nothing said why. The runner stops this at the end.
+      - name: Note the state of the machine every 10 seconds
+        if: matrix.project == 'webkit'
+        run: |
+          note() {
+            set +e
+            for ((at = 0; ; at += 1)); do
+              echo "== $(date -u +%FT%TZ)"
+              uptime
+              sysctl vm.swapusage
+              vm_stat
+              # Once a minute, the processes with the most memory, then the ones with the most work. No arguments.
+              if ((at % 6 == 0)); then
+                ps -Amo rss,pcpu,pid,etime,comm | head -n 13
+                ps -Aro pcpu,rss,pid,etime,comm | head -n 9
+              fi
+              sleep 10
+            done
+          }
+          note > "$RUNNER_TEMP/machine.log" 2>&1 < /dev/null &
       - name: Install the stack, build, run the specs
         env:
           # For WebKit, the errors also have the start and the end of each browser, with its exit code.
@@ -101,7 +121,7 @@ jobs:
           # macOS wrote the report of a crash 30 seconds later here.
           sleep 60
           mkdir crash
-          cp "$RUNNER_TEMP/errors.log" crash
+          cp "$RUNNER_TEMP/errors.log" "$RUNNER_TEMP/machine.log" crash
           find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
           ls -l crash
       - name: Upload Playwright results
