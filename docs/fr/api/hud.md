@@ -25,7 +25,7 @@ Appelez-la dans la factory d'un acteur, d'un système ou d'une scène : `useHudT
 - Les textes d'un même coin s'empilent, le premier créé en haut.
 - Le texte s'affiche comme vous l'écrivez : les espaces sont gardés, `\n` commence une ligne, un texte long n'est pas coupé, et le HTML reste du texte.
 - Un texte vide ne prend pas de place.
-- Le texte disparaît avec son propriétaire. Tant que sa scène dort, que son acteur attend dans son pool ou que le jeu met son propriétaire en pause, il est caché et ne prend pas de place. Sous une scène modale, il reste affiché. Une pause faite sous une scène modale compte quand cette scène se ferme. Un texte créé dans le `enter` d'un état de `useStates()` ne voit pas la pause de l'acteur : il reste affiché.
+- Le texte disparaît avec son propriétaire. Tant que sa scène dort, que son acteur attend dans son pool ou que le jeu met son propriétaire en pause, il est caché et ne prend pas de place. Sous une scène modale, il reste affiché. Une pause faite sous une scène modale compte quand cette scène se ferme.
 - Un clic sur un texte va au jeu qui est dessous.
 
 La [suite HUD](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/fr/kit/plugin-conformance.md#suite-hud-hud) de GWEN contrôle la place et la vie des textes sur des captures d'écran : dans Chromium, à densité 1 et 2.
