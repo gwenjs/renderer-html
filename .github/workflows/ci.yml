@@ -122,6 +122,8 @@ jobs:
           sleep 60
           mkdir crash
           cp "$RUNNER_TEMP/errors.log" "$RUNNER_TEMP/machine.log" crash
+          # The virtual graphics card stops some hundred times in a run (#157): at each time, which test was playing?
+          log show --last 20m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "GPURestart"' > crash/card.log
           find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
           ls -l crash
       - name: Upload Playwright results
