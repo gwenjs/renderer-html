@@ -112,7 +112,7 @@ jobs:
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
-            --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
+            --cmd "pnpm run test:e2e --project=${{ matrix.project }} zz-red" \
             "${suites[@]}" 2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
       - name: Keep the crash reports of macOS
