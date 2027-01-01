@@ -96,7 +96,9 @@ export default defineConfig({
 
 The renderer makes one world layer, `gwen:visual`, at the first box or picture. Its order is 1, and it is under the layers of order 1 that you declare. A layer of order 0 or less is behind the boxes, like the scene of a canvas renderer at order 0, its default. The boxes take no click.
 
-With several viewports, the boxes are in one of them: the `viewportId` of the [options](/api/options), else the first one.
+With several viewports, as in a split screen or with a small map, each box and each picture is in all of them, with the camera of each. The layer `gwen:visual` is the one of the first viewport. Each other viewport has its own, `gwen:visual:<viewport id>`, made when the viewport comes and removed when it leaves. With a `viewportId` in the [options](/api/options#viewportid), they are in this viewport only.
+
+An HTML element is in one place only, so each viewport more needs one more element for each look, and about as much work again. Work of the whole browser for one frame, in Chromium (Apple M4 Max), with one viewport then two: 8.6 and 15.2 ms for 1,000 pictures that move, 1.4 and 2.1 ms for 50. With a `tint`, only a viewport whose camera turns pays for it: for 1,000 pictures, 36 ms in one viewport, 40 ms with a second one that is still, 72 ms when both turn. A file is loaded and tinted once for all the viewports. For a small map that does not need every look, give a `viewportId` in the options, and draw the map with [`useHTML`](/api/) in a layer of its own.
 
 The boxes are compared with the common reference of GWEN, a drawing in a canvas 2D, by its [drawing suite](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/kit/plugin-conformance.md#drawing-suite-drawing): in Chromium, at density 1 and 2. A colour may differ by 24 of 255, and more on the edge of a round or turned box. The suite does not compare the pictures of `useImage` yet.
 
