@@ -1,0 +1,49 @@
+diff --git a/src/picture.ts b/src/picture.ts
+index 1dfe71d..c0de08b 100644
+--- a/src/picture.ts
++++ b/src/picture.ts
+@@ -16,7 +16,7 @@ function cutOf(source: HTMLImageElement, frame: NonNullable<ImageLook["frame"]>)
+   const [x, y, w, h] = frame;
+   canvas.width = w;
+   canvas.height = h;
+-  canvas.getContext("2d")?.drawImage(source, x, y, w, h, 0, 0, w, h);
++  canvas.getContext("2d", { willReadFrequently: true })?.drawImage(source, x, y, w, h, 0, 0, w, h);
+   const url = canvas.toDataURL();
+   known.set(frame.join(), url);
+   return url;
+diff --git a/src/tint-canvas.ts b/src/tint-canvas.ts
+index f537ffc..90a485c 100644
+--- a/src/tint-canvas.ts
++++ b/src/tint-canvas.ts
+@@ -62,7 +62,8 @@ function partOf(source: HTMLImageElement, box: Box): Part | undefined {
+   return part;
+ }
+ 
+-export function tintCanvasIn(el: HTMLElement): TintCanvas {
++/** `read`: the canvas is never shown, only made into a file. In the memory of the processor, no graphics card is waited for. */
++export function tintCanvasIn(el: HTMLElement, read = false): TintCanvas {
+   const canvas = document.createElement("canvas");
+   // Against a rule of the page on every canvas.
+   canvas.style.cssText =
+@@ -87,7 +88,7 @@ export function tintCanvasIn(el: HTMLElement): TintCanvas {
+         [shown, part] = [source, next];
+         [canvas.width, canvas.height] = [box[2], box[3]];
+       } else if (now === done) return true;
+-      const context = canvas.getContext("2d");
++      const context = canvas.getContext("2d", { willReadFrequently: read });
+       if (part === undefined || context === null) {
+         refused.add(source);
+         return false;
+diff --git a/src/tint.ts b/src/tint.ts
+index 105dbec..18b4ed2 100644
+--- a/src/tint.ts
++++ b/src/tint.ts
+@@ -61,7 +61,7 @@ export function fileOf(source: HTMLImageElement, box: Box, rgb: Rgb, ask: boolea
+   for (const [old, one] of known) if (one !== "asked" && !read(one)) known.delete(old);
+   known.set(key, "asked");
+   const make = async (): Promise<void> => {
+-    const canvas = tintCanvasIn(document.createElement("div"));
++    const canvas = tintCanvasIn(document.createElement("div"), true);
+     // A browser that gives no file gives no canvas either: `canPaint` then says so, and a filter takes the picture.
+     const blob = canvas.paint(source, box, rgb) ? await canvas.file() : null;
+     canvas.drop();

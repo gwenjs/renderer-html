@@ -62,8 +62,7 @@ function partOf(source: HTMLImageElement, box: Box): Part | undefined {
   return part;
 }
 
-/** `read`: the canvas is never shown, only made into a file. In the memory of the processor, no graphics card is waited for. */
-export function tintCanvasIn(el: HTMLElement, read = false): TintCanvas {
+export function tintCanvasIn(el: HTMLElement): TintCanvas {
   const canvas = document.createElement("canvas");
   // Against a rule of the page on every canvas.
   canvas.style.cssText =
@@ -88,7 +87,7 @@ export function tintCanvasIn(el: HTMLElement, read = false): TintCanvas {
         [shown, part] = [source, next];
         [canvas.width, canvas.height] = [box[2], box[3]];
       } else if (now === done) return true;
-      const context = canvas.getContext("2d", { willReadFrequently: read });
+      const context = canvas.getContext("2d");
       if (part === undefined || context === null) {
         refused.add(source);
         return false;

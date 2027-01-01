@@ -30,7 +30,7 @@ export async function wrong(page: Page, all: Readonly<Record<string, Wall>>, zoo
       image.src = `data:image/png;base64,${data}`;
       await image.decode();
       const { naturalWidth: width, naturalHeight: height } = image;
-      const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d", { willReadFrequently: true });
+      const context = Object.assign(document.createElement("canvas"), { width, height }).getContext("2d");
       if (context === null) throw new Error("no 2d context");
       context.drawImage(image, 0, 0);
       const pixels = context.getImageData(0, 0, width, height).data;
