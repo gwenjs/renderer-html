@@ -9,11 +9,11 @@ import { camera, closeSessions, openSession, turned } from "./support/host.js";
 import { game, gate, settle } from "./support/navigation.js";
 
 /** What was drawn on a canvas of the page since the last read, all the canvases, and what the browser gives. */
-const screen = { draws: 0, last: [0, 0], all: new Set<HTMLCanvasElement>(), refuses: false, file: (): Promise<void> => Promise.resolve() };
+const screen = { draws: 0, last: [0, 0], all: new Set<HTMLCanvasElement>(), refuses: false, broken: false, file: (): Promise<void> => Promise.resolve() };
 const nothing = (): void => {};
 
 beforeEach(() => {
-  Object.assign(screen, { draws: 0, all: new Set(), refuses: false, file: () => Promise.resolve() });
+  Object.assign(screen, { draws: 0, all: new Set(), refuses: false, broken: false, file: () => Promise.resolve() });
   const contexts = new WeakMap<HTMLCanvasElement, object>();
   Object.defineProperty(HTMLCanvasElement.prototype, "getContext", {
     configurable: true,
@@ -22,6 +22,7 @@ beforeEach(() => {
       const known = contexts.get(this);
       if (known) return known;
       const drawImage = (_source: unknown, x: number, y: number): void => {
+        if (screen.broken) throw new DOMException("The image is broken.", "InvalidStateError");
         if (!this.parentElement) return;
         screen.draws += 1;
         screen.last = [x, y];
@@ -141,6 +142,23 @@ describe("a map of tiles", () => {
     expect(errors).toHaveLength(2);
   });
 
+  it.each([
+    ["no canvas for the screen", "RENDERER:CANVAS_UNAVAILABLE", "GwenError", "no canvas for the screen", () => (screen.refuses = true)],
+    ["no canvas for the tiles", "RENDERER:CANVAS_UNAVAILABLE", "GwenError", "no canvas for the tiles", () => (screen.refuses = true)],
+    ["a broken picture", "RENDERER:IMAGE_LOAD_FAILED", "InvalidStateError", "The image is broken", () => (screen.broken = true)],
+  ])("that is refused for %s is told with the code %s and the error of the browser", async (_name, code, name, said, refuse) => {
+    const { engine, spawn, drawn } = await play();
+    const told: unknown[] = [];
+    engine.errors.on(({ code: one, error }) => void told.push([one, error]));
+    // For the tiles: the canvas of the screen is there, with another map.
+    if (said.endsWith("tiles")) spawn({ grid: { ...GRID } });
+    await drawn();
+    refuse();
+    spawn();
+    await drawn();
+    expect(told).toEqual([[code, expect.objectContaining({ name, message: expect.stringContaining(said) })]]);
+  });
+
   it("is read at the call: what the game changes later in its objects is not seen", async () => {
     const { spawn, drawn } = await play();
     const [grid, at] = [{ ...GRID, tiles: [1, 1, 1, 1] }, [10, 20]] satisfies [object, [number, number]];
@@ -219,6 +237,22 @@ describe("a map of tiles", () => {
     expect(wide()).toBe(0);
     maps[0]?.set({ order: 1 });
     expect([await drawn(), wide()]).toEqual([0, 0]);
+  });
+
+  it.each(["x", "both"] as const)("whose picture comes after the end of the renderer takes no canvas: scenery with `repeat: %s`", async (repeat) => {
+    let come = (): void => {};
+    screen.file = () => new Promise((done) => (come = done));
+    const { engine } = await play();
+    const Hills = defineActor(() => {
+      useScenery({ image: MAP.image, repeat });
+      useTiles(MAP);
+    });
+    await engine.use(Hills.plugin);
+    engine.run(() => useActor(Hills).spawn());
+    await engine.unuse(RENDERER_HTML_PLUGIN_NAME);
+    come();
+    for (let i = 0; i < 3; i += 1) await new Promise((done) => setTimeout(done, 0));
+    expect([...screen.all].filter(({ width }) => width > 0)).toEqual([]);
   });
 
   it("is in one viewport alone with the option viewportId", async () => {
