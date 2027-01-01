@@ -21,9 +21,9 @@ function changesOf(pictures: string[][]): string[] {
 type Move = readonly [to: "meadow" | "cave", verb?: "push" | "back"];
 
 /** Start in the meadow, make each move in turn, and give the levels of each picture that is not like the one before. */
-async function walk(page: Page, moves: readonly Move[], slow?: typeof globalThis.__slow): Promise<string[]> {
+async function walk(page: Page, moves: readonly Move[], slow?: typeof globalThis.__slow, hash = ""): Promise<string[]> {
   await page.setViewportSize(VIEWPORT);
-  await page.goto(LEVELS);
+  await page.goto(LEVELS + hash);
   await expect.poll(() => colorsAt(page, POINTS)).toEqual(MEADOW);
   const stop = await film(page, POINTS);
   for (const [to, verb] of moves) {
@@ -50,6 +50,12 @@ test("a push from a level that is kept asleep, and the back to it: no picture ha
   const seen = await walk(page, [["cave", "push"], ["meadow", "back"], ["cave", "push"], ["meadow", "back"]]);
   expect(seen).toEqual([IN_MEADOW, IN_CAVE, IN_MEADOW, IN_CAVE, IN_MEADOW]);
 });
+
+for (const slow of [undefined, "preload", "transition", "exit"] as const)
+  test(`a wall made of tiles changes with the rest of its level${slow ? `, also when the ${slow} lasts` : ""}`, async ({ page }) => {
+    const moves = [["cave", "push"], ["meadow", "back"], ["cave"], ["meadow"]] as const;
+    expect(await walk(page, moves, slow, "#tiles")).toEqual([IN_MEADOW, IN_CAVE, IN_MEADOW, IN_CAVE, IN_MEADOW]);
+  });
 
 test("at 144 pictures a second, each picture has the old level or the new one, whole, whatever the time left to the next step", async ({
   page,

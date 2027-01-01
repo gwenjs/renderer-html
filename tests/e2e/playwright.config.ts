@@ -19,7 +19,8 @@ export default defineConfig({
   // app-hold (an actor spawned in a modal) on 4185 at `physicsHz` 60 and on 4186 at 0;
   // app-visual (the boxes of ./visual, no layer in the config) on 4187; app-images (its pictures) on 4188;
   // app-levels (two levels and a door) on 4189; app-views (two viewports, with a camera or not) on 4190;
-  // app-stretched (a game in an element of another size) on 4191; app-turn (a camera that turns) on 4192.
+  // app-stretched (a game in an element of another size) on 4191; app-turn (a camera that turns) on 4192;
+  // app-backdrop (maps and scenery) on 4193.
   webServer: [
     ["app-shop", 4181],
     ["app-town", 4182],
@@ -33,6 +34,7 @@ export default defineConfig({
     ["app-views", 4190],
     ["app-stretched", 4191],
     ["app-turn", 4192],
+    ["app-backdrop", 4193],
   ].map(([fixture, port, physicsHz = "60"]) => ({
     command: `node scripts/e2e-fixture.mjs serve ${fixture} ${port}`,
     cwd: root,
