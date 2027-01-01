@@ -61,7 +61,7 @@ export function fileOf(source: HTMLImageElement, box: Box, rgb: Rgb, ask: boolea
   for (const [old, one] of known) if (one !== "asked" && !read(one)) known.delete(old);
   known.set(key, "asked");
   const make = async (): Promise<void> => {
-    const canvas = tintCanvasIn(document.createElement("div"));
+    const canvas = tintCanvasIn(document.createElement("div"), true);
     // A browser that gives no file gives no canvas either: `canPaint` then says so, and a filter takes the picture.
     const blob = canvas.paint(source, box, rgb) ? await canvas.file() : null;
     canvas.drop();

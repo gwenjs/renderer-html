@@ -16,7 +16,7 @@ function cutOf(source: HTMLImageElement, frame: NonNullable<ImageLook["frame"]>)
   const [x, y, w, h] = frame;
   canvas.width = w;
   canvas.height = h;
-  canvas.getContext("2d")?.drawImage(source, x, y, w, h, 0, 0, w, h);
+  canvas.getContext("2d", { willReadFrequently: true })?.drawImage(source, x, y, w, h, 0, 0, w, h);
   const url = canvas.toDataURL();
   known.set(frame.join(), url);
   return url;
