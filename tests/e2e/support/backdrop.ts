@@ -107,25 +107,24 @@ export async function pixelsAt(page: Page, points: readonly (readonly [x: number
   );
 }
 
-/** At each zoom, with the camera at each fraction of a place: how many pixels of the screen have red, or are clear. */
-export async function sweep(page: Page, turn = 0): Promise<string[]> {
+/** With the camera at each fraction of a place: how many pixels of the screen have red, or are clear. */
+async function sweep(page: Page, zoom: number, turn: number): Promise<string[]> {
   const seen: string[] = [];
-  for (const zoom of [0.75, 1, 1.25, 1.5, 2, 3.7])
-    for (const fraction of [0, 0.25, 1 / 3, 0.5]) {
-      await call(page, "look", [13 + fraction, 5 + fraction, zoom, turn]);
-      const bad = await page.evaluate(async (data) => {
-        const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
-        context?.drawImage(bitmap, 0, 0);
-        // The marks of the other layers are at the left.
-        const left = 41 * devicePixelRatio;
-        const pixels = context?.getImageData(left, 0, bitmap.width - left, bitmap.height).data ?? [];
-        let count = 0;
-        for (let at = 0; at < pixels.length; at += 4) if (pixels[at] > 0 || pixels[at + 3] < 255) count += 1;
-        return pixels.length > 0 ? count : -1;
-      }, await screen(page));
-      if (bad !== 0) seen.push(`zoom ${zoom}, camera + ${fraction.toFixed(2)}: ${bad}`);
-    }
+  for (const fraction of [0, 0.25, 1 / 3, 0.5]) {
+    await call(page, "look", [13 + fraction, 5 + fraction, zoom, turn]);
+    const bad = await page.evaluate(async (data) => {
+      const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+      context?.drawImage(bitmap, 0, 0);
+      // The marks of the other layers are at the left.
+      const left = 41 * devicePixelRatio;
+      const pixels = context?.getImageData(left, 0, bitmap.width - left, bitmap.height).data ?? [];
+      let count = 0;
+      for (let at = 0; at < pixels.length; at += 4) if (pixels[at] > 0 || pixels[at + 3] < 255) count += 1;
+      return pixels.length > 0 ? count : -1;
+    }, await screen(page));
+    if (bad !== 0) seen.push(`camera + ${fraction.toFixed(2)}: ${bad}`);
+  }
   return seen;
 }
 
@@ -137,11 +136,13 @@ export function seamTests(): void {
   ] as const)
     test.describe(`at a density of ${density}, the camera turned by ${turn.toFixed(1)}`, () => {
       test.use({ deviceScaleFactor: density });
-      test(`${name} tiles or pictures show no background and no neighbour`, async ({ page }) => {
-        await start(page);
-        await add(page, COVERS[name]);
-        expect(await sweep(page, turn)).toEqual([]);
-      });
+      // A test for each zoom: on the machine of the CI, the six of them in one took 20 s of its 30.
+      for (const zoom of [0.75, 1, 1.25, 1.5, 2, 3.7])
+        test(`${name} tiles or pictures at zoom ${zoom} show no background and no neighbour`, async ({ page }) => {
+          await start(page);
+          await add(page, COVERS[name]);
+          expect(await sweep(page, zoom, turn)).toEqual([]);
+        });
     });
 }
 
