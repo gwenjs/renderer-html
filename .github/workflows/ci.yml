@@ -32,9 +32,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: WebKit cost, project: webkit, os: macos-latest, n: cost, args: "zz-cost --workers=1" }
-          - { name: WebKit one at a time, project: webkit, os: macos-latest, n: one, args: "--grep-invert=one.page --workers=1" }
-          - { name: WebKit two at a time, project: webkit, os: macos-latest, n: two, args: "--grep-invert=one.page --workers=2" }
+          - { name: WebKit before, project: webkit, os: macos-latest, n: before, args: "--grep-invert=one.page" }
+          - { name: WebKit after 1, project: webkit, os: macos-latest, n: after-1, args: "--grep-invert=one.page" }
+          - { name: WebKit after 2, project: webkit, os: macos-latest, n: after-2, args: "--grep-invert=one.page" }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     env:
@@ -112,6 +112,10 @@ jobs:
             suites+=(--cmd "pnpm add -D @gwenjs/cli")
           fi
           suites+=(--cmd "pnpm run test:drawing --project=${{ matrix.project }}")
+          if [ "${{ matrix.n }}" = before ]; then
+            sed -i '' 's/, { willReadFrequently: true }//' tests/e2e/support/{pixels,svg-data,walls}.ts
+            git diff --stat
+          fi
           cd "$RUNNER_TEMP"
           touch before-specs
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
@@ -133,6 +137,7 @@ jobs:
           sudo find /Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" \( -name "*.ips" -o -name "*gpu*" -o -name "*.diag" \) | tee crash/system-reports.txt
           sudo find /Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -iname "*gpu*" -exec cp {} crash \;
           sudo chown -R "$USER" crash
+          log show --last 25m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "GPURestartBegin"' > crash/restarts.txt
           log show --last 25m --style compact --predicate 'process == "kernel" AND (eventMessage CONTAINS[c] "gpu" OR eventMessage CONTAINS[c] "restart")' | tail -n 400 > crash/kernel-gpu.txt
           find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
           ls -l crash
