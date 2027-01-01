@@ -22,7 +22,7 @@ jobs:
 
   conformance:
     name: conformance
-    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@832689f10a422c6dd7635b027bfb2d0eec7fabb1
+    uses: gwenjs/gwen/.github/workflows/plugin-conformance.yml@a881a46fd7ec48f3730804c8cfe155e7c2c8d14d
 
   # Decision 12: the browser lines of this repo run here, on built fixture games.
   # WebKit on macOS: it draws with the library of Safari there, and with another one on Linux.
