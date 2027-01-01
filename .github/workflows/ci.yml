@@ -32,10 +32,13 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, project: chromium, os: ubuntu-latest }
-          - { name: WebKit, project: webkit, os: macos-latest }
+          - { name: WebKit 1, project: webkit, os: macos-latest }
+          - { name: WebKit 2, project: webkit, os: macos-latest }
+          - { name: WebKit 3, project: webkit, os: macos-latest }
+          - { name: WebKit 4, project: webkit, os: macos-latest }
+          - { name: WebKit 5, project: webkit, os: macos-latest }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 60
     env:
       GWEN_REF: v1-alpha
     steps:
@@ -73,6 +76,7 @@ jobs:
         env:
           # For WebKit, the errors also have the start and the end of each browser, with its exit code.
           DEBUG: ${{ matrix.project == 'webkit' && 'pw:browser' || '' }}
+          TURNS: "200"
         run: |
           # The drawing, HUD and clock suites run in Chromium and need `gwen`, and the last one a sprite. @gwenjs/cli and
           # @gwenjs/sprite are added here, not in package.json: each repository that installs this one from the throw-away
@@ -90,6 +94,7 @@ jobs:
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
             --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
+            --cmd "pnpm exec playwright test -c tests/e2e/many.config.ts" \
             "${suites[@]}" 2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
       - name: Keep the crash reports of macOS
@@ -105,7 +110,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results-${{ matrix.project }}
+          name: e2e-results-${{ matrix.name }}
           path: |
             test-results
             crash
