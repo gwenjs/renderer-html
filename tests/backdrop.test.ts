@@ -58,15 +58,16 @@ async function play(first?: () => void, options: Parameters<typeof openSession>[
   const Map = defineActor((look: TilesLook) => void maps.push(useTiles(look)));
   await engine.use(Map.plugin);
   const spawn = (look: Partial<TilesLook> = {}) => engine.run(() => useActor(Map).spawn({ ...MAP, ...look }));
+  const frame = () => handle.advance(1, 1 / 60);
   /** How many chunks the next picture that changes draws on the page. A `set` of nothing makes it change. */
   const drawn = async (): Promise<number> => {
     for (let i = 0; i < 3; i += 1) await settle();
     screen.draws = 0;
     for (const map of maps) map.set({});
-    await handle.advance(1, 1 / 60);
+    await frame();
     return screen.draws;
   };
-  return { container, engine, errors, Map, maps, spawn, drawn };
+  return { container, engine, errors, Map, maps, spawn, frame, drawn };
 }
 
 describe("a map of tiles", () => {
@@ -182,6 +183,57 @@ describe("a map of tiles", () => {
       await drawn();
       expect(held()).toBe(left);
     }
+  });
+
+  describe("after the browser has emptied its canvases", () => {
+    /** happy-dom has no context: one that says when it is lost, as in Chromium. */
+    beforeEach(() => vi.stubGlobal("CanvasRenderingContext2D", class { isContextLost(): void {} }));
+    afterEach(() => void vi.unstubAllGlobals());
+    /** The browser empties them, and can draw again. How many were told: the canvas of one pixel is of the watch. */
+    const empty = (): number => {
+      const watched = [...screen.all].filter(({ width, height }) => width === 1 && height === 1);
+      for (const canvas of watched) canvas.dispatchEvent(new Event("contextrestored"));
+      return watched.length;
+    };
+    const held = () => [...screen.all].filter(({ width }) => width > 1);
+
+    it.each([["a map", 2], ["a picture that does not repeat", 1]] as const)("%s is drawn again with no `set`, on new canvases", async (name, count) => {
+      const { container, engine, frame, spawn } = await play();
+      const Sky = defineActor(() => void useScenery({ image: MAP.image }));
+      await engine.use(Sky.plugin);
+      if (name === "a map") spawn();
+      else engine.run(() => useActor(Sky).spawn());
+      const frames = async () => {
+        for (let i = 0; i < 4; i += 1) {
+          await settle();
+          await frame();
+        }
+        return screen.draws;
+      };
+      expect(await frames()).toBe(1);
+      const before = held();
+      expect(before).toHaveLength(count);
+      expect(empty()).toBe(1);
+      expect(await frames()).toBe(2);
+      expect(before.filter((canvas) => canvas.width > 0 || canvas.isConnected)).toEqual([]);
+      expect(held()).toHaveLength(count);
+      expect(container.querySelectorAll("canvas")).toHaveLength(1);
+      expect(await frames(), "once for each loss").toBe(2);
+    });
+
+    it("is watched no more when the last one leaves, or when the renderer stops", async () => {
+      const { engine, maps, spawn, drawn } = await play();
+      const id = spawn();
+      await drawn();
+      maps.shift();
+      engine.destroyEntity(id);
+      await drawn();
+      expect(empty()).toBe(0);
+      spawn();
+      await drawn();
+      await engine.unuse(RENDERER_HTML_PLUGIN_NAME);
+      expect(empty()).toBe(0);
+    });
   });
 
   it("has the pixels of the screen in a page that stretches the game: as many as its most stretched side", async () => {
