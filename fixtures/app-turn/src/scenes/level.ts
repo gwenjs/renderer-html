@@ -62,9 +62,9 @@ export const Level = defineScene("level", () => {
   const filmed = new Map<string, Camera>();
 
   /** As renderer-canvas draws one look in one view. */
-  const draw = (context: CanvasRenderingContext2D, shape: Shape): void => {
-    const view = views.find(({ viewportId }) => viewportId === shape.viewport);
-    const camera = filmed.get(shape.viewport);
+  const draw = (context: CanvasRenderingContext2D, shape: Shape, viewportId: string): void => {
+    const view = views.find((one) => one.viewportId === viewportId);
+    const camera = filmed.get(viewportId);
     if (view === undefined || camera === undefined) return;
     const { viewMatrix: v, projectionMatrix: p, pixelRect: rect } = view;
     const [across, down] = [((p[0] ?? 0) * rect.width) / 2, (-(p[5] ?? 0) * rect.height) / 2];
@@ -117,7 +117,8 @@ export const Level = defineScene("level", () => {
         if (context === null) throw new Error("no 2d context");
         context.fillStyle = "#fff";
         context.fillRect(0, 0, canvas.width, canvas.height);
-        for (const shape of Object.values(SHAPES)) draw(context, shape);
+        for (const shape of Object.values<Shape>(SHAPES))
+          for (const id of IDS) if ((shape.viewport ?? id) === id) draw(context, shape, id);
         return canvas.toDataURL();
       },
       worldAt: (x, y) => {

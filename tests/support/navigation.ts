@@ -40,6 +40,7 @@ interface Asked {
   readonly names?: readonly string[];
   /** Runs before the renderer is installed. */
   readonly first?: Parameters<typeof openSession>[4];
+  readonly logger?: NonNullable<Parameters<typeof openSession>[3]>["logger"];
 }
 
 /**
@@ -47,8 +48,8 @@ interface Asked {
  * game places, a hero that follows an entity, and a text on the screen. Its camera is set in `onEnter`.
  * `empty` draws nothing, and `menu` is a modal overlay that writes "menu" in the world.
  */
-export async function game({ wait, scenes = {}, renderer, also, names = ["meadow", "cave"], first }: Asked = {}) {
-  const session = await openSession(renderer, true, 60, { scenes: true }, first);
+export async function game({ wait, scenes = {}, renderer, also, names = ["meadow", "cave"], first, logger }: Asked = {}) {
+  const session = await openSession(renderer, true, 60, { scenes: true, ...(logger && { logger }) }, first);
   const { engine } = session.handle;
   const scene = (name: string, x: number) =>
     defineScene(
