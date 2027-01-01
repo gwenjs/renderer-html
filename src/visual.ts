@@ -18,10 +18,12 @@ import {
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { openHandle } from "./composables/use-html.js";
+import { finenessOf, grainOf } from "./grain.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { hooksOf, looksLayers } from "./looks-layers.js";
-import { boxOf, paintImage, sidesOf, webkit } from "./picture.js";
+import { boxOf, paintImage } from "./picture.js";
+import { inCopies, webkit } from "./svg-copies.js";
 import { loadOf } from "./picture-load.js";
 import type { Load } from "./picture-load.js";
 import { canTake, canvasOn, fileOf, fits, hold, PLAIN, rgbOf } from "./tint.js";
@@ -367,16 +369,6 @@ function fileOn(el: HTMLElement): Tint {
   };
 }
 
-/** How many pixels of the screen a pixel of the file takes, on its shortest side. */
-function grainOf(now: ImageLook, source: HTMLImageElement, html: HTMLRendererHandle): number {
-  const { part, copy } = sidesOf(now, source);
-  if (!(html instanceof HTMLHandleImpl)) return 1;
-  const { stretch, zoom } = html._layer;
-  const x = (copy[0] / part[2]) * html._placedScaleX * stretch.x;
-  const y = (copy[1] / part[3]) * html._placedScaleY * stretch.y;
-  return Math.min(Math.abs(x), Math.abs(y)) * zoom * devicePixelRatio;
-}
-
 /**
  * From now on `carry` takes the turn of the slot, and the scale with it. `undefined`: the slot has them again.
  * It is told when the camera turns, until the returned function is called.
@@ -414,6 +406,10 @@ function pictureOn(
   let gone = false;
   /** For WebKit, at each frame: paint again when a zoom, a scale or a decoded file asks for another way. */
   let check: (() => void) | undefined;
+  /** For an SVG in copies, in WebKit. */
+  let by = 1;
+  /** For how many frames less would do: not written again at each one for a camera that trembles. */
+  let over = 0;
   /** The part of the last frame, and for how many frames. */
   let part = "";
   let stay = 0;
@@ -530,6 +526,15 @@ function pictureOn(
       wish = want(NONE, wish);
       wishes = false;
     }
+    // An SVG with a tint stays as its file is: the filter would be as soft.
+    const fine = (): number => (source && !color ? finenessOf(now, source, html) : 1);
+    [by, over] = [fine(), 0];
+    if (inCopies(now))
+      check = () => {
+        const next = fine();
+        over = next < by ? over + 1 : 0;
+        if (next > by || over > CALM) again();
+      };
     if (color === undefined) {
       if (tint) turn(html);
     } else if (source) {
@@ -543,7 +548,8 @@ function pictureOn(
       el.style.backgroundImage = "none";
       return;
     }
-    if (tint === undefined || color === undefined) el.style.transform = paintImage(el, now, source);
+    if (tint === undefined || color === undefined)
+      el.style.transform = paintImage(el, now, source, undefined, by);
     else if (!tint.draw(now, source, color)) {
       turn(html, () => filterOn(el));
       tint.draw(now, source, color);
