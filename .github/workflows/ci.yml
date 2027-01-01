@@ -32,11 +32,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: WebKit 1, project: webkit, os: macos-latest, n: 1 }
-          - { name: WebKit 2, project: webkit, os: macos-latest, n: 2 }
-          - { name: WebKit 3, project: webkit, os: macos-latest, n: 3 }
+          - { name: WebKit whole 1, project: webkit, os: macos-latest, n: whole-1, args: "--grep-invert=one.page" }
+          - { name: WebKit whole 2, project: webkit, os: macos-latest, n: whole-2, args: "--grep-invert=one.page" }
+          - { name: WebKit crowd alone, project: webkit, os: macos-latest, n: alone, args: "tint-crowd --repeat-each=20 --workers=1" }
+          - { name: WebKit cost, project: webkit, os: macos-latest, n: cost, args: "zz-cost --workers=1" }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       GWEN_REF: v1-alpha
     steps:
@@ -79,15 +80,16 @@ jobs:
           last=$(date +%s)
           while true; do
             now=$(date +%s)
-            threads=$(ps -AM | awk 'NR > 1 { for (i = 1; i <= NF; i++) if ($i ~ /^R[<N+Ls]*$/) { n++; break } } END { print n + 0 }')
+            threads=$(ps -AM | tee "$RUNNER_TEMP/ps" | awk 'NR > 1 { for (i = 1; i <= NF; i++) if ($i ~ /^R[<N+Ls]*$/) { n++; break } } END { print n + 0 }')
             echo "== $(date -u +%FT%TZ) late $((now - last - 1)) running $threads load $(sysctl -n vm.loadavg) free $(vm_stat | awk '/Pages free/ { print $3 }')"
             if [ -f "$RUNNER_TEMP/go" ] && [ $dumps -lt 8 ] && { [ $((now - last)) -gt 4 ] || [ "$threads" -gt 40 ]; }; then
               dumps=$((dumps + 1))
               ps -Aro pcpu,rss,pid,state,etime,comm | head -n 40
-              sudo spindump 3 20 -noBinary -o "$RUNNER_TEMP/spin/$dumps.txt" > /dev/null 2>&1
+              sudo spindump -noTarget 3 20 -o "$RUNNER_TEMP/spin/$dumps.txt" 2>&1 | tail -n 3
               echo "dump $dumps until $(date -u +%T)"
               now=$(date +%s)
             fi
+            grep -q DumpGPURestart "$RUNNER_TEMP/ps" && echo "GPU RESTART"
             last=$now
             sleep 1
           done
@@ -118,7 +120,7 @@ jobs:
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
             --cmd "touch $RUNNER_TEMP/go" \
-            --cmd "pnpm run test:e2e --project=${{ matrix.project }} tint-crowd --repeat-each=20" \
+            --cmd "pnpm run test:e2e --project=${{ matrix.project }} ${{ matrix.args }}" \
             2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
       - name: Keep the crash reports of macOS
@@ -129,6 +131,10 @@ jobs:
           mkdir crash
           cp "$RUNNER_TEMP/errors.log" "$RUNNER_TEMP/machine.log" crash
           cp -r "$RUNNER_TEMP/spin" crash
+          sudo find /Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" \( -name "*.ips" -o -name "*gpu*" -o -name "*.diag" \) | tee crash/system-reports.txt
+          sudo find /Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -iname "*gpu*" -exec cp {} crash \;
+          sudo chown -R "$USER" crash
+          log show --last 25m --style compact --predicate 'process == "kernel" AND (eventMessage CONTAINS[c] "gpu" OR eventMessage CONTAINS[c] "restart")' | tail -n 400 > crash/kernel-gpu.txt
           find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
           ls -l crash
       - name: Upload Playwright results
