@@ -90,6 +90,9 @@ pas leur propre `viewportId`. Par défaut, le premier viewport enregistré dans 
 viewportId: 'main'
 ```
 
+Il garde aussi les boîtes et les images de [`useBox` et `useImage`](/fr/api/visual#le-layer) dans ce viewport.
+Sans lui, elles sont dans tous les viewports.
+
 Uniquement pertinent lorsque `@gwenjs/camera-core` est installé.
 
 Voir [Intégration de la caméra](/fr/guide/camera-integration) pour plus de détails.

@@ -96,7 +96,9 @@ export default defineConfig({
 
 Le renderer crée un layer monde, `gwen:visual`, à la première boîte ou image. Son ordre est 1, et il est sous les layers d'ordre 1 que vous déclarez. Un layer d'ordre 0 ou moins est derrière les boîtes, comme la scène d'un renderer canvas à l'ordre 0, sa valeur par défaut. Les boîtes ne reçoivent aucun clic.
 
-Avec plusieurs viewports, les boîtes sont dans un seul : le `viewportId` des [options](/fr/api/options), sinon le premier.
+Avec plusieurs viewports, comme dans un écran partagé ou avec une mini-carte, chaque boîte et chaque image est dans tous, avec la caméra de chacun. Le layer `gwen:visual` est celui du premier viewport. Chaque autre viewport a le sien, `gwen:visual:<id du viewport>`, créé quand le viewport arrive et retiré quand il part. Avec un `viewportId` dans les [options](/fr/api/options#viewportid), elles sont dans ce viewport seulement.
+
+Un élément HTML n'est qu'à un seul endroit : chaque viewport de plus demande donc un élément de plus par boîte ou image, et à peu près autant de travail en plus. Travail de tout le navigateur pour une image, dans Chromium (Apple M4 Max), avec un viewport puis deux : 8,6 et 15,2 ms pour 1 000 images qui bougent, 1,4 et 2,1 ms pour 50. Avec un `tint`, seul un viewport dont la caméra tourne le paie : pour 1 000 images, 36 ms dans un viewport, 40 ms avec un second qui est fixe, 72 ms quand les deux tournent. Un fichier est chargé et teinté une seule fois pour tous les viewports. Pour une mini-carte qui n'a pas besoin de tout montrer, donnez un `viewportId` dans les options, et dessinez la carte avec [`useHTML`](/fr/api/) dans son propre layer.
 
 Les boîtes sont comparées à la référence commune de GWEN, un dessin dans un canvas 2D, par sa [suite de dessin](https://github.com/gwenjs/gwen/blob/v1-alpha/docs/fr/kit/plugin-conformance.md#suite-de-dessin-drawing) : dans Chromium, à densité 1 et 2. Une couleur peut différer de 24 sur 255, et plus au bord d'une boîte ronde ou tournée. La suite ne compare pas encore les images de `useImage`.
 

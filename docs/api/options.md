@@ -90,6 +90,9 @@ own `viewportId`. Defaults to the first viewport registered with `ViewportManage
 viewportId: 'main'
 ```
 
+It also keeps the boxes and the pictures of [`useBox` and `useImage`](/api/visual#the-layer) in this viewport.
+Without it, they are in every viewport.
+
 Only relevant when `@gwenjs/camera-core` is installed. When all layers have their
 own `viewportId`, this field is not needed.
 
