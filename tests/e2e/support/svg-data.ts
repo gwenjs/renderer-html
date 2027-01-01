@@ -37,9 +37,13 @@ export async function seen(page: Page): Promise<string> {
     const pixels = context.getImageData(0, 0, width, height).data;
     const at = (x: number, y: number) => [...pixels.subarray((y * width + x) * 4, (y * width + x) * 4 + 3)];
     let [x0, y0, x1, y1] = [width, height, 0, 0];
+    // No array for a pixel: a dense screen has millions of them, and a slow machine took a second for each screen.
     for (let y = 0; y < height; y += 1)
-      for (let x = 0; x < width; x += 1)
-        if (Math.min(...at(x, y)) < 127) [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
+      for (let x = 0; x < width; x += 1) {
+        const first = (y * width + x) * 4;
+        if (Math.min(pixels[first] ?? 255, pixels[first + 1] ?? 255, pixels[first + 2] ?? 255) < 127)
+          [x0, y0, x1, y1] = [Math.min(x0, x), Math.min(y0, y), Math.max(x1, x + 1), Math.max(y1, y + 1)];
+      }
     if (x1 === 0) return "nothing";
     const names: Record<string, string> = { "100": "r", "010": "l", "001": "b", "110": "y" };
     const letter = (column: number, row: number): string => {
