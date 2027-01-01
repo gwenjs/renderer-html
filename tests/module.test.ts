@@ -54,10 +54,11 @@ describe("renderer-html module", () => {
     expect(validate({})).toEqual([]);
   });
 
-  it("implements the contract entries visual and hud with the entries of the same name", () => {
+  it("implements the contract entries visual, hud and backdrop with the entries of the same name", () => {
     expect(Reflect.get(rendererHtml, "implements")).toEqual({
       visual: "@gwenjs/renderer-html/visual",
       hud: "@gwenjs/renderer-html/hud",
+      backdrop: "@gwenjs/renderer-html/backdrop",
     });
   });
 

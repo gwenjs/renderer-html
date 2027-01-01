@@ -1,4 +1,4 @@
-import { useTiles } from "@gwenjs/renderer-html/backdrop";
+import { useTiles } from "#gwen/backdrop";
 import { useActor } from "#gwen/actor";
 import { onEnter, onExit, onPreload, onTransitionExit, useScenes, useSystem } from "#gwen/scene";
 import { defineSystem, onUpdate } from "#gwen/system";

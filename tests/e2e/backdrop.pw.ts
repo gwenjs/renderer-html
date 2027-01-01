@@ -78,6 +78,7 @@ test("from the back: a layer of order 0, the map behind, the looks, the map in f
   expect(await pixelsAt(page, points), "equal orders").toEqual([GREEN, HUD, BLUE, GREEN]);
   const front = await add(page, { maps: [{ ...long(1), front: true }] });
   expect(await pixelsAt(page, points), "in front").toEqual([RED, HUD, RED, RED]);
+  expect(await page.evaluate(() => document.elementFromPoint(210, 165)?.tagName), "a click goes through").toBe("HTML");
   await call(page, "set", front, 0, { visible: false });
   expect(await pixelsAt(page, points)).toEqual([GREEN, HUD, BLUE, GREEN]);
   await call(page, "remove", front);

@@ -49,8 +49,8 @@ afterEach(async () => {
 const GRID: TileGrid = { tiles: [1, 2, 0, 1], mapWidthTiles: 2, mapHeightTiles: 2 };
 const MAP: TilesLook = { grid: GRID, image: { kind: "image", key: "sheet", url: "/sheet.png" } };
 
-async function play(first?: () => void) {
-  const { handle, container } = await openSession({}, true, 60, {}, first);
+async function play(first?: () => void, options: Parameters<typeof openSession>[0] = {}) {
+  const { handle, container } = await openSession(options, true, 60, {}, first);
   const { engine } = handle;
   const errors: { code: string; message: string }[] = [];
   engine.errors.on(({ code, message }) => void errors.push({ code, message }));
@@ -253,6 +253,16 @@ describe("a map of tiles", () => {
     come();
     for (let i = 0; i < 3; i += 1) await settle();
     expect([...screen.all].filter(({ width }) => width > 0)).toEqual([]);
+  });
+
+  it("is in one viewport alone with the option viewportId", async () => {
+    const { engine, spawn, drawn } = await play(undefined, { viewportId: "right" });
+    const viewports = engine.inject("viewportManager");
+    viewports.set("right", { x: 0.5, y: 0, width: 0.5, height: 1 });
+    spawn();
+    expect(await drawn()).toBe(1);
+    viewports.remove("main");
+    expect(await drawn()).toBe(1);
   });
 
   it("is not in the one of another game, and lives on when the other one stops", async () => {
