@@ -70,6 +70,9 @@ jobs:
           run-id: ${{ steps.stack-run.outputs.run-id }}
           github-token: ${{ github.token }}
       - name: Install the stack, build, run the specs
+        env:
+          # For WebKit, the errors also have the start and the end of each browser, with its exit code.
+          DEBUG: ${{ matrix.project == 'webkit' && 'pw:browser' || '' }}
         run: |
           # The drawing, HUD and clock suites run in Chromium and need `gwen`, and the last one a sprite. @gwenjs/cli and
           # @gwenjs/sprite are added here, not in package.json: each repository that installs this one from the throw-away
@@ -81,18 +84,31 @@ jobs:
             suites+=(--cmd "pnpm run test:drawing" --cmd "pnpm run test:hud" --cmd "pnpm run test:clock")
           fi
           cd "$RUNNER_TEMP"
+          touch before-specs
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
             --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
             --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
-            "${suites[@]}"
+            "${suites[@]}" 2> >(tee errors.log >&2)
+      # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
+      - name: Keep the crash reports of macOS
+        if: failure() && matrix.project == 'webkit'
+        run: |
+          # macOS wrote the report of a crash 30 seconds later here.
+          sleep 60
+          mkdir crash
+          cp "$RUNNER_TEMP/errors.log" crash
+          find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
+          ls -l crash
       - name: Upload Playwright results
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-results-${{ matrix.project }}
-          path: test-results
+          path: |
+            test-results
+            crash
           retention-days: 3
           if-no-files-found: ignore
 
