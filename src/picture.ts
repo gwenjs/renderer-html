@@ -21,6 +21,9 @@ function cutOf(source: HTMLImageElement, frame: NonNullable<ImageLook["frame"]>)
   return url;
 }
 
+/** What CSS paints for a file whose own url would copy its whole text in each element. */
+export const addresses = new WeakMap<HTMLImageElement, string>();
+
 /** The part of the file, the size of the picture, then the size of one copy of the part. */
 export function sidesOf(now: ImageLook, source: HTMLImageElement) {
   const { frame, repeat } = now;
@@ -63,7 +66,8 @@ export function paintImage(
   style.clipPath =
     wide === across && high === down ? "" : `inset(0 ${wide - across}px ${high - down}px 0)`;
   const box = frame && (repeat ? frame : tinted && boxOf(now, source, 0));
-  const file = `url(${JSON.stringify(frame && repeat ? cutOf(source, frame) : now.image.url)})`;
+  const whole = addresses.get(source) ?? now.image.url;
+  const file = `url(${JSON.stringify(frame && repeat ? cutOf(source, frame) : whole)})`;
   style.backgroundImage = tinted?.(file) ?? file;
   const at = !box ? [-x, -y] : repeat ? [0, 0] : [box[0] - snap(x), box[1] - snap(y)];
   style.backgroundPosition = `${at[0]}px ${at[1]}px`;
