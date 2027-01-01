@@ -101,6 +101,18 @@ describe('HTMLLayer — world coordinate', () => {
     expect(layer.element.style.bottom).toBe('auto')
   })
 
+  it('applyTransform turns about the centre of the viewport, and writes no turn for a camera that is straight again', () => {
+    const inner = htmlElement(layer.element.firstElementChild)
+    const turn = (by: number): string => {
+      layer.applyTransform(100, 50, 2, { x: 0, y: 0, width: 800, height: 600 }, undefined, by)
+      return inner.style.transform
+    }
+    expect(turn(0.5)).toBe('translate(400px, 300px) rotate(-0.5rad) scale(2) translate(-100px, -50px)')
+    // A quarter turn in radians is not exact: the sides would be soft.
+    expect(turn(Math.PI / 2)).toBe('translate(400px, 300px) rotate(-90deg) scale(2) translate(-100px, -50px)')
+    expect([turn(0), turn(-0)]).toEqual(['translate(200px, 200px) scale(2)', 'translate(200px, 200px) scale(2)'])
+  })
+
   it('applyTransform with zoom 2 magnifies the world by 2', () => {
     layer.applyTransform(100, 50, 2, { x: 0, y: 0, width: 800, height: 600 })
     const inner = htmlElement(layer.element.firstElementChild)

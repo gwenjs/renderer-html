@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import type { Page } from "@playwright/test";
 import type { HexColor, ImageLook } from "../../src/visual.js";
 import { apart, colorsAt, film, painted, shot, VIEWPORT } from "./support/pixels.js";
-import { drawn, elements, nearly, open, settle, SOFT, SOLID, TURN } from "./support/tints.js";
+import { begin, drawn, elements, nearly, open, settle, SOFT, SOLID, TURN } from "./support/tints.js";
 import type { Case } from "./support/tints.js";
 
 const SIZES: Record<string, Case> = {
@@ -27,6 +27,9 @@ const TURNED: Record<string, Case> = {
   "upright, pixelated, on an actor with a scale": { look: { ...SOLID, pixelated: true }, scale: 0.7, at: [10, -20] },
   "upright, under a camera with a zoom": { look: { ...SOLID, w: 96 }, zoom: 0.8 },
   "upright, pixelated, under a camera with a zoom": { look: { ...SOLID, w: 48, pixelated: true }, zoom: 0.6 },
+  "under a camera that turns": { look: { ...SOLID, w: 96 }, camera: TURN },
+  "turned, under a camera that turns and zooms": { look: { ...SOLID, w: 48 }, turn: TURN, camera: -0.9, zoom: 1.5 },
+  "upright on the screen, turned as its camera": { look: { ...SOLID, w: 96 }, turn: 0.5, camera: 0.5 },
 };
 /** Against the canvas only: a half clear pixel rounds once more. */
 const CLEAR: Record<string, Case> = {
@@ -35,7 +38,7 @@ const CLEAR: Record<string, Case> = {
 };
 
 /** The same picture on a plain canvas, tinted before it is drawn, as `@gwenjs/renderer-canvas` does. */
-async function onCanvas(page: Page, { look, turn = 0 }: Case, tint: HexColor = "#ffffff"): Promise<string> {
+async function onCanvas(page: Page, { look, turn = 0, camera = 0 }: Case, tint: HexColor = "#ffffff"): Promise<string> {
   await page.evaluate(
     async ({ url, size, angle, opacity, tint: color, screen }) => {
       const file = new Image();
@@ -61,7 +64,7 @@ async function onCanvas(page: Page, { look, turn = 0 }: Case, tint: HexColor = "
       context.drawImage(part, -size / 2, -size / 2, size, size);
       document.body.append(plain);
     },
-    { url: look.image.url, size: look.w ?? 32, angle: turn, opacity: look.opacity ?? 1, tint, screen: page.viewportSize() ?? VIEWPORT },
+    { url: look.image.url, size: look.w ?? 32, angle: turn - camera, opacity: look.opacity ?? 1, tint, screen: page.viewportSize() ?? VIEWPORT },
   );
   await settle(page);
   const screen = await shot(page);
@@ -87,7 +90,7 @@ for (const [name, one] of Object.entries(TURNED))
     expect(await nearly(page, tinted, none)).toBeLessThanOrEqual(1);
   });
 
-const AGAINST = ["turned", "enlarged and turned", "reduced and turned"].map((name) => [name, TURNED[name]] as const);
+const AGAINST = ["turned", "enlarged and turned", "reduced and turned", "under a camera that turns"].map((name) => [name, TURNED[name]] as const);
 for (const [name, one] of [...AGAINST, ...Object.entries(CLEAR)])
   test(`a tinted picture is at most 1 of 255 further from the canvas than with no tint: ${name}`, async ({ page }) => {
     if (one === undefined) throw new Error("no such case");
@@ -143,15 +146,26 @@ test("in WebKit, the slot keeps the turn, and the picture is painted in a canvas
   await expect(page.locator("[data-gwen-slot] canvas")).toHaveCount(1);
 });
 
-test("a turned camera does not turn the world, and a tint still changes a picture by 1 of 255 at most", async ({ page }) => {
-  const upright = await drawn(page, { look: { ...SOLID, w: 96 } });
-  await page.evaluate(() => globalThis.__images?.camera(1, 0.5));
-  for (const one of [{ look: { ...SOLID, w: 96 } }, { look: { ...SOLID, w: 96 }, turn: TURN }]) {
-    const none = await drawn(page, one);
-    expect(await nearly(page, await drawn(page, one, "#fffffe"), none)).toBeLessThanOrEqual(1);
-    // The day the renderer turns the world with its camera, this line fails: the tint must then undo that turn too.
-    if (!("turn" in one)) expect(await apart(page, none, upright)).toEqual({ max: 0, pixels: 0 });
-  }
+test("a tint changes no pixel more while the camera turns, and once it is straight again", async ({ page }) => {
+  const one = { look: { ...SOLID, w: 96 }, at: [10, -20], scale: 0.7 } as const;
+  const upright = await drawn(page, one, "#fffffe");
+  const wanted = [await drawn(page, { ...one, camera: 0.5 }, "#fffffe"), await drawn(page, { ...one, camera: 1.2 }, "#fffffe")];
+  await begin(page, one, "#fffffe");
+  const now = async (angle: number) => {
+    await page.evaluate((to) => globalThis.__images?.camera(1, to), angle);
+    await settle(page, 6);
+    return shot(page);
+  };
+  expect(await apart(page, await now(0.5), wanted[0] ?? "")).toEqual({ max: 0, pixels: 0 });
+  expect(await apart(page, await now(1.2), wanted[1] ?? "")).toEqual({ max: 0, pixels: 0 });
+  expect(await apart(page, await now(0), upright)).toEqual({ max: 0, pixels: 0 });
+  // Once the tint is gone, the camera turns the slot alone.
+  const plain = await drawn(page, { ...one, camera: 0.5 });
+  await begin(page, one, "#fffffe");
+  await settle(page, 6);
+  await page.evaluate(() => globalThis.__images?.set("hero", { tint: "#fff" }));
+  await settle(page, 6);
+  expect(await apart(page, await now(0.5), plain)).toEqual({ max: 0, pixels: 0 });
 });
 
 test("a tint set on a turned actor changes no pixel more, then as it turns, and once it is gone", async ({ page }) => {
