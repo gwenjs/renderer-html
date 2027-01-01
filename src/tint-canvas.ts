@@ -3,6 +3,9 @@
  * at one pixel for each unit of what holds it. Not in Chromium: it samples a canvas another way than a picture.
  */
 
+import { createCanvasWatch } from "@gwenjs/renderer-core";
+import type { CanvasWatch } from "@gwenjs/renderer-core";
+
 /** The pixels of a part, held while a canvas shows it. They are read once, whatever the number of its colours. */
 interface Part {
   readonly key: string;
@@ -17,6 +20,7 @@ export type Box = readonly [x: number, y: number, w: number, h: number];
 export type Rgb = readonly [r: number, g: number, b: number];
 
 export interface TintCanvas {
+  /** Read it each time: after a loss, it is the one of another canvas. */
   readonly style: CSSStyleDeclaration;
   /** What it shows, as a file. */
   file(): Promise<Blob | null>;
@@ -62,8 +66,31 @@ function partOf(source: HTMLImageElement, box: Box): Part | undefined {
   return part;
 }
 
-export function tintCanvasIn(el: HTMLElement): TintCanvas {
-  const canvas = document.createElement("canvas");
+/** What paints again each canvas that stays on the page. */
+const kept = new Set<() => void>();
+let watch: CanvasWatch | undefined;
+
+/**
+ * Each canvas asks again: Safari can drop what listens. The new watch comes before the old one stops, so the page has
+ * one WebGL context for all of them.
+ */
+function keep(again: () => void): void {
+  kept.add(again);
+  const before = watch;
+  watch = createCanvasWatch(() => kept.forEach((one) => one()));
+  before?.stop();
+}
+
+function forget(again: () => void): void {
+  kept.delete(again);
+  if (kept.size > 0) return;
+  watch?.stop();
+  watch = undefined;
+}
+
+/** `stays`: on the page until `leave` or `drop`. It is painted again when the browser has emptied it. */
+export function tintCanvasIn(el: HTMLElement, stays = false): TintCanvas {
+  let canvas = document.createElement("canvas");
   // Against a rule of the page on every canvas.
   canvas.style.cssText =
     "all:initial;display:block;visibility:inherit;pointer-events:inherit;cursor:inherit;image-rendering:inherit;transform-origin:0 0";
@@ -71,13 +98,42 @@ export function tintCanvasIn(el: HTMLElement): TintCanvas {
   let shown: HTMLImageElement | undefined;
   let part: Part | undefined;
   let done = "";
+  let colour: Rgb = [1, 1, 1];
   const free = (): void => {
     if (part && shown && (part.users -= 1) === 0) parts.get(shown)?.delete(part.key);
     part = undefined;
     done = "";
   };
+  /** `false`: the browser gives no canvas. */
+  const fill = ({ plain, mixed }: Part): boolean => {
+    const context = canvas.getContext("2d");
+    if (context === null) return false;
+    const { data } = mixed;
+    const [r, g, b] = colour;
+    for (let at = 0; at < data.length; at += 4) {
+      data[at] = plain[at] * r;
+      data[at + 1] = plain[at + 1] * g;
+      data[at + 2] = plain[at + 2] * b;
+    }
+    context.putImageData(mixed, 0, 0);
+    return true;
+  };
+  /** On a new canvas: WebKit can show wrong colours on one that was lost. */
+  const again = (): void => {
+    const lost = canvas;
+    canvas = document.createElement("canvas");
+    canvas.style.cssText = lost.style.cssText;
+    [canvas.width, canvas.height] = [lost.width, lost.height];
+    lost.replaceWith(canvas);
+    lost.width = 0;
+    // With no canvas now, the next frame takes a filter.
+    if (shown && part && !fill(part)) refused.add(shown);
+  };
+  if (stays) keep(again);
   return {
-    style: canvas.style,
+    get style() {
+      return canvas.style;
+    },
     file: () => new Promise((give) => canvas.toBlob(give)),
     paint(source, box, rgb) {
       const now = rgb.join();
@@ -87,25 +143,20 @@ export function tintCanvasIn(el: HTMLElement): TintCanvas {
         [shown, part] = [source, next];
         [canvas.width, canvas.height] = [box[2], box[3]];
       } else if (now === done) return true;
-      const context = canvas.getContext("2d");
-      if (part === undefined || context === null) {
+      colour = rgb;
+      if (part === undefined || !fill(part)) {
         refused.add(source);
         return false;
       }
-      const { plain, mixed } = part;
-      const { data } = mixed;
-      const [r, g, b] = rgb;
-      for (let at = 0; at < data.length; at += 4) {
-        data[at] = plain[at] * r;
-        data[at + 1] = plain[at + 1] * g;
-        data[at + 2] = plain[at + 2] * b;
-      }
-      context.putImageData(mixed, 0, 0);
       done = now;
       return true;
     },
-    leave: free,
+    leave() {
+      forget(again);
+      free();
+    },
     drop() {
+      forget(again);
       free();
       canvas.width = 0;
       canvas.remove();

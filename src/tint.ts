@@ -95,7 +95,7 @@ export const canTake = (now: ImageLook, source: HTMLImageElement, hard: boolean)
 
 /** For WebKit: a canvas in the element, whose size and place are those of a picture with no tint. */
 export function canvasOn(el: HTMLElement, hard: boolean): Tint {
-  const canvas = tintCanvasIn(el);
+  const canvas = tintCanvasIn(el, true);
   return {
     by: "canvas",
     draw(now, source, color) {
