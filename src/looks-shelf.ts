@@ -1,5 +1,5 @@
 /**
- * @file The looks of each renderer, in their order, and the world layers that hold them. For `./visual`.
+ * @file The looks of each renderer, in their order, and the world layers that hold them. For `./visual` and `./backdrop`.
  */
 
 import type { useEngine } from "#gwen/core";
