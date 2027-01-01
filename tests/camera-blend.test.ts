@@ -15,6 +15,7 @@ import {
   openSession,
   slotTransform,
   spawnAt,
+  turned,
 } from "./support/host.js";
 import type { Session } from "./support/host.js";
 
@@ -251,18 +252,17 @@ describe("world layers are drawn at the blended camera pose (real engine)", () =
     expect(seen[12][3]).toBeLessThan(-770);
   });
 
-  it("a rolled camera keeps its x and y", async () => {
+  it("a camera that turns is drawn between two steps: its turn and its place", async () => {
     const session = await openSession({}, true, 60);
-    stillMark(session);
-    driveCameras(session, (step) => {
-      const state = camera(step * SPEED, 40);
-      const rotation = { x: 0, y: 0, z: 0.5 };
-      return [{ ...state, worldTransform: { ...state.worldTransform, rotation } }];
-    });
+    driveCameras(session, (step) => [turned(camera(step * SPEED, 40), step * 0.1)]);
     await session.handle.advance(12, 1 / 120);
-    const seen = await eachFrame(session, 120, 13, () => onScreen(session));
+    const layer = /^translate\(400px, 300px\) rotate\((.+)rad\) scale\(1\) translate\((.+)px, -40px\)$/;
+    const seen = await eachFrame(session, 120, 13, () => {
+      const [, turn, x] = layer.exec(inner(session.container, "world").style.transform) ?? [];
+      return { turn: Number(turn), x: Number(x) };
+    });
+    expect(moves(seen.map(({ turn }) => turn))).toEqual(repeat(-0.05, 12));
     expect(moves(seen.map(({ x }) => x))).toEqual(repeat(-2.5, 12));
-    for (const { y } of seen) expect(y).toBeCloseTo(260, 3);
   });
 
   it("at physicsHz 0 the layer is drawn at the camera state of the frame", async () => {

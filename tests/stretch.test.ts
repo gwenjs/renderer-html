@@ -5,7 +5,7 @@ import { RenderHostPlugin, ScreenPlugin } from "@gwenjs/renderer-core";
 import { MockSizeProvider } from "@gwenjs/renderer-core/testing";
 import { RENDERER_HTML_PLUGIN_NAME } from "../src/extension.js";
 import { HTMLRendererPlugin } from "../src/html-plugin.js";
-import { inner, LAYERS } from "./support/host.js";
+import { camera, inner, LAYERS, turned } from "./support/host.js";
 
 const STEP = 1 / 60;
 const NORMAL = "translate(400px, 300px) scale(1)";
@@ -39,6 +39,16 @@ describe("a new ratio of the page to the game", () => {
     expect(transform()).toBe("scale(2, 2) translate(200px, 150px) scale(1)");
     size.emit(800, 600);
     expect(transform()).toBe(NORMAL);
+  });
+
+  it("is outside the turn of the camera: the picture of the game turns, then the page stretches it", async () => {
+    const { advance, engine, size, transform } = await open();
+    engine.inject("cameraManager").set("main", turned(camera(10, 20), 0.5));
+    await advance(3, STEP);
+    size.emit(400, 600);
+    expect(transform()).toBe(
+      "scale(2, 1) translate(200px, 300px) rotate(-0.5rad) scale(1) translate(-10px, -20px)",
+    );
   });
 
   it("does not show a new slot before its first picture", async () => {

@@ -92,6 +92,12 @@ export function camera(
   };
 }
 
+/** The same camera, turned by `z` radians. */
+export const turned = (state: CameraState, z: number): CameraState => ({
+  ...state,
+  worldTransform: { ...state.worldTransform, rotation: { x: 0, y: 0, z } },
+});
+
 /** The inner (camera transform) element of a world layer. */
 export function inner(container: HTMLElement, layer: string): HTMLElement {
   const outer = container.querySelector(`[data-gwen-layer="renderer:html:${layer}"]`);
