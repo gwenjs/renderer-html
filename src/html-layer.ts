@@ -89,7 +89,9 @@ export class HTMLLayer {
   /** Who wrote the last place of a slot: a followed pose (`true`) or the game (`false`). */
   private readonly _places = new WeakMap<HTMLDivElement, boolean>();
   private readonly _log: IGwenLogger | undefined;
-  /** The zoom of the last camera transform, and its turn in radians. */
+  /** The place of the last camera transform, its zoom, and its turn in radians. */
+  x = 0;
+  y = 0;
   zoom = 1;
   turn = 0;
   /** Called when `turn` changes, for what stays upright in a layer that turns. */
@@ -310,6 +312,8 @@ export class HTMLLayer {
         (turn === 0
           ? `translate(${midX - x * zoom}px, ${midY - y * zoom}px) scale(${zoom})`
           : `translate(${midX}px, ${midY}px) ${turnOf(-turn)} scale(${zoom}) translate(${-x}px, ${-y}px)`);
+      this.x = camX;
+      this.y = camY;
       this.zoom = zoom;
       if (turn !== this.turn) {
         this.turn = turn;

@@ -108,12 +108,16 @@ export interface HTMLRendererOptions {
 
 /** What `./visual` and `./hud` do with the layers of a renderer. @internal */
 export interface LayerKeeper {
+  /** By name. */
+  readonly layers: ReadonlyMap<string, HTMLLayer>;
   add(name: string, def: HTMLLayerDef): HTMLLayer;
   remove(name: string): void;
   /** The `viewportId` of the options. */
   readonly only: string | undefined;
   /** The viewport of a layer that names none. `undefined` before any viewport has been seen. */
   first(): string | undefined;
+  /** What the backdrops do when the renderer ends. */
+  stop?: () => void;
 }
 /**
  * For `./visual` and `./hud`, by the `layers` record of the service: its layers, and the
@@ -316,12 +320,14 @@ export const HTMLRenderer = defineRendererService<
     htmlLayers.delete(name);
     delete layerRegistry[name];
   }
-  layerKeepers.set(layerRegistry, {
+  const keeper: LayerKeeper = {
+    layers: htmlLayers,
     add: addLayer,
     remove: removeLayer,
     only: opts.viewportId,
     first: () => opts.viewportId ?? _firstViewportId,
-  });
+  };
+  layerKeepers.set(layerRegistry, keeper);
 
   return {
     name: "renderer:html",
@@ -334,6 +340,7 @@ export const HTMLRenderer = defineRendererService<
     unmount: () => {
       stretch.stop();
       leaving.drop();
+      keeper.stop?.();
       for (const layer of htmlLayers.values()) layer.element.remove();
       htmlLayers.clear();
       _templateLayersByViewport.clear();
