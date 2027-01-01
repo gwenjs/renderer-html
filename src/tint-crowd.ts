@@ -2,6 +2,7 @@
 
 /** The pixels of the files that are held: 4 million, 16 MB. */
 export const MOST = 4e6;
+export const most = (): number => (Reflect.get(globalThis, "__most") === true ? 8e6 : MOST);
 
 /** Files by their name, each with its pixels. */
 export type Files = ReadonlyMap<string, number>;
@@ -153,7 +154,7 @@ export class Crowd {
    * a rare attack does, the next one is waited for: half as long again as the time between two, so 30 seconds at most.
    */
   counts(now: number): boolean {
-    if (sum > MOST) {
+    if (sum > most()) {
       const gap = now - this._last;
       this._wait = gap < AGAIN ? Math.max(this._wait, 1.5 * gap) : OVER;
       this._last = now;

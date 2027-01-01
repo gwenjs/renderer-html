@@ -5,7 +5,7 @@ import type { Carry } from "./html-handle.js";
 import { boxOf, paintImage, snap } from "./picture.js";
 import { canPaint, tintCanvasIn } from "./tint-canvas.js";
 import type { Box, Rgb } from "./tint-canvas.js";
-import { MOST } from "./tint-crowd.js";
+import { most } from "./tint-crowd.js";
 
 /** `#rgb` or `#rrggbb`, each colour from 0 to 1. */
 export function rgbOf(color: HexColor): Rgb {
@@ -44,7 +44,7 @@ export function hold(file: HTMLImageElement): void {
   if (!recent.delete(file)) held += file.naturalWidth * file.naturalHeight;
   recent.add(file);
   for (const old of recent) {
-    if (held <= MOST) return;
+    if (held <= most()) return;
     recent.delete(old);
     held -= old.naturalWidth * old.naturalHeight;
   }

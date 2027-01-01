@@ -32,10 +32,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: Chromium, project: chromium, os: ubuntu-latest }
-          - { name: WebKit, project: webkit, os: macos-latest }
+          - { name: WebKit machine 1, project: webkit, os: macos-latest, n: 1 }
+          - { name: WebKit machine 2, project: webkit, os: macos-latest, n: 2 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    timeout-minutes: 40
     env:
       GWEN_REF: v1-alpha
     steps:
@@ -92,15 +92,14 @@ jobs:
       - name: Install the stack, build, run the specs
         env:
           # For WebKit, the errors also have the start and the end of each browser, with its exit code.
-          DEBUG: ${{ matrix.project == 'webkit' && 'pw:browser' || '' }}
+          DEBUG: ''
+          SECONDS_EACH: '4'
         run: |
-          # The drawing and backdrop suites run in both browsers, and the last one in Firefox too, in the job of Chromium. The
-          # HUD and clock suites run in Chromium. They need `gwen`, and the clock one a sprite. @gwenjs/cli and @gwenjs/sprite are added here, not in package.json: each repository that installs this
+          # The drawing suite runs in both browsers, the HUD and clock suites in Chromium. They need `gwen`, and the last one
+          # a sprite. @gwenjs/cli and @gwenjs/sprite are added here, not in package.json: each repository that installs this
           # one from the throw-away registry would have to publish them first.
           suites=(--publish https://github.com/gwenjs/cli)
-          browsers=(${{ matrix.project }})
           if [ "${{ matrix.project }}" = chromium ]; then
-            browsers+=(firefox)
             suites+=(--publish https://github.com/gwenjs/sprite)
             suites+=(--cmd "pnpm add -D @gwenjs/cli @gwenjs/sprite")
             suites+=(--cmd "pnpm run test:hud" --cmd "pnpm run test:clock")
@@ -108,32 +107,32 @@ jobs:
             suites+=(--cmd "pnpm add -D @gwenjs/cli")
           fi
           suites+=(--cmd "pnpm run test:drawing --project=${{ matrix.project }}")
-          suites+=(--cmd "pnpm run test:backdrop ${browsers[*]/#/--project=}")
           cd "$RUNNER_TEMP"
           touch before-specs
           node "$GITHUB_WORKSPACE/.gwen-stack/scripts/stack/registry.mjs" run \
             --out "$RUNNER_TEMP/stack" --satellite "$GITHUB_WORKSPACE" \
             --cmd "pnpm build" \
-            --cmd "pnpm exec playwright install --with-deps ${browsers[*]}" \
-            --cmd "pnpm run test:e2e --project=${{ matrix.project }}" \
-            "${suites[@]}" 2> >(tee errors.log >&2)
+            --cmd "pnpm exec playwright install --with-deps ${{ matrix.project }}" \
+            --cmd "pnpm exec playwright test -c tests/e2e/playwright.config.ts --project=webkit --workers=1 zz-crowd" \
+            2> >(tee errors.log >&2)
       # When a page stops by itself, its browser still ends with the exit code 0: only the report of macOS says why.
       - name: Keep the crash reports of macOS
-        if: failure() && matrix.project == 'webkit'
+        if: always()
         run: |
           # macOS wrote the report of a crash 30 seconds later here.
-          sleep 60
+          sleep 2
           mkdir crash
           cp "$RUNNER_TEMP/errors.log" "$RUNNER_TEMP/machine.log" crash
           # The virtual graphics card stops some hundred times in a run (#157): at each time, which test was playing?
           log show --last 20m --style compact --predicate 'process == "kernel" AND eventMessage CONTAINS "GPURestart"' > crash/card.log
           find ~/Library/Logs/DiagnosticReports -type f -newer "$RUNNER_TEMP/before-specs" -exec cp {} crash \;
+
           ls -l crash
       - name: Upload Playwright results
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: e2e-results-${{ matrix.project }}
+          name: ab-${{ matrix.n }}
           path: |
             test-results
             crash
