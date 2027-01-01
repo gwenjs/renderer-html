@@ -9,14 +9,7 @@
 import { useEntityId } from "#gwen/actor";
 import { onCleanup, useEngine } from "#gwen/core";
 import { getCurrentScope } from "@gwenjs/kit";
-import { GwenError } from "@gwenjs/schema";
-import {
-  checkHexColor,
-  pictureOf,
-  RendererErrorCodes,
-  useOwnerVisibility,
-} from "@gwenjs/renderer-core";
-import type { Picture } from "@gwenjs/renderer-core";
+import { checkHexColor, RendererErrorCodes, useOwnerVisibility } from "@gwenjs/renderer-core";
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { useHTML } from "./composables/use-html.js";
@@ -25,6 +18,8 @@ import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
 import { pluginHooks } from "./html-renderer-service.js";
 import { boxOf, paintImage, sidesOf } from "./picture.js";
+import { loadOf } from "./picture-load.js";
+import type { Load } from "./picture-load.js";
 import { canTake, canvasOn, fileOf, fits, hold, PLAIN, rgbOf } from "./tint.js";
 import type { Tint } from "./tint.js";
 import { Crowd, Loop, NONE, numberOf, want } from "./tint-crowd.js";
@@ -217,41 +212,6 @@ export const useBox: VisualEntry["useBox"] = (look) => {
     },
   };
 };
-
-/** One load of a file, for all who ask it. */
-interface Load {
-  readonly ready: Promise<void>;
-  /** There when CSS can paint the file at once. */
-  source?: HTMLImageElement;
-  /** What CSS paints, held for it: the browser keeps a file of another origin twice, with its pixels and without. */
-  plain?: HTMLImageElement;
-  /** Its failure is on `engine.errors`: ten actors that show one file give one error. */
-  told?: true;
-}
-const loads = new WeakMap<Picture, Load>();
-
-function loadOf(engine: Engine, image: ImageLook["image"]): Load {
-  const picture = pictureOf(engine, image);
-  const known = loads.get(picture);
-  if (known !== undefined) return known;
-  const finish = async (): Promise<void> => {
-    await picture.ready;
-    if (picture.source?.crossOrigin) {
-      load.plain = new Image();
-      load.plain.src = image.url;
-      await load.plain.decode().catch((cause: unknown) => {
-        // The next one who asks tries again.
-        loads.delete(picture);
-        const message = `The picture "${image.url}" cannot be loaded.`;
-        throw new GwenError(RendererErrorCodes.IMAGE_LOAD_FAILED, message, { cause });
-      });
-    }
-    load.source = picture.source;
-  };
-  const load: Load = { ready: finish() };
-  loads.set(picture, load);
-  return load;
-}
 
 let tints = 0;
 
