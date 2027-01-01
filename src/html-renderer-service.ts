@@ -72,6 +72,7 @@ export interface HTMLRendererOptions {
   /**
    * Plugin-level fallback viewport ID for layers that do not declare their own
    * `viewportId`. Defaults to the first viewport registered with ViewportManager.
+   * With it, the looks of `#gwen/visual` are in this viewport only. Without it, they are in all of them.
    */
   viewportId?: string;
   /**
@@ -105,12 +106,21 @@ export interface HTMLRendererOptions {
   log?: IGwenLogger;
 }
 
+/** What `./visual` and `./hud` do with the layers of a renderer. @internal */
+export interface LayerKeeper {
+  add(name: string, def: HTMLLayerDef): HTMLLayer;
+  remove(name: string): void;
+  /** The `viewportId` of the options. */
+  readonly only: string | undefined;
+  /** The viewport of a layer that names none. `undefined` before any viewport has been seen. */
+  first(): string | undefined;
+}
 /**
- * For `./visual` and `./hud`, by the `layers` record of the service: how to add their layer, and the
+ * For `./visual` and `./hud`, by the `layers` record of the service: its layers, and the
  * hooks of the plugin, which go away with it. Not members: a service written by hand still fits.
  * @internal
  */
-export const layerAdders = new WeakMap<object, (name: string, def: HTMLLayerDef) => HTMLLayer>();
+export const layerKeepers = new WeakMap<object, LayerKeeper>();
 /** @internal */
 export const pluginHooks = new WeakMap<object, HookBusBase>();
 /** For the plugin, by the same record: the slots that wait for the next picture. @internal */
@@ -301,7 +311,17 @@ export const HTMLRenderer = defineRendererService<
     layerRegistry[name] = def;
     return layer;
   }
-  layerAdders.set(layerRegistry, addLayer);
+  function removeLayer(name: string): void {
+    htmlLayers.get(name)?.element.remove();
+    htmlLayers.delete(name);
+    delete layerRegistry[name];
+  }
+  layerKeepers.set(layerRegistry, {
+    add: addLayer,
+    remove: removeLayer,
+    only: opts.viewportId,
+    first: () => opts.viewportId ?? _firstViewportId,
+  });
 
   return {
     name: "renderer:html",
@@ -410,10 +430,8 @@ export const HTMLRenderer = defineRendererService<
 
       destroyTemplateLayers(viewportId: string): readonly string[] {
         const removed: string[] = [];
-        for (const { name, element } of _templateLayersByViewport.get(viewportId) ?? []) {
-          element.remove();
-          htmlLayers.delete(name);
-          delete layerRegistry[name];
+        for (const { name } of _templateLayersByViewport.get(viewportId) ?? []) {
+          removeLayer(name);
           removed.push(name);
           opts.log?.debug("template layer destroyed", { name, viewportId });
         }

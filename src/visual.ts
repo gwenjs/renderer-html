@@ -2,8 +2,8 @@
  * @file `@gwenjs/renderer-html/visual`: the boxes and the pictures a game asks for, whatever the
  * renderer, drawn as elements. The types and the rules are those of `#gwen/visual` (`@gwenjs/schema`).
  *
- * The elements live in one world layer that belongs to the renderer: it is made at the first look,
- * under every layer of order 1 or more that the game declares, over the scene of a canvas renderer at order 0.
+ * The elements live in world layers that belong to the renderer, one for each viewport: they are made at the first
+ * look, under every layer of order 1 or more that the game declares, over the scene of a canvas renderer at order 0.
  */
 
 import { useEntityId } from "#gwen/actor";
@@ -18,10 +18,9 @@ import {
 import type { BoxLook, HexColor, ImageLook, VisualEntry, VisualStyle } from "@gwenjs/schema";
 import "./augment.js";
 import { openHandle } from "./composables/use-html.js";
-import { addEntryLayer } from "./entry-layer.js";
 import { HTMLHandleImpl } from "./html-handle.js";
 import type { Carry, HTMLRendererHandle } from "./html-handle.js";
-import { pluginHooks } from "./html-renderer-service.js";
+import { hooksOf, looksLayers } from "./looks-layers.js";
 import { boxOf, paintImage, sidesOf, webkit } from "./picture.js";
 import { loadOf } from "./picture-load.js";
 import type { Load } from "./picture-load.js";
@@ -43,8 +42,6 @@ export type {
 type Engine = ReturnType<typeof useEngine>;
 type Scope = ReturnType<typeof getCurrentScope>;
 
-const LAYER = "gwen:visual";
-
 /**
  * Upright and smaller than its file at the same scale on both sides, WebKit draws a part with the pixels around it,
  * on another grid. A cut does not have them. Two scales that differ give it the grid of all the others.
@@ -55,7 +52,8 @@ const NUDGE = "1 1.00001";
 interface Painter<L> {
   /** Write what is proper to the kind of look, at the start and on a `set` of anything but the order. */
   paint(now: L): void;
-  end?(): void;
+  /** `away`: the viewport left, and the browser gives back at once what the element holds. */
+  end?(away: boolean): void;
 }
 
 /** A look in one layer: its element is the only child of a slot of the layer, and the slot has the pose. */
@@ -78,6 +76,9 @@ interface Drawn {
   order: number;
   /** Its order changed since the last picture. */
   stale: boolean;
+  /** Add the element of a layer, or take it away with its viewport. */
+  open(layer: string): void;
+  close(layer: string): void;
   /** Put an element in its slot, made again when the viewport that held it went away. */
   show(face: Face): void;
 }
@@ -98,18 +99,27 @@ interface Shelf {
 /** The looks of each renderer, by the `layers` record of its service. */
 const shelves = new WeakMap<object, Shelf>();
 
-const hooksOf = (engine: Engine) =>
-  pluginHooks.get(engine.inject("renderer:html").layers) ?? engine.hooks;
-
 function shelfOf(engine: Engine): Shelf {
   const { layers } = engine.inject("renderer:html");
   const known = shelves.get(layers);
   if (known !== undefined) return known;
   const clock = { game: 0, real: 0 };
   const looks: Drawn[] = [];
-  const shelf: Shelf = { layers: [LAYER], looks, made: 0, stale: false, clock, crowd: new Crowd() };
+  /** The elements whose slot left the page with its viewport. */
+  const lost = () =>
+    looks.flatMap((one) =>
+      one.faces
+        .filter(({ el }) => !el.parentElement?.parentElement)
+        .map((face) => [one, face] as const),
+    );
+  const names = looksLayers(engine, {
+    came: (layer) => looks.forEach((one) => one.open(layer)),
+    left: (layer) => looks.forEach((one) => one.close(layer)),
+    lost: () => lost().forEach(([, face]) => face.html.follow(null)),
+    back: () => lost().forEach(([one, face]) => one.show(face)),
+  });
+  const shelf: Shelf = { layers: names, looks, made: 0, stale: false, clock, crowd: new Crowd() };
   shelves.set(layers, shelf);
-  const layer = addEntryLayer(engine, layers, LAYER, { order: 1, coordinate: "world" });
   const hooks = hooksOf(engine);
   hooks.hook("renderer-html:frame", () => arrange(shelf));
   hooks.hook("scene:enter", () => arrange(shelf)); // the renderer can show a level with no frame
@@ -119,29 +129,6 @@ function shelfOf(engine: Engine): Shelf {
       clock.game += dt;
       clock.real += engine.time.realDeltaTime;
     });
-  /** The elements whose slot left the page with its viewport. */
-  const lost = () =>
-    looks.flatMap((one) =>
-      one.faces
-        .filter(({ el }) => !el.parentElement?.parentElement)
-        .map((face) => [one, face] as const),
-    );
-  const back = (): void => lost().forEach(([one, face]) => one.show(face));
-  // Under the layers of order 1 of the game, and viewport hooks that run after the renderer's.
-  const ready = (): void => {
-    layer?.element.parentElement?.prepend(layer.element);
-    hooks.hook("viewport:remove", () => lost().forEach(([, face]) => face.html.follow(null)));
-    hooks.hook("viewport:add", back);
-  };
-  if (engine.frameCount > 0) ready();
-  else {
-    // At the end of the first frame, not painted yet, the renderer has its hooks and its layers.
-    const stop = hooks.hook("renderer-html:frame", () => {
-      stop();
-      ready();
-      back();
-    });
-  }
   return shelf;
 }
 
@@ -202,27 +189,33 @@ function useLook<L extends VisualStyle>(
     order: now.order ?? 0,
     stale: true,
     show,
-  };
-  const open = (layer: string): void => {
-    const el = document.createElement("div");
-    // One pixel, which the painter stretches: the browser rounds a `width` to its grid before the zoom.
-    el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
-    const { handle: html, end } = openHandle(service, layer, `${entity}:${made}`, owner);
-    const face = { layer, el, html, end, painter: paints(el, html, () => write(face)) };
-    one.faces = [...one.faces, face];
-    show(face);
-    write(face);
+    open(layer) {
+      const el = document.createElement("div");
+      // One pixel, which the painter stretches: the browser rounds a `width` to its grid before the zoom.
+      el.style.cssText = "width:1px;height:1px;transform-origin:0 0";
+      const { handle: html, end } = openHandle(service, layer, `${entity}:${made}`, owner);
+      const face = { layer, el, html, end, painter: paints(el, html, () => write(face)) };
+      one.faces = [...one.faces, face];
+      show(face);
+      write(face);
+    },
+    close(layer) {
+      const gone = one.faces.find((face) => face.layer === layer);
+      one.faces = one.faces.filter((face) => face !== gone);
+      gone?.painter.end?.(true);
+      gone?.end();
+    },
   };
   onCleanup(() => {
     shelf.looks.splice(shelf.looks.indexOf(one), 1);
     for (const { painter, end } of one.faces) {
-      painter.end?.();
+      painter.end?.(false);
       end();
     }
   });
   shelf.looks.push(one);
   shelf.stale = true;
-  for (const layer of shelf.layers) open(layer);
+  for (const layer of shelf.layers) one.open(layer);
 
   // The slot hides with its scene, on the picture that shows the next one.
   const wake = (to: boolean): void => {
@@ -559,12 +552,13 @@ function pictureOn(
   const stop = webkit() ? hooksOf(engine).hook("renderer-html:frame", () => check?.()) : undefined;
   return {
     paint,
-    end() {
+    end(away) {
       stop?.();
       gone = true;
       check = undefined;
       wish = want(NONE, wish);
-      tint?.leave?.();
+      if (away) tint?.drop();
+      else tint?.leave?.();
       straight?.();
     },
   };

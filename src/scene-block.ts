@@ -87,15 +87,17 @@ export function followScope(
   scope: IGwenScope | null,
 ): (() => void) | undefined {
   if (scope === null) return undefined;
-  const write = (state: GwenScopeState): void => {
-    const block: SlotBlock =
-      state === "covered" ? 1 : KEEPALIVE && state === "asleep" ? 2 : undefined;
+  const blockOf = (state: GwenScopeState): SlotBlock =>
+    state === "covered" ? 1 : KEEPALIVE && state === "asleep" ? 2 : undefined;
+  // Written by the slot once there is one: no scene goes to sleep now.
+  const now = blockOf(scope.state);
+  if (now !== undefined) handle._block = now;
+  return scope.onStateChange((state) => {
+    const block = blockOf(state);
     const before = handle._block;
     if (before === block) return;
     handle._block = block;
     const shown = KEEPALIVE && (block === 2 || before === 2) && handle._doze(block === 2);
     if (handle._live !== undefined) blockSlot(handle._live, shown ? 1 : block);
-  };
-  write(scope.state);
-  return scope.onStateChange(write);
+  });
 }
