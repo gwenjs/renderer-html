@@ -1,6 +1,7 @@
+import * as glue from "@gwenjs/core/wasm/light/factory";
 import { forgetPicture, pictureOf, useCameraManager } from "@gwenjs/renderer-core";
 import { useActor } from "#gwen/actor";
-import { useEngine } from "#gwen/core";
+import { createEngine, useEngine } from "#gwen/core";
 import { defineScene, onEnter, useScenes } from "#gwen/scene";
 import { preloadImage } from "#gwen/visual";
 import type { AssetRef, ImageLook } from "@gwenjs/renderer-html/visual";
@@ -28,6 +29,8 @@ interface Images {
   /** A modal scene with one actor, `over`: the game is paused under it, and it goes on. */
   cover(): Promise<unknown>;
   stop(): unknown;
+  /** Another engine in the same page. It draws nothing: it loads files. */
+  engine(): Promise<Pick<Images, "preload" | "stop">>;
   /** The codes and the messages told on `engine.errors`. */
   readonly errors: string[];
 }
@@ -66,6 +69,10 @@ export const Level = defineScene("level", () => {
       hold: () => engine.time.holdSimulation(),
       cover: () => scenes.push("over"),
       stop: () => engine.stop(),
+      engine: async () => {
+        const other = await createEngine({ variant: "light", maxEntities: 16, glue });
+        return { preload: (image) => other.run(() => preloadImage(image)), stop: () => other.stop() };
+      },
       errors,
     };
   });
