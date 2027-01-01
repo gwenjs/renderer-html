@@ -31,7 +31,7 @@ export async function seen(page: Page): Promise<string> {
     await image.decode();
     const { naturalWidth: width, naturalHeight: height } = image;
     const canvas = Object.assign(document.createElement("canvas"), { width, height });
-    const context = canvas.getContext("2d");
+    const context = canvas.getContext("2d", { willReadFrequently: true });
     if (context === null) throw new Error("no 2d context");
     context.drawImage(image, 0, 0);
     const pixels = context.getImageData(0, 0, width, height).data;

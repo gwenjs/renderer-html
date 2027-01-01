@@ -1,4 +1,9 @@
-/** What Chromium paints, read in a screenshot. */
+/**
+ * What Chromium paints, read in a screenshot.
+ *
+ * Each screen is read in a canvas with `willReadFrequently`: in the memory of the processor. In the one of the graphics
+ * card, the virtual card of the macOS machine of the CI does not follow: it stops, and the whole machine waits.
+ */
 import type { Page } from "@playwright/test";
 
 export const VIEWPORT = { width: 1280, height: 720 };
@@ -10,7 +15,7 @@ export async function painted(page: Page, regions: readonly Point[], side = 96) 
   return page.evaluate(
     async ({ picture: data, regions: list, centre, side }) => {
       const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+      const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d", { willReadFrequently: true });
       if (context === null) throw new Error("no 2d context");
       context.drawImage(bitmap, 0, 0);
       return list.map(([x, y]) => {
@@ -59,7 +64,7 @@ export async function film(page: Page, points: readonly Point[]) {
         const seen: string[][] = [];
         for (const data of all) {
           const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+          const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d", { willReadFrequently: true });
           context?.drawImage(bitmap, 0, 0);
           const [x0, y0] = [bitmap.width / 2, bitmap.height / 2];
           seen.push(
@@ -95,7 +100,7 @@ export function apart(
     async ({ screens, first, by }) => {
       const read = async (data: string) => {
         const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
-        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d");
+        const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d", { willReadFrequently: true });
         if (context === null) throw new Error("no 2d context");
         context.drawImage(bitmap, 0, 0);
         return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
