@@ -96,20 +96,22 @@ test.describe("a crowd of small tinted pictures", () => {
   test("over the limit, with a part that stays ten times longer than the others: none changes", async ({ page }) => {
     const image = await white(page);
     const count = await counted(page);
+    const time = await pace(page, 60);
     // 80 files.
     const turn = [...parts(1, 0, 20), ...parts(15, 1)];
-    await play(page, { image, tints: TINTS, turn, frames: 150 });
+    await play(page, { image, tints: TINTS, turn, frames: 150, time });
     const before = await count.evaluate(({ made }) => made);
-    expect(await play(page, { image, tints: TINTS, turn, frames: 100, from: 150 })).toEqual({ changes: 0, most: 5, left: 5 });
+    expect(await play(page, { image, tints: TINTS, turn, frames: 100, from: 150, time })).toEqual({ changes: 0, most: 5, left: 5 });
     expect(await count.evaluate(({ made }) => made) - before).toBe(0);
   });
 
   test("over the limit, with a part that stays 14 to 55 frames, never the same: none changes", async ({ page }) => {
     const image = await white(page);
+    const time = await pace(page, 60);
     // 4 turns of 16 parts, 251 frames. 80 files.
     const turn = [24, 38, 14, 55].flatMap((held) => [...parts(1, 0, held), ...parts(15, 1)]);
-    await play(page, { image, tints: TINTS, turn, frames: 130, apart: 50 });
-    expect(await play(page, { image, tints: TINTS, turn, frames: 130, from: 130, apart: 50 })).toEqual({ changes: 0, most: 5, left: 5 });
+    await play(page, { image, tints: TINTS, turn, frames: 130, apart: 50, time });
+    expect(await play(page, { image, tints: TINTS, turn, frames: 130, from: 130, apart: 50, time })).toEqual({ changes: 0, most: 5, left: 5 });
   });
 
   test("under the limit, a long animation does not count for longer when it is played again", async ({ page }) => {
