@@ -66,6 +66,10 @@ function partOf(source: HTMLImageElement, box: Box): Part | undefined {
   return part;
 }
 
+/** What each value of a colour becomes, rounded as a pixel is. To read it is faster than to multiply each pixel. */
+const tableOf = (by: number): Uint8ClampedArray =>
+  Uint8ClampedArray.from({ length: 256 }, (_, value) => value * by);
+
 /** What paints again each canvas that stays on the page. */
 const kept = new Set<() => void>();
 let watch: CanvasWatch | undefined;
@@ -109,11 +113,11 @@ export function tintCanvasIn(el: HTMLElement, stays = false): TintCanvas {
     const context = canvas.getContext("2d");
     if (context === null) return false;
     const { data } = mixed;
-    const [r, g, b] = colour;
+    const [r, g, b] = [tableOf(colour[0]), tableOf(colour[1]), tableOf(colour[2])];
     for (let at = 0; at < data.length; at += 4) {
-      data[at] = plain[at] * r;
-      data[at + 1] = plain[at + 1] * g;
-      data[at + 2] = plain[at + 2] * b;
+      data[at] = r[plain[at]];
+      data[at + 1] = g[plain[at + 1]];
+      data[at + 2] = b[plain[at + 2]];
     }
     context.putImageData(mixed, 0, 0);
     return true;
@@ -126,7 +130,7 @@ export function tintCanvasIn(el: HTMLElement, stays = false): TintCanvas {
     [canvas.width, canvas.height] = [lost.width, lost.height];
     lost.replaceWith(canvas);
     lost.width = 0;
-    // With no canvas now, the next frame takes a filter.
+    // With no canvas now, the check of the next frame gives it a filter: see `wayOf` in `visual.ts`.
     if (shown && part && !fill(part)) refused.add(shown);
   };
   if (stays) keep(again);
@@ -141,7 +145,9 @@ export function tintCanvasIn(el: HTMLElement, stays = false): TintCanvas {
         const next = partOf(source, box);
         free();
         [shown, part] = [source, next];
-        [canvas.width, canvas.height] = [box[2], box[3]];
+        const [, , w, h] = box;
+        // A new size empties the canvas, even the same one: WebKit is then slow to put pixels on it.
+        if (canvas.width !== w || canvas.height !== h) [canvas.width, canvas.height] = [w, h];
       } else if (now === done) return true;
       colour = rgb;
       if (part === undefined || !fill(part)) {
